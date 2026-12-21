@@ -391,7 +391,7 @@ namespace AsfaltSehir
             }
             var lamps = new List<Vector3>(); var tr = new List<Vector4>();
             // Unity'ye özel: banliyöde (ChunkManager.Suburb.cs) cadde ve sokak sıraları yerine ikiz evler; kıyı blokları eskisi gibi
-            bool semi = !shore && Suburb(x.i, x.j) && d <= .62f;
+            bool semi = !shore && Suburb(x.i, x.j);
             if (semi) SemiAve(x, segs, segMap, (px, pz) => InA(px, pz) && Clear(px, pz, RW + SW + .3f), placed, tr);
             foreach (var g in segs)
             {
@@ -503,7 +503,7 @@ namespace AsfaltSehir
                 return true;
             }
             {
-                float dp = (d > .62f ? 13 : 10) + x.R() * 3, rr = RO + SW + .7f + dp / 2, h = Hgt(x, d), a = a1, sg = Mathf.Sign(da), aEnd = a1 + da;
+                float dp = (d > .62f ? 13 : 10) + x.R() * 3, rr = RO + SW + .7f + dp / 2, h = Suburb(i, j) ? H2 : Hgt(x, d), a = a1, sg = Mathf.Sign(da), aEnd = a1 + da;
                 while (sg * (aEnd - a) > .05f)
                 {
                     float f = 7 + x.R() * 4, dth = f / rr, am = a + sg * dth / 2, tx = -Mathf.Sin(am), tz = Mathf.Cos(am);
@@ -522,7 +522,7 @@ namespace AsfaltSehir
                 }
             }
             // Unity'ye özel: banliyöde ızgara sokaklarına bakan sıralar yerine ikiz evler (ChunkManager.Suburb.cs)
-            if (Suburb(i, j) && d <= .62f)
+            if (Suburb(i, j))
             {
                 var tr = new List<Vector4>();
                 SemiAve(x, null, null, (px, pz) => InA(px, pz) && Hypot(px - R.x, pz - R.z) >= RO + SW + .5f, placed, tr);
@@ -620,7 +620,14 @@ namespace AsfaltSehir
             if (dead)
             {
                 x.S.Box(nx0, 0, nz0, nx1, .25f, nz1, cWalk);
-                if (Net.MewsH(i - 1, j) && Net.MewsH(i, j) && Net.MewsV(i, j - 1) && Net.MewsV(i, j))
+                if (Net.MewsH(i - 1, j) && Net.MewsH(i, j) && Net.MewsV(i, j - 1) && Net.MewsV(i, j) && Suburb(i, j))
+                {   // Unity'ye özel: banliyöde mews kavşağı da iki katlı kırma çatılı ev (ChunkManager.Suburb.cs)
+                    var col = C(Pal(District(i, j))[(int)(x.R() * 6)]);
+                    x.W.Box(nx0 + .4f, .25f, nz0 + .4f, nx1 - .4f, H2, nz1 - .4f, col, x.S, col);
+                    x.S.Hip(nx0 + .1f, nz0 + .1f, nx1 - .1f, nz1 - .1f, H2, H2 + (2 * RW - .2f) * .42f, C(x.r.Pick(SEMI_ROOF)));
+                    x.cols.Add(Col.AABB(nx0 + .4f, nz0 + .4f, nx1 - .4f, nz1 - .4f, H2));
+                }
+                else if (Net.MewsH(i - 1, j) && Net.MewsH(i, j) && Net.MewsV(i, j - 1) && Net.MewsV(i, j))
                 {
                     float dd = District(i, j), h = JsRound((dd > .62f ? 18 : dd > .42f ? 11 : 8) / 3.2f) * 3.2f + .25f + 3.2f * Mathf.Floor(x.R() * 3);
                     var col = C(Pal(dd)[(int)(x.R() * 6)]);
@@ -707,7 +714,7 @@ namespace AsfaltSehir
         static void Mews(Ctx x, float px0, float pz0, float px1, float pz1, bool hz, (int, int) bA, (int, int) bB)
         {
             float dd = Mathf.Max(District(bA.Item1, bA.Item2), District(bB.Item1, bB.Item2)); var pal = Pal(dd);
-            bool sub = Suburb(bA.Item1, bA.Item2) && Suburb(bB.Item1, bB.Item2) && dd <= .62f;
+            bool sub = Suburb(bA.Item1, bA.Item2) && Suburb(bB.Item1, bB.Item2);
             var sg = new HashSet<Net.Seg>();
             var m1 = Net.AveIn(bA.Item1, bA.Item2); if (m1 != null) sg.UnionWith(m1.Keys);
             var m2 = Net.AveIn(bB.Item1, bB.Item2); if (m2 != null) sg.UnionWith(m2.Keys);
@@ -871,7 +878,7 @@ namespace AsfaltSehir
         {
             int i = x.i, j = x.j; float ax = x.ax, az = x.az, A = x.A;
             string[] pal = Pal(d);
-            if (Suburb(i, j) && d <= .62f) { SemiBlock(x, d); return; }   // Unity'ye özel: banliyö ikiz evleri (ChunkManager.Suburb.cs)
+            if (Suburb(i, j)) { SemiBlock(x, d); return; }   // Unity'ye özel: banliyö ikiz evleri (ChunkManager.Suburb.cs)
             if (Irr(i, j) > .3f && Hash(i * 3 + 1, j * 5 + 7) < .45)
             {
                 var placed = new List<Vector3>(); var tr = new List<Vector4>();
