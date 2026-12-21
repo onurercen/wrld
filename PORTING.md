@@ -258,7 +258,7 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
      (tam ekran pencere) geri al, yoksa oyun sonraki açılışta pencerede açılır.
    - Banliyö ikiz evleri ve Sainsbury's (Unity'ye özel, 2026-12-21; World/ChunkManager.Suburb.cs). Banliyö = j ≥ 27
      (Brixton/Dulwich'in güneyi: Streatham, Norwood, Thornton Heath, Selhurst, Norbury, Croydon merkezi dahil) ve Fulham
-     (i -24..-13, j 7..16: Craven Cottage ve Stamford Bridge çevresi); simge yapılar ve Thames kıyı blokları aynı kalır. Göbek
+     (i -24..-13, j 7..16: Craven Cottage ve Stamford Bridge çevresi); Putney/Roehampton/Wimbledon (i ≤ -15, j 17..26); simge yapılar ve Thames kıyı blokları aynı kalır. Göbek
      halkası binaları ve mews kavşak binaları da orada iki katlı. Orada sıradan bloklar (NormalBlock → SemiBlock: sırt sırta iki sıra, 3'er ikiz ev),
      cadde blokları (AveBlock → SemiAve: önce açılı caddeye, sonra ızgara sokaklarına bakan ikiz evler, sığmazsa bahçesiz arsa),
      göbek blokları (RbBlock, halka cephesi aynı kalır) ve mews sıraları iki katlı kırma çatılı evlere döner. İkiz ev: alt kat

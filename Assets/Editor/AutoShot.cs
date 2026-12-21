@@ -937,7 +937,7 @@ namespace AsfaltSehir.EditorTools
                     Do(() => FreeCam(cx + 6, 5, cz - 34, cx, 5, cz), 1); Shot("sainsburys_2");
                 }
                 // Croydon merkezi (No. 1 Croydon 2,35) ve Fulham (Craven Cottage -21,13 · Stamford Bridge -16,10)
-                foreach (var (n, bx, bz) in new[] { ("croydon", 2.5f, 35f), ("fulham_craven", -20f, 12.5f), ("fulham_stamford", -16f, 9.5f) })
+                foreach (var (n, bx, bz) in new[] { ("croydon", 2.5f, 35f), ("fulham_craven", -20f, 12.5f), ("fulham_stamford", -16f, 9.5f), ("putney", -21f, 17.5f), ("wimbledon", -20.5f, 26f) })
                 {
                     float cx = bx * City.B + City.B / 2, cz = bz * City.B + City.B / 2;
                     Do(() => Teleport(cx, cz, 0, .3f, 8), 3);
