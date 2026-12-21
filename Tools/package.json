@@ -1,0 +1,2 @@
+{ "name": "asfalt-sehir-tools", "private": true, "description": "sehir.html'den Unity verisi pişirme araçları",
+  "dependencies": { "three": "0.128.0", "@napi-rs/canvas": "^0.1.65" } }

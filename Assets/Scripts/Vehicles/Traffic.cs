@@ -1,0 +1,447 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static AsfaltSehir.City;
+using static AsfaltSehir.CityMath;
+
+namespace AsfaltSehir
+{
+    /// <summary>
+    /// Trafik (JS: planNext, rbEnter/rbMove, aveEnter/aveMove, spawnCar, updateAI) ve iki katlı hat otobüsleri
+    /// (JS: BLINES, busPos, busModel, busStep, busPush). Otobüs güzergahları ve durakları Tools/bake_landmarks.js ile
+    /// Resources/Landmarks/BusData.json'a pişirilir; durak sundurmaları simge yapı geometrisinin içinde.
+    /// Araçlar ızgarada sağdan gider (laneOf), kavşakta düz/sağa/sola rastgele döner, göbekte döner, caddelere girer.
+    /// </summary>
+    [DefaultExecutionOrder(10)] // oyuncudan sonra (JS frame: updateCar/updateFoot → updateAI → updatePeds)
+    public class Traffic : MonoBehaviour
+    {
+        public static Traffic I { get; private set; }
+        public const int MaxCars = 26;
+        static readonly float RE = Mathf.Sqrt(Net.RC * Net.RC - LANE * LANE);
+
+        public class Next { public float at; public Vector2Int nd; public int aveK = -1, aveDn; public float aveS = -1; public Net.RB rbR; public Vector2Int rbOd; }
+        public class AveState { public int k, dn; public float s; }
+        public class RbState { public Net.RB R; public Vector2Int od; public float a, aE, ex, ez; }
+
+        [System.Serializable] public class BusLine { public string no, dest; public bool ok; public float[] pts, cum, sl, slow, stopS, busS; public int[] stopI, busSi; public float L; }
+        [System.Serializable] public class BusStop { public float x, z, dx, dz, px, pz; public string name; public int[] li; public float[] s; }
+        [System.Serializable] class BusData { public BusLine[] lines; public BusStop[] stops; }
+        public static BusLine[] BLINES = new BusLine[0];
+        public static BusStop[] BSTOPS = new BusStop[0];
+        public static readonly List<Car> buses = new List<Car>();
+
+        /// <summary>Test sayaçları: göbeğe / caddeye giriş, caddeden ızgaraya çıkış.</summary>
+        public static int nRb, nAve, nAveOut, nLinkIn, nLinkOut;
+
+        PlayerController pl;
+        Transform root;
+        float manage;
+
+        void Awake() { I = this; root = new GameObject("Trafik").transform; root.SetParent(transform, false); }
+
+        void Start()
+        {
+            pl = FindAnyObjectByType<PlayerController>();
+            LoadBuses(); MakeLinks();
+            for (int k = 0; k < MaxCars; k++) SpawnCar(true);
+        }
+
+        void Update()
+        {
+            using var _perf = Perf.Traffic.Auto();
+            float dt = Mathf.Min(.05f, Time.deltaTime);
+            UpdateAI(dt);
+            if ((manage += dt) > .5f)
+            {
+                manage = 0;
+                for (int n = Cars.all.Count - 1; n >= 0; n--) { var c = Cars.all[n]; if (c != pl.pcar && !c.bl && Hypot(c.x - pl.x, c.z - pl.z) > 290) Cars.Remove(c); }
+                int ai = 0; foreach (var c in Cars.all) if (c.ai && !c.bl) ai++;
+                if (ai < MaxCars) SpawnCar(false);
+            }
+            Cars.SyncAll(dt);
+        }
+
+        // =====================================================================
+        //  ızgara yardımcıları
+        // =====================================================================
+        static Vector2Int RightOf(Vector2Int d) => new Vector2Int(-d.y, d.x);   // (x, z) → (-z, x)
+        static Vector2Int LaneOf(Vector2Int d) => new Vector2Int(d.y, -d.x);    // sağ şerit yönü
+        public static bool SegOpen(int I, int J, Vector2Int d) =>
+            d.x > 0 ? !Net.HClosed(I, J) : d.x < 0 ? !Net.HClosed(I - 1, J) : d.y > 0 ? !Net.VClosed(I, J) : !Net.VClosed(I, J - 1);
+        static readonly Vector2Int[] DIRS = { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1) };
+        static Vector2Int Dir(Car c) => new Vector2Int(Mathf.RoundToInt(c.dx), Mathf.RoundToInt(c.dz));
+        static void SetDir(Car c, Vector2Int d) { c.dx = d.x; c.dz = d.y; }
+        static T Pick<T>(IList<T> a) => a[Mathf.Min(a.Count - 1, (int)(Random.value * a.Count))];
+
+        /// <summary>JS: avePos(A, s) → (x, z, dx, dz).</summary>
+        public static Vector4 AvePos(Net.Ave A, float s)
+        {
+            s = Clamp(s, 0, A.len); var g = A.segs[0];
+            foreach (var q in A.segs) if (s >= q.s0) g = q;
+            float t = s - g.s0; return new Vector4(g.ax + g.dx * t, g.az + g.dz * t, g.dx, g.dz);
+        }
+
+        // =====================================================================
+        //  rota planı
+        // =====================================================================
+        struct Opt { public Vector2Int d; public float w; public int aveK, aveDn; public float aveS, at; }
+
+        // ---------- köprü–cadde bağlantıları (Unity'ye özel) ----------
+        /// <summary>Izgara düğümünden d yönünde düz gidip caddeye ortasından katılma. Tower Bridge: ızgarada köprü (8,8) parçasında
+        /// biter, (8,9) ray geçişi yüzünden kapalı; oysa tabliye güneyde Tooley Street'e (z≈621) iner. Araç (8,9) düğümünü geçip
+        /// at'ta caddeye s noktasından girer; caddede o noktadan geçen araç da köprüye (−d yönünde) dönebilir.</summary>
+        public class Link { public int I, J; public Vector2Int d; public int k; public float s, at; }
+        public static readonly List<Link> LINKS = new List<Link>();
+        static void MakeLinks()
+        {
+            LINKS.Clear();
+            int k = Net.AVE.FindIndex(A => A.name == "Tooley Street"); if (k < 0) return;
+            var T = Net.AVE[k]; float bx = 8 * B, best = 1e9f, bs = 0;
+            for (float q = 0; q <= T.len; q += .25f) { var pp = AvePos(T, q); if (Mathf.Abs(pp.x - bx) < best) { best = Mathf.Abs(pp.x - bx); bs = q; } }
+            if (best < 1) LINKS.Add(new Link { I = 8, J = 9, d = new Vector2Int(0, 1), k = k, s = bs, at = AvePos(T, bs).y });
+        }
+        static Link LinkAt(int I, int J, Vector2Int d) { foreach (var L in LINKS) if (L.I == I && L.J == J && L.d == d) return L; return null; }
+        /// <summary>Bağlantı koridorunda mı (düğümden caddeye; ızgarada kapalı parça sayıldığı için OnPlaza doğru döner).</summary>
+        static bool OnLink(float x, float z)
+        {
+            foreach (var L in LINKS)
+            {
+                float a0 = L.d.x != 0 ? L.I * B : L.J * B, u = L.d.x != 0 ? x : z, v = L.d.x != 0 ? z - L.J * B : x - L.I * B;
+                if (Mathf.Abs(v) < RW && (u - a0) * (u - L.at) <= 0) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Sonraki dönüş noktasını seç. JS: planNext.</summary>
+        static void PlanNext(Car c)
+        {
+            var d = Dir(c);
+            bool ax = d.x != 0; float p = ax ? c.x : c.z; int s = ax ? d.x : d.y; var rt = RightOf(d);
+            int road = JsRound((ax ? c.z : c.x) / B);
+            float n = s > 0 ? (Mathf.Floor(p / B) + 1) * B : (Mathf.Ceil(p / B) - 1) * B;
+            var opts = new List<Opt>(6);
+            for (int k = 0; k < 2; k++)
+            {
+                int nI = Mathf.RoundToInt(n / B), I = ax ? nI : road, J = ax ? road : nI;
+                opts.Clear();
+                foreach (var (o, w) in new[] { (d, .5f), (rt, .25f), (-rt, .25f) }) if (SegOpen(I, J, o)) opts.Add(new Opt { d = o, w = w, aveK = -1 });
+                var lk = LinkAt(I, J, d);
+                if (lk != null)
+                    foreach (var (dn, w) in new[] { (1, .7f), (-1, .3f) })
+                    {
+                        var A = Net.AVE[lk.k]; if (A.PedS(lk.s + dn * 8)) continue;
+                        opts.Add(new Opt { w = w, aveK = lk.k, aveDn = dn, aveS = lk.s, at = lk.at });
+                    }
+                if (opts.Count == 0) opts.Add(new Opt { d = -d, w = 1, aveK = -1 });
+                var rbn = Net.RbAt(I, J);
+                if (rbn != null)
+                {
+                    var od = Weighted(opts).d;
+                    float at = n - s * RE; if ((at - p) * s <= .05f) at = p + s * .06f;
+                    c.next = new Next { at = at, rbR = rbn, rbOd = od }; return;
+                }
+                if (Net.AVN.TryGetValue((I, J), out var av) && (n - p) * s > .05f)
+                    foreach (var e in av) if (!Net.AVE[e.k].PedS(e.dn > 0 ? 0 : Net.AVE[e.k].len)) opts.Add(new Opt { w = .35f, aveK = e.k, aveDn = e.dn });   // yaya ucundan girilmez
+                var nd = Weighted(opts);
+                if (nd.aveK >= 0 && nd.aveS > 0) { nLinkIn++; c.next = new Next { at = nd.at, aveK = nd.aveK, aveDn = nd.aveDn, aveS = nd.aveS }; return; }   // köprüden caddeye
+                if (nd.aveK >= 0) { c.next = new Next { at = n, aveK = nd.aveK, aveDn = nd.aveDn }; return; }
+                var nr = LaneOf(nd.d); float at2 = n + (ax ? nr.x : nr.y) * LANE;
+                if ((at2 - p) * s > .05f) { c.next = new Next { at = at2, nd = nd.d }; return; }
+                n += s * B;
+            }
+            c.next = new Next { at = n, nd = d };
+        }
+
+        static Opt Weighted(List<Opt> opts)
+        {
+            float tot = 0; foreach (var o in opts) tot += o.w;
+            float q = Random.value * tot;
+            foreach (var o in opts) if ((q -= o.w) < 0) return o;
+            return opts[0];
+        }
+
+        // ---------- göbek ----------
+        static void RbEnter(Car c, Net.RB R, Vector2Int od)
+        {
+            nRb++;
+            var ln = LaneOf(od);
+            float ex = R.x + od.x * RE + ln.x * LANE, ez = R.z + od.y * RE + ln.y * LANE, a0 = Mathf.Atan2(c.z - R.z, c.x - R.x);
+            float aE = Mathf.Atan2(ez - R.z, ex - R.x);
+            while (aE < a0 + .35f) aE += 6.2832f;
+            float ox = c.x, oz = c.z;
+            c.rb = new RbState { R = R, od = od, a = a0, aE = aE, ex = ex, ez = ez }; c.next = null;
+            c.x = R.x + Mathf.Cos(a0) * Net.RC; c.z = R.z + Mathf.Sin(a0) * Net.RC; c.ox += ox - c.x; c.oz += oz - c.z;
+            c.dx = -Mathf.Sin(a0); c.dz = Mathf.Cos(a0);
+        }
+
+        static void RbMove(Car c, float dt)
+        {
+            var q = c.rb; q.a += c.sp * dt / Net.RC;
+            if (q.a >= q.aE)
+            {
+                float ox = c.x, oz = c.z; c.rb = null; SetDir(c, q.od); c.x = q.ex; c.z = q.ez; c.ox += ox - c.x; c.oz += oz - c.z;
+                PlanNext(c); return;
+            }
+            c.x = q.R.x + Mathf.Cos(q.a) * Net.RC; c.z = q.R.z + Mathf.Sin(q.a) * Net.RC; c.dx = -Mathf.Sin(q.a); c.dz = Mathf.Cos(q.a);
+        }
+
+        // ---------- cadde ----------
+        static Vector4 AveLane(Car c)
+        {
+            var A = Net.AVE[c.av.k]; var p = AvePos(A, c.av.s);
+            float dx = p.z * c.av.dn, dz = p.w * c.av.dn;   // ln = laneOf(d) = (dz, -dx)
+            return new Vector4(p.x + dz * LANE, p.y - dx * LANE, dx, dz);
+        }
+
+        static void AveEnter(Car c, int k, int dn, float s0)
+        {
+            nAve++;
+            float ox = c.x, oz = c.z; c.av = new AveState { k = k, dn = dn, s = s0 };
+            var l = AveLane(c); c.x = l.x; c.z = l.y; c.dx = l.z; c.dz = l.w; c.next = null; c.ox += ox - c.x; c.oz += oz - c.z;
+        }
+
+        static void AveMove(Car c, float dt)
+        {
+            var A = Net.AVE[c.av.k]; float s0 = c.av.s; c.av.s += c.av.dn * c.sp * dt;
+            // bağlantı noktasından geçerken köprüye dön (%40)
+            foreach (var L in LINKS)
+                if (L.k == c.av.k && (s0 - L.s) * (c.av.s - L.s) < 0 && Random.value < .4f)
+                {
+                    var bd = -L.d; var bl = LaneOf(bd); float ox = c.x, oz = c.z;
+                    nLinkOut++; c.av = null; SetDir(c, bd);
+                    if (bd.x != 0) { c.x = L.at; c.z = L.J * B + bl.y * LANE; } else { c.x = L.I * B + bl.x * LANE; c.z = L.at; }
+                    c.ox += ox - c.x; c.oz += oz - c.z; PlanNext(c); return;
+                }
+            // yaya kısmına (Tooley batısı) girmez: bollard sırasından önce geri döner (çıkmaz uçtaki gibi)
+            if (A.PedS(c.av.s)) { c.av.s -= c.av.dn * c.sp * dt; c.av.dn = -c.av.dn; var lt = AveLane(c); c.x = lt.x; c.z = lt.y; c.dx = lt.z; c.dz = lt.w; return; }
+            if (c.av.s < 0 || c.av.s > A.len)
+            {
+                var p = A.pts[c.av.dn > 0 ? A.pts.Length - 1 : 0];
+                int I = JsRound(p.x / B), J = JsRound(p.y / B); float ox = c.x, oz = c.z, bx = c.dx, bz = c.dz;
+                var ds = new List<Vector2Int>();
+                foreach (var d0 in DIRS) if (SegOpen(I, J, d0) && d0.x * bx + d0.y * bz > -.6f) ds.Add(d0);
+                if (ds.Count == 0) { c.av.dn = -c.av.dn; c.av.s = Clamp(c.av.s, 0, A.len); return; }
+                var d = Pick(ds); var ln = LaneOf(d);
+                nAveOut++; c.av = null; SetDir(c, d); c.x = I * B + ln.x * LANE; c.z = J * B + ln.y * LANE; c.ox += ox - c.x; c.oz += oz - c.z;
+                PlanNext(c); return;
+            }
+            var l = AveLane(c); c.x = l.x; c.z = l.y; c.dx = l.z; c.dz = l.w;
+        }
+
+        // =====================================================================
+        //  doğma / güncelleme
+        // =====================================================================
+        /// <summary>Oyuncunun 70–260 m çevresinde (near: 20 m'den) yeni bir araba. JS: spawnCar.</summary>
+        public Car SpawnCar(bool near)
+        {
+            float px0 = pl.x, pz0 = pl.z;
+            if (Random.value < .3f)
+                for (int tries = 0; tries < 8; tries++)
+                {
+                    int k = (int)(Random.value * Net.AVE.Count); var A = Net.AVE[k];
+                    float s0 = 10 + Random.value * (A.len - 20); int dn = Random.value < .5f ? 1 : -1;
+                    if (A.PedS(s0)) continue;
+                    var pp = AvePos(A, s0); float dist = Hypot(pp.x - px0, pp.y - pz0);
+                    if (dist < (near ? 20 : 70) || dist > 260) continue;
+                    if (Crowded(pp.x, pp.y)) continue;
+                    var c = Car.Make("sehir", null, Random.value < .2f); c.g.transform.SetParent(root, false);
+                    c.av = new AveState { k = k, dn = dn, s = s0 };
+                    var l = AveLane(c); c.x = l.x; c.z = l.y; c.dx = l.z; c.dz = l.w; c.h = Mathf.Atan2(c.dx, c.dz); c.sp = c.max;
+                    return Cars.Add(c);
+                }
+            for (int tries = 0; tries < 10; tries++)
+            {
+                int ni = Mathf.FloorToInt(px0 / B) + (int)(Random.value * 9) - 4, nj = Mathf.FloorToInt(pz0 / B) + (int)(Random.value * 9) - 4;
+                var d = Pick(DIRS); float t = 12 + Random.value * (B - 24);
+                if (!SegOpen(ni, nj, d)) continue;
+                var ln = LaneOf(d); float x = ni * B + d.x * t + ln.x * LANE, z = nj * B + d.y * t + ln.y * LANE, dist = Hypot(x - px0, z - pz0);
+                if (dist < (near ? 20 : 70) || dist > 260) continue;
+                if (Crowded(x, z)) continue;
+                var c = Car.Make("sehir", null, Random.value < .2f); c.g.transform.SetParent(root, false);
+                c.x = x; c.z = z; SetDir(c, d); c.h = Mathf.Atan2(d.x, d.y); c.sp = c.max;
+                PlanNext(c);
+                return Cars.Add(c);
+            }
+            return null;
+        }
+
+        /// <summary>Test için: ızgarada (x, z) noktasına d yönünde araba koy (şerit konumu çağıran verir).</summary>
+        public Car SpawnOnGrid(float x, float z, Vector2Int d)
+        {
+            var c = Car.Make("sehir", null, false); c.g.transform.SetParent(root, false);
+            c.x = x; c.z = z; SetDir(c, d); c.h = Mathf.Atan2(d.x, d.y); c.sp = c.max; PlanNext(c);
+            return Cars.Add(c);
+        }
+
+        /// <summary>Test için: k. caddenin s noktasına dn yönünde araba koy.</summary>
+        public Car SpawnOnAve(int k, float s0, int dn)
+        {
+            var c = Car.Make("sehir", null, false); c.g.transform.SetParent(root, false);
+            c.av = new AveState { k = k, dn = dn, s = s0 };
+            var l = AveLane(c); c.x = l.x; c.z = l.y; c.dx = l.z; c.dz = l.w; c.h = Mathf.Atan2(c.dx, c.dz); c.sp = c.max;
+            return Cars.Add(c);
+        }
+
+        static bool Crowded(float x, float z) { foreach (var o in Cars.all) if (Hypot(o.x - x, o.z - z) < 14) return true; return false; }
+
+        /// <summary>JS: updateAI (son konumlandırma döngüsü Cars.SyncAll'da).</summary>
+        void UpdateAI(float dt)
+        {
+            for (int n = Cars.all.Count - 1; n >= 0; n--)
+            {
+                var c = Cars.all[n];
+                if (c.ai && !c.bl && c.av == null && c.rb == null && !c.parked && (Net.OnPlaza(c.x, c.z) || Water(c.x, c.z)) && !OnLink(c.x, c.z)) Cars.Remove(c);
+            }
+            foreach (var c in Cars.all)
+            {
+                if (!c.ai) continue;
+                if (c.bl) { BusStep(c, dt); continue; }
+                bool blocked = false;
+                if (c.ghost > 0) c.ghost -= dt;
+                else
+                {
+                    foreach (var o in Cars.all) if (o != c && Ahead(c, o.x, o.z, 10)) { blocked = true; break; }
+                    if (!pl.inCar && pl.ms == "none" && Ahead(c, pl.x, pl.z, 10)) blocked = true;
+                }
+                if (blocked) { if ((c.wait += dt) > 3.5f) { c.ghost = 2.5f; c.wait = 0; } } else c.wait = 0;
+                float tgt = blocked ? 0 : c.max; c.sp += Clamp(tgt - c.sp, -22 * dt, 7 * dt);
+                if (c.av != null) AveMove(c, dt);
+                else if (c.rb != null) RbMove(c, dt);
+                else
+                {
+                    var d = Dir(c); bool ax = d.x != 0; int s = ax ? d.x : d.y; float np = (ax ? c.x : c.z) + s * c.sp * dt;
+                    if ((np - c.next.at) * s >= 0)
+                    {
+                        if (ax) c.x = c.next.at; else c.z = c.next.at;
+                        var nx = c.next;
+                        if (nx.aveK >= 0) AveEnter(c, nx.aveK, nx.aveDn, nx.aveS >= 0 ? nx.aveS : nx.aveDn > 0 ? 0 : Net.AVE[nx.aveK].len);
+                        else if (nx.rbR != null) RbEnter(c, nx.rbR, nx.rbOd);
+                        else { SetDir(c, nx.nd); PlanNext(c); }
+                    }
+                    else if (ax) c.x = np; else c.z = np;
+                }
+                float th = Mathf.Atan2(c.dx, c.dz);
+                c.h += Mathf.Atan2(Mathf.Sin(th - c.h), Mathf.Cos(th - c.h)) * Mathf.Min(1, dt * 7);
+            }
+        }
+
+        /// <summary>(x, z) aracın önünde mi: ileri 0..len, yanal 2.2 m içinde.</summary>
+        static bool Ahead(Car c, float x, float z, float len)
+        {
+            float rx = x - c.x, rz = z - c.z, al = rx * c.dx + rz * c.dz;
+            return al > 0 && al < len && Mathf.Abs(rx * c.dz - rz * c.dx) < 2.2f;
+        }
+
+        // =====================================================================
+        //  hat otobüsleri
+        // =====================================================================
+        static Mesh busBody;
+
+        void LoadBuses()
+        {
+            var data = JsonUtility.FromJson<BusData>(Resources.Load<TextAsset>("Landmarks/BusData").text);
+            BLINES = data.lines; BSTOPS = data.stops; buses.Clear();
+            for (int li = 0; li < BLINES.Length; li++)
+            {
+                var Ln = BLINES[li]; if (!Ln.ok) continue;
+                for (int k = 0; k < Ln.busS.Length; k++)
+                {
+                    var c = BusModel(li);
+                    c.s = Ln.busS[k]; c.si = Ln.busSi[k];
+                    BusStep(c, 0);
+                    Cars.Add(c); buses.Add(c);
+                }
+            }
+            Debug.Log($"[AsfaltSehir] otobüs: {buses.Count} otobüs, {BSTOPS.Length} durak");
+        }
+
+        /// <summary>JS: busModel — kırmızı iki katlı gövde, camlar, kapılar, hat tabelaları.</summary>
+        Car BusModel(int li)
+        {
+            Car.InitMats();
+            var Ln = BLINES[li];
+            var c = new Car { kind = "bus", st = CarKind.All["bus"], bl = true, li = li, max = 10, g = new GameObject("Otobüs " + Ln.no) };
+            c.g.transform.SetParent(root, false);
+            if (busBody == null)
+            {
+                var U = new Geo(); string RD = "#c8102e", GL = "#1d2630";
+                void bx(float x0, float y0, float z0, float x1, float y1, float z1, string col) => U.Box(x0, y0, z0, x1, y1, z1, Ct.Hex(col));
+                bx(-1.25f, .3f, -5.4f, 1.25f, .75f, 5.4f, "#1a1a1a"); bx(-1.25f, .75f, -5.4f, 1.25f, 4.3f, 5.4f, RD); bx(-1.18f, 4.3f, -5.3f, 1.18f, 4.4f, 5.3f, RD);
+                foreach (int sd in new[] { -1, 1 })
+                {
+                    float x0 = sd > 0 ? 1.25f : -1.29f, x1 = sd > 0 ? 1.29f : -1.25f;
+                    bx(x0, 1.35f, -4.9f, x1, 2.2f, 3.2f, GL); bx(x0, 2.9f, -5, x1, 3.9f, 5, GL); bx(x0, 2.42f, -5.2f, x1, 2.52f, 5.2f, "#e8e2d0");
+                }
+                bx(-1.15f, 1.2f, 5.4f, 1.15f, 2.35f, 5.44f, GL); bx(-1.15f, 2.9f, 5.4f, 1.15f, 3.95f, 5.44f, GL); bx(-1.1f, 1.5f, -5.44f, 1.1f, 2.2f, -5.4f, GL); bx(-1.1f, 3, -5.44f, 1.1f, 3.8f, -5.4f, GL);
+                foreach (var (z0, z1) in new[] { (3.4f, 4.6f), (-.3f, .9f) }) { bx(1.25f, .45f, z0, 1.31f, 2.25f, z1, "#e0b400"); bx(1.31f, .55f, z0 + .08f, 1.33f, 2.15f, z1 - .08f, GL); }
+                bx(-1.22f, .55f, 5.4f, 1.22f, .8f, 5.5f, "#2a2a2a"); bx(-1.22f, .55f, -5.5f, 1.22f, .8f, -5.4f, "#2a2a2a");
+                busBody = U.ToMesh();
+            }
+            var body = new GameObject("govde"); body.transform.SetParent(c.g.transform, false);
+            body.AddComponent<MeshFilter>().sharedMesh = busBody; body.AddComponent<MeshRenderer>().sharedMaterial = CityAssets.Plain;
+            c.body = body.transform;
+            var dm = SignMat(li);
+            foreach (var (x, z, ry, w) in new[] { (0f, 5.46f, 0f, 2f), (0f, -5.46f, Mathf.PI, 2f), (1.32f, 2.6f, Mathf.PI / 2, 1.7f) })
+            {
+                var p = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(p.GetComponent<Collider>());
+                p.transform.SetParent(c.g.transform, false);
+                float y = Mathf.Abs(z) < 5 ? 4.1f : 2.62f;
+                p.transform.localPosition = new Vector3(x, y, -z); p.transform.localRotation = Ct.Yaw(ry); p.transform.localScale = new Vector3(w, .34f, 1);
+                var mr = p.GetComponent<MeshRenderer>(); mr.sharedMaterial = dm; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            foreach (var (x, z) in new[] { (-1.15f, 3.6f), (1.15f, 3.6f), (-1.15f, -3.3f), (1.15f, -3.3f) }) Car.Wheel(c.g.transform, x, .5f, z, 1.3f);
+            foreach (float x in new[] { -.8f, .8f }) { Person.Bx(c.g.transform, .42f, .18f, .08f, Car.head, x, 1, 5.47f); Person.Bx(c.g.transform, .42f, .18f, .08f, Car.tail, x, 1, -5.47f); }
+            return c;
+        }
+
+        static readonly Dictionary<int, Material> signMats = new Dictionary<int, Material>();
+        static Material SignMat(int li)
+        {
+            if (signMats.TryGetValue(li, out var m)) return m;
+            m = new Material(Shader.Find("AsfaltSehir/CityUnlit")) { mainTexture = Resources.Load<Texture2D>("Landmarks/bus_" + li) };
+            return signMats[li] = m;
+        }
+
+        /// <summary>Güzergah üzerinde s'deki nokta. JS: busPos.</summary>
+        static Vector2 BusPos(BusLine R, float s)
+        {
+            s = Mod(s, R.L); int lo = 0, hi = R.cum.Length - 1;
+            while (lo < hi) { int mid = (lo + hi + 1) >> 1; if (R.cum[mid] <= s) lo = mid; else hi = mid - 1; }
+            int m = R.pts.Length / 2, b = (lo + 1) % m;
+            float l = R.sl[lo] > 0 ? R.sl[lo] : 1, t = (s - R.cum[lo]) / l;
+            return new Vector2(R.pts[lo * 2] + (R.pts[b * 2] - R.pts[lo * 2]) * t, R.pts[lo * 2 + 1] + (R.pts[b * 2 + 1] - R.pts[lo * 2 + 1]) * t);
+        }
+
+        /// <summary>Durağa yavaşla, 8 sn bekle, virajlarda yavaşla, öndekine dur; içindeysen durak anonsu. JS: busStep.</summary>
+        void BusStep(Car c, float dt)
+        {
+            var R = BLINES[c.li]; int ns = R.stopS.Length; bool me = pl && pl.ms == "bus" && pl.bus == c;
+            if (c.dw > 0) { c.dw -= dt; c.sp = 0; if (c.dw <= 0) { c.si = (c.si + 1) % ns; if (me) Hud.Toast(R.no + " · Sonraki durak: " + PlayerController.StopName(R, c.si)); } }
+            else if (dt > 0)
+            {
+                float stS = R.stopS[c.si], ds = Mod(stS - c.s, R.L);
+                float v = Mathf.Min(10, Mathf.Sqrt(2 * 2.2f * Mathf.Max(0, ds - .3f)));
+                for (int k = 0; k < R.slow.Length; k += 2) { float dq = Mod(R.slow[k] - c.s, R.L); if (dq < 35) v = Mathf.Min(v, Mathf.Sqrt(R.slow[k + 1] * R.slow[k + 1] + 4.4f * dq)); }
+                bool bl = false;
+                foreach (var o in Cars.all) if (o != c && Ahead(c, o.x, o.z, 13)) { bl = true; break; }
+                if (!bl && pl && !pl.inCar && pl.ms == "none" && Ahead(c, pl.x, pl.z, 13)) bl = true;
+                if (c.ghost > 0) { c.ghost -= dt; bl = false; } else if (bl) { if ((c.wait += dt) > 4) { c.ghost = 2.5f; c.wait = 0; } } else c.wait = 0;
+                if (bl) v = 0;
+                c.sp += Clamp(v - c.sp, -5 * dt, 2.5f * dt); c.s = Mod(c.s + c.sp * dt, R.L);
+                float d2 = Mod(stS - c.s, R.L);
+                if ((d2 < .6f || d2 > R.L - 3) && c.sp < 1) { c.s = stS; c.sp = 0; c.dw = 8; c.cur = c.si; if (me) { Hud.Chime(); Hud.Toast(R.no + " · " + PlayerController.StopName(R, c.si) + " · inmek için kapıya yürü"); } }
+            }
+            Vector2 p = BusPos(R, c.s), a = BusPos(R, c.s + 2.5f), b = BusPos(R, c.s - 2.5f);
+            float l = Hypot(a.x - b.x, a.y - b.y); if (l == 0) l = 1;
+            c.x = p.x; c.z = p.y; c.dx = (a.x - b.x) / l; c.dz = (a.y - b.y) / l; c.h = Mathf.Atan2(c.dx, c.dz);
+        }
+
+        /// <summary>Otobüsün dikdörtgen gövdesinden r yarıçaplı daireyi it. JS: busPush.</summary>
+        public static bool BusPush(Car c, ref float x, ref float z, float r)
+        {
+            float s = Mathf.Sin(c.h), k = Mathf.Cos(c.h), dx = x - c.x, dz = z - c.z, u = dx * s + dz * k, v = dx * k - dz * s, U = 5.5f + r, V = 1.3f + r;
+            if (Mathf.Abs(u) >= U || Mathf.Abs(v) >= V) return false;
+            if (U - Mathf.Abs(u) < V - Mathf.Abs(v)) { float nu = (u < 0 ? -1 : 1) * U; x = c.x + nu * s + v * k; z = c.z + nu * k - v * s; return true; }
+            float nv = (v < 0 ? -1 : 1) * V; x = c.x + u * s + nv * k; z = c.z + u * k - nv * s; return true;
+        }
+    }
+}

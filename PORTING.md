@@ -1,0 +1,268 @@
+# Asfalt Şehir → Unity taşıma planı
+
+Kaynak: `C:\Users\ercen\OneDrive\Desktop\oyun\sehir.html` (Three.js r128, tek dosya).
+Unity 6000.6.7f1 (2026-12-19'de 6000.0.40f1'den yükseltildi — güvenlik açığı; eski sürümün yedeği ../AsfaltSehir_yedek_6000.0.40f1), Built-in RP, Gamma renk uzayı, eski Input Manager.
+Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döngüsünü zorla ilerletir (6000.6 ilk açılışta kendi arama indeksinde hata atıyor).
+
+## Kurallar
+- Oyun mantığı JS'deki **şehir koordinatlarında** (x, z) çalışır. Unity'ye geçiş yalnızca
+  `Ct.W(x,y,z) = (x, y, -z)`, `Ct.Yaw(a) = eulerY(-a)` ve `Geo.ToMesh()` (z çevir + üçgen sırası ters) ile.
+- `hash / noise / rng` JS ile bit düzeyinde aynı (Asfalt Şehir → Deterministik Test menüsü ile kontrol).
+- Fizik JS'deki gibi elle (Col.PushOut); Unity Physics kullanılmıyor.
+- Sahne koddan kurulur (`Bootstrap`): `Assets/Scenes/Sehir.unity` açıp Play.
+- Blok içi üretimde `Rng` tüketim sırası JS ile aynı tutulur → binalar birebir aynı çıkar. Kod taşırken `r()` çağrı sırasını bozma.
+- Tek seferlik ağır üretim (ara sokak zincirleri, REM, ray kümeleri, metro hatları/istasyon noktaları) `sehir.html`'den pişirilir:
+  `node Tools/bake_city.js <sehir.html> Assets/Resources/CityData.json` (sehir.html değişirse yeniden çalıştır).
+- Duman testi: `Unity.exe -projectPath . -asfaltShot <klasör> [yerler|surus]` → senaryoyu oynatır, görüntü alır, kapanır.
+  Testler girdiyi `GameInput.ForceMove/ForceSprint/ForceJump` ile verir.
+
+## Aşamalar
+1. ✅ Çekirdek: ızgara, Thames, rıhtımlar, köprüler, blok türleri, sıra evler / kuleler, ağaçlar,
+   chunk akışı, yaya oyuncu, 3. şahıs kamera, sis + güneş.
+2. ✅ Yol ağı: çapraz caddeler + 215 ara sokak, göbekli kavşaklar ve anıtları, kaldırılan sokaklar (meydan/mews/cep parkı),
+   yaya meydanları, ray koridoru zemini, sokak lambaları, kıyı blokları, ev dışı, dükkan/kafe binaları, parklar, gy() (rampalar dahil).
+   Eksik (sonraki aşamalara): istasyon alanı kırpması (CUTS) ve istasyon merdivenleri, raylar/çitler (dükkan tabelalarının yazısı aşama 8'de eklendi).
+3. ✅ Arabalar: 6 araç türü (KINDS) ve modelleri, sürüş fiziği (updateCar birebir), binme/inme (E), arabanı çağırma (C, 25 ₺),
+   çarpışma (bina/su/araç), el freni, nitro (yükseltme varsa), takip kamerası + sarsıntı, geçici IMGUI göstergesi.
+   Başlangıçta evin önünde park etmiş taksi var. Sahip olunan araba galeriden alınınca gelir (galeri aşama 7).
+4. ✅ Simge yapılar: sehir.html'in "simge yapılar" bölümü (Thames rıhtım duvarları/köprü tabliyeleri, kıyı yürüyüşü ve bankları,
+   Big Ben, Parlamento, London Eye, Shard, Gherkin, Tower Bridge, Canary Wharf, stadyumlar, Wembley, Regent's/Richmond Park ve geyikler…)
+   elle çevrilmedi; `Tools/bake_landmarks.js` sayfanın betiğini Node'da gerçek three.js r128 ile çalıştırıp sahneye eklenen
+   her şeyi `Assets/Resources/Landmarks/` altına pişiriyor (Landmarks.bytes ≈180 bin üçgen, 111 doku PNG, LandmarkInfo.json:
+   913 çarpışma, 150 harita etiketi, 22 köprü). `World/Landmarks.cs` yükler; London Eye döner, One Canada Square ışığı yanıp söner.
+   sehir.html'deki simge yapılar değişirse: `cd Tools && npm install` (ilk sefer), sonra
+   `node Tools/bake_landmarks.js <sehir.html> Assets/Resources/Landmarks`. Test: `-asfaltShot <klasör> simge`.
+   Eksik (sonraki aşamalara): gece ışımaları (saat kadranı vb., aşama 8), harita etiketleri (aşama 7).
+5. ✅ Trafik (`Vehicles/Traffic.cs`): planNext/updateAI birebir — sağ şerit, kavşakta düz/sağ/sol, göbekte dönme, caddelere
+   girip çıkma, öndekine yavaşlama, 3,5 sn takılınca "hayalet" geçiş; oyuncunun 70–260 m çevresinde 26 araba, 290 m ötede silinir.
+   Hat otobüsleri: 6 hat, 40 durak, 24 iki katlı otobüs (tabelalı); duraklarda 8 sn bekler, virajda yavaşlar; busPush ile itme.
+   Güzergahlar/duraklar metro girişlerine bağlı olduğundan bake_landmarks.js otobüs bölümünü de çalıştırıp
+   `Resources/Landmarks/BusData.json` + `bus_N.png` üretir; durak sundurmaları ve tabelaları simge geometrisine dahil.
+   Yayalar (`Vehicles/Peds.cs`): blok çevresinde kaldırımda ve yaya meydanlarında 92 kişi; araba yaklaşınca kenara çekilir, çarpınca düşer.
+   Test: `-asfaltShot <klasör> trafik`; performans: `olcum` (editör odaksızken ~30 fps'e kısıldığından duvar saati değil
+   PlayerLoop/Camera.Render süresi ölçülür; yayalar ~1,7 ms, trafik ~1,7 ms çizim).
+   Eksik (aşama 6): otobüse binme ve içinde gezme (boardBus, busInterior), durakta varış süreleri, yayaların Overground
+   merdivenleri ve viyadük ayaklarından kaçınması.
+6. ✅ Metro ve iç mekanlar (6a ✅, 6b ✅, 6c ✅)
+   - 6a ✅ Sabit metro dünyası: bake_landmarks.js metro bölümünü ve istasyon salonlarını da pişiriyor (v2 biçim: gzip, indeksli; yüzey Landmarks.bytes, yer altı Underground.bytes — metroya inince Landmarks.LoadUnderground ile yüklenir, katman 8 = Metro.UL, sokak kamerası çizmez). Hat/istasyon/giriş/kesik/ayak/tren verisi MetroData.json. Tabelalar CitySprite shader'ıyla kameraya dönük. Blok kurulurken istasyon alanları kırpılıyor (Geo.Cuts / ClipRect / ClipCols = JS CUTS, clipRect, clipCols). Zemin ve yol CityGround shader'ı ile en yakın 12 merdiven ağzında deliniyor (JS HOLE). Metro.cs: 51 tren (mkTrain, updateTrains, nextStation, lpos, latOff, sideFor, kapılar). Yayalar Overground merdivenleri, kaldırım merdivenleri ve viyadük ayaklarından kaçıyor. Test: -asfaltShot <klasör> metro.
+   - 6b ✅ Metroya binme: Hall.cs (buildHall: merdiven/salon/turnike/yürüyen merdiven ≤28 m, daha derinse asansör/koridor, tabelalar, salonda yürüyen yolcular), Crowd.cs (peron kalabalığı: bekle/bin/in), Sign.cs (TextMesh + SignText shader'ı, derinlik testli), Metro.Interior (tren içi: koltuk, direk, kapı, oturan yolcular; binilen vagonun kapı boşluğu/şerit gizlenir), PlayerController.Metro.cs (sokak merdiveni → salon → turnike ₺5 → peron → E bin/otur/in → sarı kapı → sokak; Overground merdivenden ₺5), CameraRig yer altı ortamı (Metro.ApplyEnv: ugBg, sis 22–170, katman maskesi) ve tren içinde birinci şahıs. Testler: -asfaltShot <klasör> binis | asansor | vagon (Test/Autopilot.cs oyuncuyu yürütür). Not: salonun tohumlu rnd'si long olmalı (int taşması → negatif indeks).
+   - 6c ✅ İç mekanlar ve otobüs: bake_landmarks.js artık ev içini (Unterschlupf, y=-70) ve West Norwood Picturehouse içini (y=-110) Underground.bytes'a, barlarda oturan müşterileri Landmarks.bytes'a pişiriyor; koltuklar (bar 499, sinema 364), ev/sinema çarpışmaları, bar içi alanları, filmler ve büfe Interiors.json'da. Places/Interiors.cs (veri, cineY, en yakın boş koltuk; Cinema: bilet, seans, perde 512×214 dokuya canlı çizilir + TextMesh yazılar, "sonuna kadar izle" saati ilerletir; Clock: günün saati, uyku 08:00), Places/BusInterior.cs (iki katlı otobüs içi, koltuklar, direkler, oturan yolcular; binilen otobüsün dışı gizlenir), PlayerController.Places.cs (durumlar home/cine/bus, bar/sinema koltuğunda oturma, durakta varış süreleri, ₺3 otobüs bileti, durak anonsları). Hud: saat, sinema menüsü (IMGUI), film perdesi kaplaması; menü açıkken oyun durur. Metro.ApplyEnv ev/sinema ortamı (arka plan, sis 60–200, ışık). Trafik yalnızca oyuncu sokaktayken ona durur (JS gibi). JS'ten farklı düzeltmeler: otobüs alt/üst kat tavanı alttan görünür, kamera otobüs gövdesinden geçmez. Testler: -asfaltShot <klasör> ev | sinema | bar | otobus.
+     Eksik (aşama 7): büfe/kafe yiyeceklerinin tokluk/kafein etkisi, diğer dükkan menüleri; zil sesi (aşama 8).
+   - Ek (Unity'ye özel): ChunkManager.Extra.cs — boş kenar bölgelerde 5 yeni simge yapı (Abbey Mills, Olympia, Hoover Building, Wimbledon Windmill, Shooters Hill Water Tower). Test: -asfaltShot <klasör> ek.
+7. ✅ Ekonomi ve arayüz: taksi görevleri, para, galeri/atölye/butik/emlak, HUD, mini harita, M haritası, duraklatma menüsü, kayıt.
+   - ✅ Duraklatma ve ayarlar (Game/PauseMenu.cs; JS: #pause, openPause/closePause, applySettings, #reset): Esc/P — önce açık dükkan
+     menüsünü, sonra büyük haritayı kapatır, yoksa duraklatmayı açar/kapatır (Esc'in tek sahibi; Hud/CameraRig/CityMap'teki Esc
+     kaldırıldı; harita M ile de kapanır). Pencere odağı gidince kendiliğinden duraklar (testte değil: Save.Testing). Açıkken
+     Time.timeScale 0, Hud.Busy. Devam et, Haritayı aç, fare hassasiyeti 0,3–2,5 (CameraRig: .0032·sens·Save.sens), Sesler
+     (AudioListener.volume; ses henüz yok), Gölgeler (güneş Soft/None), kontroller, ilerleme özeti, iki tıklamalı "İlerlemeyi sıfırla"
+     (ayarlar korunur, sahip olunan araba kalkar). HUD'da fare serbestken saatin altında "Duraklat" düğmesi. Unity'ye özel: derlenmiş
+     oyunda "Oyundan çık". Test: -asfaltShot <klasör> duraklat.
+   - ✅ M haritası (Game/CityMap.cs): drawView(big)/drawBlip/lejant birebir; Game/Painter.cs canvas 2D benzeri GL+IMGUI çizici
+     (yol, yay, eğri, içbükey dolgu, kalın çizgi, konturlu yazı). Tekerlek/+− yakınlaştır, sürükle, tıkla → waypoint, L lejant, M/Esc kapat;
+     açıkken Time.timeScale = 0 (JS paused()). Game/Waypoint.cs: pembe sütun + halka, göstergede mesafe, 14 m'de kalkar.
+     Test: -asfaltShot <klasör> harita.
+   - ✅ Mini harita (CityMap.RenderMini/DrawMini, JS drawMini): sağ üstte 150 px, kameranın baktığı yön yukarıda, 0,08 sn'de bir
+     2x çözünürlüklü RenderTexture'a tek GL toplu çizimiyle çizilir (~2 ms), Resources/Shaders/MiniMap.shader daire + sarı çerçeve.
+     Saat ve waypoint mesafesi altında. Test: -asfaltShot <klasör> mini (çizim süresini de yazar).
+   - ✅ Taksi görevleri (Game/Mission.cs, JS: mission/updateMission/curbPoint/mkMarker/fare): arabaya binince 1,2 sn sonra yolcu
+     (sarı işaret, el sallayan kişi), yanında <4 km/h → biner, yeşil işarete götür; ücret round(40 + 0,35·m) + süre bonusu 3 ₺/sn;
+     inersen iptal, sonraki yolcu 4 sn sonra. HUD'da üstte görev kutusu + hedefe dönen ok; büyük/mini haritada sarı/yeşil ikon.
+     Test: -asfaltShot <klasör> taksi. Tok şoför bahşişi (+%25) Economy.full ile.
+   - ✅ Galeri ve atölye menüleri (Game/ShopMenus.cs, JS: renderMenu 'galeri'/'atolye' + data-a işlemleri): dükkan önünde E
+     (yaya 3,5 m, arabayla 5,5 m ve <3 m/s; ChunkManager.NearShop). Galeri: araba al (buy), Collect / Bring it here (take: galerinin
+     önüne park edip biner). Atölye: motor 0–3 (700/1800/4000), nitro 2500, yarış lastiği 900, boya 150 (arabadayken; sahip olunan
+     arabanın rengi Save.col'a). Menü kapanınca fare kilitlenir; bildirimler menünün üstünde. Test: -asfaltShot <klasör> galeri.
+   - ✅ Butik, emlak, kafe ve restoran (Game/Economy.cs + ShopMenus.cs; JS: renderMenu 'butik'/'emlak'/eat, buff, updBuffs, rent,
+     PROPS, CAFE_MENU, RESTOS, eatInfo, dressHero). Butik: tişört rengi ₺80 (aynı renk ücretsiz), kasket ₺250 (saçı gizler), gözlük ₺200,
+     sonra Wear/Take off; Person.hair/hat/glasses, ShopMenus.Dress açılışta kayıttan giydirir. Emlak: 4 mülk, kira dakikada bir
+     (Economy.Tick, menü/film açıkken durur). Kafe/restoran: blok hash'iyle isim ve menü (CityMap.EatName de buradan); tokluk en çok
+     15 dk → taksi bahşişi %25, kafein en çok 5 dk → yürüme/koşma ×1,35; sinema büfesi de aynı etkiyi verir. Tokluk/kafein kaydedilmez
+     (JS gibi). HUD'da para/yolculuk yanında "Kafein m:ss · Tok m:ss". Kafe/restoran blokları artık dükkan olarak kayıtlı (önceden E
+     çalışmıyordu). Dükkan girişlerinde JS'teki halka (ve kafe/restoran dışında 14 m toplamalı ışık sütunu): ChunkManager.ShopMarker,
+     Resources/Shaders/CityGlow.shader. Test: -asfaltShot <klasör> dukkan.
+   - ✅ Kalıcı kayıt (Game/SaveData.cs, JS: save/DEF/persist, localStorage 'asfalt-v1'): Application.persistentDataPath/asfalt-v1.json
+     (Windows: %USERPROFILE%\AppData\LocalLow\<şirket>\AsfaltSehir). Alanlar JS DEF ile aynı (para, yolculuk, arabalar, seçili, renkler,
+     yükseltmeler, tişört/şapka/gözlük, mülkler, ayarlar) + ver. Çağıranlar Save alanlarını doğrudan değiştirir; SaveKeeper (Bootstrap kurar)
+     saniyede bir JSON'u son yazılanla karşılaştırıp değiştiyse yazar, çıkışta/odak kaybında/Play bitince hemen. Yazım önce .tmp'ye, sonra
+     File.Replace (yarıda kesilirse eski kayıt sağlam; yalnız .tmp kaldıysa açılışta ondan kurtarılır). Bozuk dosya → .bozuk yedeği + varsayılan.
+     Eksik alanlar varsayılan kalır (Object.assign gibi); bilinmeyen araba türleri atılır. Domain reload kapalı olduğundan Load önce Reset eder.
+     Duman testinde (-asfaltShot) dosyaya dokunulmaz → testler varsayılan kayıtla başlar. Açılışta "Tekrar hoş geldin · ₺…" bildirimi.
+     Konum, saat ve görev JS'teki gibi kaydedilmez. Test: -asfaltShot <klasör> kayit (geçici dosyayla yaz/oku/bozuk/.tmp senaryoları).
+   - ✅ İstasyon salonu hat şeması (Hall.LineBoard, JS: lineBoard/lineDiagramMat/LDYOU): eski yazılı pano yerine TfL tarzı şerit
+     harita. bake_landmarks.js her hat için Resources/Landmarks/diag_N.png ve diag_you.png yazıyor; tuval yazılarına "Segoe UI Symbol"
+     yedeği eklendi (↻, ⟷ artık kutu çıkmıyor — peronlardaki pişmiş şemalar da düzeldi). "BURADASINIZ": halka durağın üstünde,
+     etiket çizginin altında (JS'te halka aşağı kayıyor, etiket durak adını örtüyordu). Son durak adı (ör. Paddington) sağdan taşıyordu:
+     araç pişirirken lineDiagramMat/lineBoard'daki LDX1'i hatta göre ldx1(li) ile değiştiriyor (adlar sığana dek çizgi kısalır);
+     değerler Diagrams.json'a yazılıyor, Hall.DiagX1 bunu okuyor. Peron şemaları da aynı yamayla düzeldi. Test: -asfaltShot <klasör> pano.
+   - ✅ Waterloo & City hattı (Unity'ye özel): bake_landmarks.js pişirmeden önce sehir.html'nin LINES dizisine 14. hattı
+     (Waterloo ↔ Bank, x=128 sokağının altından nehri geçer, z=192'de doğuya döner, derinlik −102, asansörlü) ve iki durağını ekler;
+     tünel, peron, bina girişleri, tren ve şemalar mevcut kodla üretilir. İki duraklı hatta "orta" trenler kurulmaz (2 tren).
+     Pişirmede doku numaraları kaydığı için tüm Landmarks çıktısı birlikte kopyalanmalı. Test: -asfaltShot <klasör> wc.
+   - ✅ Thames teleferiği (Unity'ye özel, World/CableCar.cs + PlayerController.Cable.cs): Greenwich Peninsula (blok 20,9) ↔
+     Royal Docks (blok 22,6), 245 m, nehrin ortasında 46 m kule. Terminaller ChunkManager.Extra.cs'deki ek yapı bloklarında
+     ("xcable0/1", yerleri sabit; uygun değilse teleferik kurulmaz). 14 kabin tek döngüde; istasyonda 1,2 m/sn, hatta 7 m/sn,
+     tur 128 sn. Kalkış peronunda kabin varken E (₺8), varış peronunda otomatik iniş. Haritada kesikli çizgi. Test: teleferik.
+   - ✅ Clapham Common (Unity'ye özel, World/ChunkManager.Common.cs): Clapham semtinin batısında üçgen park, 10 blok
+     (i −16..−13, j 24..27; caddeler korunur, caddeli bloklarda yalnız iç kısım park). Holy Trinity kilisesi (KD köşe), Cock Pond,
+     bandstand, Mount Pond (adalı), Long Pond, Eagle Pond, çakıl patikalar, ağaçlar, banklar. Haritada yeşil. Test: clapham.
+   - ✅ Futbol stadları (Unity'ye özel, World/ChunkManager.Stadiums.cs; sehir.html'deki rectStad'ın C# karşılığı, tribün başına
+     yükseklik): The Valley · Charlton Athletic ("xvalley", blok 23,16; Greenwich Park'ın doğusu, nehrin güneyi) ve
+     Brisbane Road · Leyton Orient ("xbrisbane", blok 18,−13; Olympic Park'ın kuzeyi, köşelerinde apartman blokları). Test: stadlar.
+   - ✅ King's Cross + LNER · East Coast (Unity'ye özel). Hat ve köprüler Tools/unity_patches.js'te; bu yamayı hem bake_landmarks.js
+     hem bake_city.js uygular (W&C yaması da oraya taşındı) → yama değişince İKİ aracı da çalıştır, Landmarks çıktısını tümüyle kopyala.
+     Hat 14: zemin seviyesinde (Southern gibi) çitli ray koridoru, x=192 sokağı boyunca King's Cross (z −470) → şehrin kuzey ucu
+     ve ötesi (z −1160); duraklar King's Cross, Finsbury Park, Alexandra Palace; 4 tren. z −640 ve −832'deki doğu-batı sokakları
+     rayın üstünden köprüyle geçer (RXB; RoadNet.cs'deki dizi de güncellendi), diğer kesişen sokaklar kapanır.
+     İstasyon binası World/ChunkManager.KingsCross.cs, bloklar (2,−8) "xkx0" ve (3,−8) "xkx1": ikiz kemerli hangar (64 m), sarı tuğla
+     cephe ve saat kulesi, yarı saydam camlı Western Concourse (huni sütunlu diagrid çatı), kalkış panosu, Platform 9¾, büfeler,
+     Pancras Road üstünden St Pancras'a cam saçak, doğu yarıda ada peron ve bekleyen iki tren (dekor). Gerçek perona concourse'taki
+     merdivenden (girişi kuzey ucunda) çıkılır. St Pancras'ın kendisi bake'ten (içine girilmez). Test: kx.
+8. ✅ Gün/gece, ses, performans (ilk tur), su shader'ı (CityWater, aşağıda "Görüntü iyileştirmeleri"), dokunmatik kontroller, dükkan tabelaları.
+   - ✅ Dokunmatik kontroller (Game/TouchControls.cs; JS: isTouch, #joy/#knob, .tb düğmeleri, joyMove, tJump/tHold/tNos, canvas sürükleme):
+     sol altta joystick (120 px, topuz en çok 45 px → Joy −1..1), sağ altta Zıpla (basılıyken el freni; arabada etiketi "Fren" — Unity'ye
+     özel), E (parmak düğmede kalkınca Interaction), Harita, arabada nitro yükseltmesi varsa Nitro; yerleşim JS CSS'iyle aynı, ölçek
+     Screen.dpi/160. Ekranın geri kalanında sürükleme kamerayı çevirir (JS look ile aynı .0032·sens; mini harita ve "Duraklat" düğmesi
+     bölgesi hariç → IMGUI'ye kalır). Yayayken joystick > .95 itilince koşu. Girdi GameInput'tan geçer (Move'a joystick eklenir,
+     Sprint/Jump/LookDelta dokunmatiği de okur); TouchControls DefaultExecutionOrder(−100) ile oyuncudan önce çalışır.
+     Açılma: mobil platformda hep; masaüstünde ilk dokunuşta açılır, dokunmadan tuş/fare basılınca kapanır. Açıkken fare kilitlenmez
+     (JS lock() isTouch'ta döner), klavye ipucu gizlenir, hız göstergesi 270 px yukarı çıkar (JS .touch #drive). Menü/harita/
+     duraklatma açıkken dokunuşlar IMGUI'ye (simüle fare) bırakılır. Testte Input.touches yerine TouchControls.SimDown/SimMove/SimUp.
+     Test: -asfaltShot <klasör> dokunmatik (yürü/koş mesafesi, sürükleme yaw'ı, E ile binme, gaz, nitro, el freni, harita düğmesi).
+   - ✅ Dükkan tabelaları (JS: SHOPS[k].sign = label(ad büyük harf), eatSign(isim), 'UNTERSCHLUPF'): Sign.Make ile ışıksız zemin +
+     TextMesh, arkasında ince renkli levha. Dükkan 16×3 m y 7,4; kafe/restoran 12,8×2,4 m y 5,6, isim Economy.EatInfo'dan; ev kapısının
+     üstünde 3,4×0,62 m. Kafe/restoran tentesinde gece yanan ışık zinciri (JS G.fairy, 1,1 m arayla; x.bulb → CityAssets.Bulb). Rng
+     tüketmez. Blok silinirken Sign.Shared ortak dörtgeni ve TextMesh mesh'ini yok etmez. Test: -asfaltShot <klasör> tabela.
+   - ✅ Gece-gündüz (World/DayNight.cs; JS: updateSky, sunDisc/moonDisc/stars, emissiveIntensity'ler): Clock.tod (480 sn'lik gün) →
+     güneş yönü (cos a, sin a, .4); gök/sis gündüz a7bfd3 → alacakaranlık e99a6b → gece 10142a; ortam ışığı (.3+.4·gün);
+     güneş (gece ters yönde ay: .17, 9fb6ff; gün batımında ffc890). Gece çarpanı = 1 − clamp((sy+.05)·6).
+     Işıyanlar: cephe pencereleri (CityWall, global _CityNight: JS litTex gibi %42'si, pencere pencere farklı anda yanar, 4 renk,
+     perdeliler loş), sokak lambaları (Bulb ×1,4), farlar/stoplar (.3+gece / .3+gece·.8), tren pencere bandı (yer altında hep .9),
+     saat kadranları (Big Ben vb. ×.8). Simge yapılar: bake_landmarks.js matKey ışımayı ayırıyor — 'nwall' (JS wallMat → Unity
+     CityAssets.Wall; simge binalar da gece yanar), 'nlamp'/'nclock'/'ntband' (DayNight.Register), sürekli ışıyanlar onaltılık
+     ışıma×yoğunluk (neonlar, ampuller; önceden Unity'de hiç parlamıyordu). Landmarks.MatFor anahtara k[3]'ü ekledi.
+     Unity'ye özel: CitySky'da güneş (ufkun altında söner), karşısında ay diski + halesi, gece yıldızlar (küp izdüşümlü, titrek);
+     camlarda/suda gök tepe rengi gün saatine göre (_Zenith); kameraya en yakın 8 sokak lambasında gerçek nokta ışık (havuz,
+     0,2 sn'de bir seçilir; Chunk.lamps), oyuncunun arabasında gece far ışığı (spot). pixelLightCount 10.
+     Yer altı/ev/sinemada (Metro.EnvMode > 0) gök/ışık Metro.ApplyEnv'de; DayNight yalnız malzemeleri günceller.
+     Ölçüm (gece testi): gündüz ≈3,9–4,3 ms, gece ≈5,0 ms Camera.Render (lamba ışıkları). Test: -asfaltShot <klasör> gece.
+   - ✅ Ses (Game/Sfx.cs; JS'de yalnız chime vardı): bütün sesler açılışta koddan sentezlenir (~200 ms, ses dosyası yok).
+     Tek seferlik: zil (JS chime birebir), kasa (Save.Spend başarılı olunca, taksi ücreti), kapı (bin/in), çarpma (|v|>6,
+     hızla), adım (Person ph her π'de; koşu daha yüksek; iniş), kuş (gündüz, dışarıda, yayayken; 3B rastgele yer), uzak siren
+     (gece, 70–160 sn'de bir). Döngüler: motor (50 Hz ateşleme darbeleri, 5 vitesli sahte devir → pitch; tür: otobüs .55,
+     SUV .78, spor 1.18), rüzgâr/yol (hız), lastik (el freni ya da hızlı dönüş), nitro, korna (H; GameInput.Horn), şehir
+     uğultusu (dışarıda, gece kısık, arabada yarı), yer altı vınlaması (ENV_UG), tren (binince 2B; değilse en yakın trene
+     3B, sokaktan yer altı hattı ×.1), otobüs içi motor, teleferikte rüzgâr. Trafik: en yakın 4 YZ arabasına 3B motor (45 m).
+     Yankı: dinleyicide AudioReverbFilter (yer altı StoneCorridor, ev Livingroom, sinema Auditorium, dışarı/araba kapalı).
+     Duraklatınca AudioListener.pause (zil kaynağı hariç); menü/harita açıkken döngüler susar. Ayar: Save.snd.
+     Test: -asfaltShot <klasör> ses → klipleri WAV'a döker, dinleyici çıktısını kayit.wav'a kaydeder (SfxRec), tepe/kırpma günlükte.
+   - ✅ Performans (ölçüm: -asfaltShot <klasör> perf [-deney]; Game/Perf.cs "AS.*" profiler işaretleri, Profiler penceresinde de görünür):
+     · Simge yapılar: sis bitiminin (≈251 m) ötesindeki alçak (< 45 m) parçalar çizilmez (Landmarks.FarCull, 0,25 sn'de bir;
+       JS'de gök düz sis rengiydi, oralar zaten görünmezdi). Yüksek silüetler (Shard vb.) gradyanlı gökte kalır.
+       Sokak 1,39 M → 0,54 M üçgen, Big Ben görünümü 1,47 M → 0,48 M; Camera.Render gece ≈5,0 → 4,3 ms.
+     · Nehir uzaklığı (City.RiverD): 64 m hücre başına 8×8 ince dizin, yalnız en yakın olabilecek parçalar (alt/üst sınır
+       budaması; sonuç birebir aynı — perf testi 200 bin noktada RiverDSlow ile karşılaştırır). 4 kat hızlı; kıyı blokları
+       12–26 ms → 9–18 ms (editör, hata ayıklama derlemesi; geri kalan çoğu kaldırım SlabPred geometrisi).
+     · Çöp: NearCols paylaşılan tampon döndürür (her kare yeni liste yoktu → oyuncu 3–5 KB/kare → ~0,1); blok kurulumu
+       Geo'ları havuzdan alır (Geo.Clear) ve ToMesh ortak tamponla Set* kullanır: blok başına ~900 KB → 13 KB. Hızlı geçişte
+       kare başına çöp 110–138 KB → ~21 KB (en kötü kare 4,5 MB → 110 KB). Havuzun durum taşımadığı perf testinde
+       RebuildHash ile doğrulanır (aynı blok başka bloklardan sonra birebir aynı).
+     · 70 m/s geçiş: en uzun kare 22–30 ms → 13–20 ms. Kalan: HUD (IMGUI, ~2 KB/çağrı; uGUI'ye geçişte çözülür), gölgeler
+       (en büyük çizim kalemi: kapatınca 4,3 → 2,1 ms; ayar şimdilik aynı), kıyı bloklarının SlabPred'i.
+   - ✅ Görüntü iyileştirmeleri (Unity'ye özel, 2026-12-20; JS'in düz renkli görünümünden bilinçli sapma):
+     Resources/Shaders/CityWater.shader — Thames: dünya x/z'de kayan 3 katman gradyan gürültüsünden dalga normali, Fresnel'li gök
+     yansıması (ufuk = sis rengi), güneş parıltısı (gölgede söner), akıntı, uzakta düzleşen normal; ShadowCaster için VertexLit yedeği.
+     CitySky.shader — gradyan gök + güneş diski/halesi (ufuk = sis rengi); kamera Skybox, yer altı/iç mekânda Metro.ApplyEnv düz renge çevirir.
+     CityWall.shader + yeni 512 px cephe dokusu (CityAssets.MakeWinTex: kat silmesi, lento gölgesi, denizlik, çerçeve, kayıt, vasistas;
+     alfa = cam maskesi) — cam: pencere başına karanlık/perde/stor, gök yansıması, güneş parıltısı; duvar: leke, yağmur izi, taban kiri.
+     Bina tohumu köşe renginden, 0–255'e yuvarlanarak (yuvarlamasız interpolasyon hash'i piksel piksel bozup karıncalanma yapıyordu).
+     CityGround.shader _Mode 1 (yol): asfalt tanesi, onarım yamaları, tekerlek izleri, aşınmış çizgiler; _Mode 0: kaldırım/meydanda
+     0,9 m taş plaka, çimde alacalı ton, koyu gri caddelerde asfalt. Bootstrap: MSAA 4x, gölge çözünürlüğü VeryHigh.
+     Test: -asfaltShot <klasör> grafik. Ölçüm (olcum): hepsi açıkken Camera.Render ≈5,9 ms.
+     Katı roundel'ler (Unity'ye özel): JS'teki sprite roundel'ler (Underground, Overground, DLR, National Rail; 242 adet) Landmarks.MkRoundel
+     ile kalın, ışık alan, gölge düşüren 3B tabela: halka + öne taşan çubuk ya da NR için dolu disk; yüzler sprite'ın kendi dokusundan
+     düzlemsel UV, arka yüz aynalanmaz. Yön ve tür bake_landmarks.js'in roundel yamasından (userData.face/kind → sprites[].f/.k):
+     bina önündeki direk -S'ye, sokak merdiveni ve Overground merdiveni D'ye bakar. Roundel üstündeki hat · durak adı şeritleri (114 adet, 7×1,5 m) de Landmarks.MkPanel ile 8 cm kalın, koyu gri çerçeveli,
+     iki yüzü okunur panel (yama: userData.kind='panel'); roundel'in tepesi panelin alt kenarına 10 cm girer. Bake'te sprite kalmadı.
+     Panel yazıları 2048×440 px: yama label() yerine label4() koyar (aynı yerleşim ×4; içe aktarmada 2048×512'ye ölçeklenir, aniso 8). Test: roundel.
+     AutoShot: 6000.6'da SessionState yeni sürece taşınabiliyor → "bitti" bayrağı süreç kimliğine bağlandı (test hemen kapanıyordu).
+     Şerit işaretleri (Unity'ye özel, World/ChunkManager.Marks.cs): JS'in tüm şehre döşenen yol dokusundaki çizgiler kaldırıldı
+     (CityAssets.MakeRoadTex artık düz asfalt); işaretler yol ağına göre geometri (CityAssets.Marks = CityGround _Mode 1, beyaz doku →
+     aşınma, metro ağızlarında delinir). Düğüm türü (KindOf): göbek/yaya → yok; 3+ kol ya da cadde düğümü → kavşak (geçit, orta çizgi
+     geçitten önce biter); 2 kol karşılıklı → düz (çizgiler kesintisiz); 2 kol köşe → L; 1 kol → çıkmaz (geçit yok). T/L'de kapalı kolun
+     önüne kenar çizgisi. Çapraz cadde (ızgaraya paralel olmayan AVB parçası), göbek ve su üstüne düşen parçalar atlanır; geçidin bir
+     şeridi bile düşüyorsa geçit hiç çizilmez. Rng tüketmez. ≈0,37 ms/blok. Test: kavsak (her türden 3 düğüm yukarıdan).
+     Yaya caddeleri (Unity'ye özel; Net.PEDAVE, World/ChunkManager.PedAve.cs): Tooley Street (cadde 50, London Bridge istasyonu ile
+     Thames arası, 496 m) trafiğe kapalı; nehre uzanan iskele şeritleri onu çıkmaz parçalara bölüyordu. Cadde verisi (AVB/AVS) aynen
+     kalır → bina yerleşimi/Rng değişmez. Net.PedK: OnAveRoad yaya caddesini saymaz, GY0 koridorda .25, Traffic girmez/doğurmaz,
+     harita kaldırım renginde, AveBlock şerit çizgisi çizmez. PedAveLayer: koridor taş döşeme (araç yolu kalan ızgara hariç, OnOpenGrid),
+     orta koyu bant, uçlarda bollard, her 12 m'de nehre bakan bank + kara tarafında saksılı ağaç, her 60 m'de gölgelikli bekleme yeri
+     (bank, arka panel, çöp kutusu); yerler yay uzunluğuna göre sabit, çarpışmalı. Test: lbr.
+     2026-12-21: yalnız batı kısmı yaya (Net.PEDAVE değeri segment aralığı; Tooley 0–6, x ≤ 480). Tower Bridge'in güney ucu
+     (x=512, z≈621) Tooley'e iner ve köprünün güneyindeki ızgara sokağı ray koridoruna kapalı; tümü yaya iken köprü taş plazada,
+     bank/ağaç/bollard arasında bitiyordu. Yaya bilgisi artık Seg.ped (OnAveRoad/OnPedAve/şerit çizgisi buna bakar); harita
+     Ave.roadRuns/pedRuns ile çizer; döşeme/bollard/bank Ave.pedS0–pedS1 aralığında. Bollard sırası x≈480'de. Test: kopru.
+     Trafik Tooley'nin araç kısmını kullanır: kavşaktan yalnız yaya olmayan uçtan girer (Ave.PedS), yaya kısmında doğmaz,
+     sınıra 6 m kala (bollard + araç boyu) çıkmaz uçtaki gibi geri döner. Test: kopru (sınıra giden araba s≥pedS1+6'da döner).
+     Tower Bridge trafiği (Traffic.LINKS, Unity'ye özel): ızgarada köprü (8,8) parçasında biter, (8,9) ray geçişi (railCV)
+     yüzünden kapalı → arabalar köprünün ortasında geri dönüyordu. Bağlantı: (8,9) düğümüne güneye gelen araba düz devam edip
+     z≈621'de Tooley'e s≈285'ten katılır (doğu %70, batıdaki kısa kısım %30); Tooley'de bu noktadan geçen araba %40 köprüye,
+     kuzeye döner. Koridor OnPlaza sayıldığı için UpdateAI'nin silme kuralından muaf (OnLink). Test: kopru (14 araba: köprüden
+     Tooley'e 5, Tooley'den köprüye 5).
+     Ağaç ve çim (Unity'ye özel, 2026-12-20): Geo.Tree artık JS'in tek ikosahedronu yerine 5 pürüzlü topaklı taç + 6 kenarlı konik
+     gövde (≈110 üçgen; ölçüler JS ile aynı: gövde 2s, taç merkezi 3,2s, yarıçap 1,8s), yumuşak normaller (topak + taç merkezi),
+     köşe UV'sinde AO (alt/iç koyu) ve rüzgâr ağırlığı; ağaç başına ton/şekil konumdan (Geo.TH) — Rng TÜKETMEZ. Geo.Lod'a tek topaklı
+     sade ağaç; ToObjectLod iki seviyeli LODGroup kurar (grup merkezinden ≈130 m). Resources/Shaders/CityTree.shader: köşede salınım +
+     hamle + yaprak titremesi (gölge de sallanır), 3B gürültüyle yaprak kümeleri, tepede sıcak/altta serin ton, sarmalı ışık, güneşe
+     karşı yapraktan sızan ışık (tacın kendi gölgesi geçirgenliği tümden söndürmez), gövdede kabuk çizgisi + yosun.
+     Simge yapı ağaçları: bake_landmarks.js G.leaf/G.trunk örneklerini (radius 1.8 ikosahedron / .2-.3-2-5 silindir) mesh olarak pişirmez,
+     yaprak örneklerini LandmarkInfo.json trees[] (x,y,z,ölçek,renk ×5; 398 ağaç) olarak yazar; Landmarks.BuildTrees 64 m hücrelerde kurar.
+     Çim (CityGround _Mode 0 yeşil): geniş sarı-yeşil/mavi-yeşil bölgeler, zeytine çekilmiş ton, yonca kümeleri, 4 m biçme şeritleri
+     (bakış yönüyle açık/koyu), iki yöne uzamış yumuşak ot lifi (fwidth ile söner), yakında papatya/düğün çiçeği, yatık bakışta soluk uçlar.
+     Simge yapıların düz renkli yüzeyleri CityAssets.LmGround (CityGround, _Holes 0, _MaxY 1,2) ile çizilir → park çimi ve meydan taşı
+     bloklarla aynı. Ölçüm: ağaçlar Camera.Render'a ölçülemeyecek kadar az ekliyor (101 grup, yakın 74 bin / uzak 20 bin üçgen). Test: agac.
+     Sonraki adaylar: düzlemsel yansıma (binalar suda), Linear renk uzayı + post-process (bloom/AO).
+9. ✅ Build ve uGUI göstergesi (2026-12-21)
+   - Build: menü "Asfalt Şehir/Build (Windows)" ya da
+     `Unity.exe -batchmode -quit -projectPath . -executeMethod AsfaltSehir.EditorTools.BuildGame.Windows [-buildOut <klasör>]`
+     → Builds/Windows/AsfaltSehir.exe (≈219 MB). Editor/BuildGame.cs build'den önce grafik ayarlarını düzeltir: sis ayıklaması
+     Custom (doğrusal korunur; malzemeler koddan kurulduğu için otomatik ayıklama sisi build'den atardı), Sprites/Default ve
+     UI/Default "her zaman dahil". DİKKAT: Hidden/Internal-Colored o listeye eklenince 6000.6 build'i unity_builtin_extra'yı
+     yazamıyor ("m_LockCount == 0") → Painter artık Resources/Shaders/GLColored.shader kullanıyor.
+     Build duman testi: `AsfaltSehir.exe -asfaltBuildShot <klasör> -screen-fullscreen 0 -screen-width 1920 -screen-height 1080
+     -logFile <klasör>/player.log` (Test/BuildShot.cs: sokak fps'i, taksiye binip sürüş, duraklatma, harita, gece görüntüleri;
+     kayda dokunmaz). İlk ölçüm (RTX 4060 Laptop, D3D11): 144 fps.
+   - uGUI göstergesi (Game/HudUI.cs; paket com.unity.ugui 2.6.0): para/yolculuk/etkiler, görev kutusu + dönen ok (svg'den
+     üretilen sprite), klavye ipucu, mini harita (RawImage + MiniMap shader, "K" harfi), saat, waypoint, Duraklat düğmesi
+     (uGUI Button + EventSystem/StandaloneInputModule; CameraRig düğmenin üstündeyken fareyi kilitlemez), etkileşim ipucu,
+     hız + nitro çubuğu, bildirim, film perdesi, dokunmatik joystick/düğmeler. Yuvarlak köşeli kutular koddan 9 dilimli sprite.
+     Yazılar yalnız değişince yenilenir. Ölçek HudUI.Scale = dpi/160 (en az 1; CanvasScaler ConstantPixelSize) — CityMap.MiniRect
+     ve TouchControls bununla hesaplar.
+   - Menüler de uGUI (2026-12-21) → oyunda IMGUI kalmadı. Game/UiKit.cs: renkler, 9 dilimli sprite'lar, Btn (Normal/Primary/
+     Ghost), MakeWindow (başlık + para + ✕, ScrollRect + RectMask2D), Row (başlık/alt yazı/çubuk/düğme), Swatches, Slide, Check.
+     Game/MenuUI.cs (sıra 10): dükkanlar (ShopMenus.Title/Build), sinema, duraklatma (PauseMenu.Build, karartma). Durum değişince
+     MenuUI.Dirty() → LateUpdate'te yeniden kurulur, kaydırma yeri korunur. Pencere içeriğe göre kısalır (önce kök layout, sonra
+     içerik ölçülür; yoksa viewport genişliği 0 sayılır, metinler sarılıp yükseklik şişer). Bildirim kendi Canvas'ında (sıra 20),
+     menü açıkken pencerenin üstüne (MenuUI.WinTop) taşınır. Game/MapUI.cs (sıra 15): büyük harita ekran boyutunda bir RT'ye
+     CityMap.RenderBig ile çizilir (yalnız görünüm/waypoint/boyut değişince); Painter metinleri Painter.Collect listesine toplar,
+     havuzdaki uGUI Text'lerle (Outline, Painter.Angle ile döndürme) gösterilir; lejant ayrı RT; sürükleme/tekerlek/iki parmak
+     yakınlaştırma, 6 px'den az hareket = tıklama → waypoint. Test: menuler (düğmelere onClick ile basar).
+   - Grafik ayarları (2026-12-21, Game/Gfx.cs; duraklatma penceresinde "GÖRÜNTÜ"): Kalite Düşük/Orta/Yüksek/Çok yüksek →
+     MSAA 0/2/4/8, gölge çözünürlüğü Medium/High/VeryHigh/VeryHigh, mesafe 70/110/140/200 m, kademe 1/2/2/4, Düşük'te sert
+     gölge ("Yüksek" eski sabit ayar; Bootstrap artık bunları kendisi koymaz). Kare sınırı 30/60/120/Sınırsız/VSync
+     (targetFrameRate / vSyncCount). İkisi kayıtta (Save.gq = 2, Save.fps = 4 varsayılan; sıfırlamada korunur). Ekran (Tam
+     ekran = FullScreenWindow / Pencere) ve çözünürlük adımı (Screen.resolutions, yenileme hızı farkı atılır) yalnız derlenmiş
+     oyunda (testte de görünür); bunları Unity kendisi saklar. UiKit.Choice / UiKit.Stepper. Test: menuler (Düşük + 60 → MSAA 0,
+     70 m sert gölge, 60 fps; geri), build testi (çözünürlük ◀ ▶).
+     DİKKAT: build testi -screen-fullscreen 0 ile çalışır ve Unity çıkışta ekran modunu kayıt defterine yazar
+     (HKCU\Software\DefaultCompany\AsfaltSehir, "Screenmanager Fullscreen mode_h3630240806" = 3 pencere) → testten sonra 1'e
+     (tam ekran pencere) geri al, yoksa oyun sonraki açılışta pencerede açılır.
+   - Banliyö ikiz evleri ve Sainsbury's (Unity'ye özel, 2026-12-21; World/ChunkManager.Suburb.cs). Banliyö = j ≥ 27
+     (Brixton/Dulwich'in güneyi: Streatham, Norwood, Thornton Heath, Selhurst, Norbury, Croydon) ve d ≤ .62 (Croydon
+     merkezindeki yoğun bloklar kule kalır). Orada sıradan bloklar (NormalBlock → SemiBlock: sırt sırta iki sıra, 3'er ikiz ev),
+     cadde blokları (AveBlock → SemiAve: önce açılı caddeye, sonra ızgara sokaklarına bakan ikiz evler, sığmazsa bahçesiz arsa),
+     göbek blokları (RbBlock, halka cephesi aynı kalır) ve mews sıraları iki katlı kırma çatılı evlere döner. İkiz ev: alt kat
+     tuğla / üst kat sıva (bazen tamamen tuğla ya da sıva, sağ ev bazen başka renk), iki katlı cumba + küçük kırma çatı, dışta
+     saçaklı kapı ve yol, ortak kırma çatı ve ortadaki baca, ön bahçe duvarı ya da çit, yan araba yolu, arka bahçe çitleri,
+     kulübe/ağaç. Geo.Hip / Geo.OHip: kırma çatı. Frame: (u sokak boyunca, v içeri) yerel çerçeve, açılı caddelerde de çalışır.
+     Sainsbury's Selhurst: Selhurst Park'ın (0,32) Whitehorse Lane (kuzey) tarafındaki blok (0,31); EXTRAS'ta alt listesiyle
+     yalnız stada komşu bloklara konur. Otopark caddeye, mağaza stada bakar (SainsburysDir). Test: -asfaltShot <klasör> banliyo.

@@ -1,0 +1,66 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace AsfaltSehir
+{
+    /// <summary>
+    /// Yazılı tabela (JS: label() canvas dokusu + PlaneGeometry). Zemin renginde ışıksız dörtgen + üstünde TextMesh.
+    /// Unity Quad'ı yerel -z'ye bakar; Ct.Yaw(ry) ile Three'deki plane.rotation.y = ry karşılığı olur.
+    /// </summary>
+    public static class Sign
+    {
+        static Font font; static Material textMat;
+        static readonly Dictionary<Color, Material> bgMats = new Dictionary<Color, Material>();
+        static Mesh quad;
+
+        /// <summary>Blok silinirken mesh'i yok edilmemesi gerekenler: ortak dörtgen ve TextMesh'in kendi mesh'i.</summary>
+        public static bool Shared(MeshFilter mf) => mf.sharedMesh == quad || mf.GetComponent<TextMesh>();
+
+        public static Material Unlit(Color c)
+        {
+            if (!bgMats.TryGetValue(c, out var m)) bgMats[c] = m = new Material(Shader.Find("AsfaltSehir/CityUnlit")) { color = c };
+            return m;
+        }
+
+        /// <summary>(x, y, z) şehir koordinatında merkez; ry tabela yüzünün baktığı yön (Three rotation.y).</summary>
+        public static Transform Make(Transform parent, string text, Color bg, Color fg, float x, float y, float z, float ry, float w, float h, int layer)
+        {
+            if (!font) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (!quad) { var q = GameObject.CreatePrimitive(PrimitiveType.Quad); quad = q.GetComponent<MeshFilter>().sharedMesh; Object.Destroy(q); }
+            var root = new GameObject("tabela " + text).transform; root.SetParent(parent, false);
+            var p = new GameObject("zemin"); p.transform.SetParent(root, false); p.transform.localScale = new Vector3(w, h, 1);
+            p.AddComponent<MeshFilter>().sharedMesh = quad;
+            var mr = p.AddComponent<MeshRenderer>(); mr.sharedMaterial = Unlit(bg); mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+
+            var t = new GameObject("yazi"); t.transform.SetParent(root, false); t.transform.localPosition = new Vector3(0, 0, -.01f);
+            var tm = t.AddComponent<TextMesh>(); tm.font = font; tm.fontSize = 64; tm.characterSize = .1f; tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center;
+            tm.fontStyle = FontStyle.Bold; tm.color = fg; tm.text = text;
+            if (!textMat) { textMat = new Material(Shader.Find("AsfaltSehir/SignText")); Font.textureRebuilt += f => { if (f == font && textMat) textMat.mainTexture = f.material.mainTexture; }; }
+            textMat.mainTexture = font.material.mainTexture;
+            var tr = t.GetComponent<MeshRenderer>(); tr.sharedMaterial = textMat; tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // yazıyı tabelaya sığdır (JS: font boyu yükseklikle, gerekirse genişlikle sınırlı)
+            var b = tr.bounds.size; float k = Mathf.Min(h * .62f / Mathf.Max(b.y, 1e-3f), w * .92f / Mathf.Max(b.x, 1e-3f));
+            t.transform.localScale = Vector3.one * k;
+
+            root.SetPositionAndRotation(Ct.W(x, y, z), Ct.Yaw(ry));
+            foreach (var o in root.GetComponentsInChildren<Transform>(true)) o.gameObject.layer = layer;
+            return root;
+        }
+
+        /// <summary>Zeminsiz yazı (yerel konum lp, büyük harf yüksekliği capH metre); metin sonradan değiştirilebilir.</summary>
+        public static TextMesh Text(Transform parent, string text, Color fg, Vector3 lp, float capH)
+        {
+            if (!font) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var t = new GameObject("yazi"); t.transform.SetParent(parent, false); t.transform.localPosition = lp;
+            var tm = t.AddComponent<TextMesh>(); tm.font = font; tm.fontSize = 64; tm.characterSize = .1f; tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center;
+            tm.fontStyle = FontStyle.Bold; tm.color = fg; tm.text = "H";
+            if (!textMat) { textMat = new Material(Shader.Find("AsfaltSehir/SignText")); Font.textureRebuilt += f => { if (f == font && textMat) textMat.mainTexture = f.material.mainTexture; }; }
+            textMat.mainTexture = font.material.mainTexture;
+            var tr = t.GetComponent<MeshRenderer>(); tr.sharedMaterial = textMat; tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // "H" yüksekliği kabaca satır yüksekliğinin %70'i; tuvaldeki px yazı boyu da satır boyu
+            float hb = tr.bounds.size.y; t.transform.localScale = Vector3.one * (capH / Mathf.Max(hb, 1e-3f));
+            tm.text = text;
+            return tm;
+        }
+    }
+}
