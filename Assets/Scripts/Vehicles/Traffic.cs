@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using static AsfaltSehir.City;
 using static AsfaltSehir.CityMath;
@@ -101,6 +101,7 @@ namespace AsfaltSehir
         }
         static Link LinkAt(int I, int J, Vector2Int d) { foreach (var L in LINKS) if (L.I == I && L.J == J && L.d == d) return L; return null; }
         /// <summary>Bağlantı koridorunda mı (düğümden caddeye; ızgarada kapalı parça sayıldığı için OnPlaza doğru döner).</summary>
+        public static bool OnLinkRoad(float x, float z) => OnLink(x, z);
         static bool OnLink(float x, float z)
         {
             foreach (var L in LINKS)
@@ -294,7 +295,7 @@ namespace AsfaltSehir
             foreach (var c in Cars.all)
             {
                 if (!c.ai) continue;
-                if (c.bl) { BusStep(c, dt); continue; }
+                if (c.bl) { if (!c.tram) BusStep(c, dt); continue; }   // tramvayları Tramlink sürer
                 bool blocked = false;
                 if (c.ghost > 0) c.ghost -= dt;
                 else
@@ -335,6 +336,42 @@ namespace AsfaltSehir
         //  hat otobüsleri
         // =====================================================================
         static Mesh busBody;
+
+        // ---------- otobüs şeritleri (Unity'ye özel) ----------
+        static HashSet<(bool, int, int, int)> busLanes;
+        /// <summary>Izgara parçasının bir yanı otobüs hattı güzergahında mı: alongX → H(I,J) (x boyunca), değilse V(I,J);
+        /// side = yol ekseninden şeridin yanı (±1, z ya da x yönünde). Yol işaretleri (ChunkManager.Marks) kırmızı şerit çizer.</summary>
+        public static bool BusLane(bool alongX, int I, int J, int side)
+        {
+            if (busLanes == null)
+            {
+                busLanes = new HashSet<(bool, int, int, int)>();
+                var data = JsonUtility.FromJson<BusData>(Resources.Load<TextAsset>("Landmarks/BusData").text);
+                foreach (var R in data.lines)
+                {
+                    if (!R.ok || R.pts == null) continue;
+                    int m = R.pts.Length / 2;
+                    for (int k = 0; k < m; k++)
+                    {
+                        float ax = R.pts[k * 2], az = R.pts[k * 2 + 1], bx = R.pts[(k + 1) % m * 2], bz = R.pts[(k + 1) % m * 2 + 1];
+                        float ex = bx - ax, ez = bz - az, l = Hypot(ex, ez);
+                        bool hx = Mathf.Abs(ez) < .05f, hz = Mathf.Abs(ex) < .05f;
+                        if (l < 2 || !(hx || hz)) continue;   // viraj ve U dönüşü eğrileri
+                        // güzergah noktası şerit ortasında: eksenden ±LANE
+                        float rc = hx ? az : ax; int road = JsRound(rc / B); float v = rc - road * B;
+                        if (Mathf.Abs(Mathf.Abs(v) - LANE) > .3f) continue;
+                        int sd = v > 0 ? 1 : -1;
+                        for (float t = .5f; t < l - .5f; t += 2)
+                        {
+                            float u = (hx ? ax + ex / l * t : az + ez / l * t);
+                            int seg = Mathf.FloorToInt(u / B);
+                            busLanes.Add(hx ? (true, seg, road, sd) : (false, road, seg, sd));
+                        }
+                    }
+                }
+            }
+            return busLanes.Contains((alongX, I, J, side));
+        }
 
         void LoadBuses()
         {

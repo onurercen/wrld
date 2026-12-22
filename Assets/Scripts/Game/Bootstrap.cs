@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace AsfaltSehir
@@ -52,6 +52,7 @@ namespace AsfaltSehir
             world.AddComponent<Metro>();
             world.AddComponent<CableCar>();   // Unity'ye özel teleferik
             world.AddComponent<Traffic>();
+            world.AddComponent<Tramlink>();   // Unity'ye özel: Wimbledon ↔ Croydon tramvayı
             world.AddComponent<Peds>();
             world.AddComponent<DayNight>();   // gece-gündüz (JS: updateSky)
 

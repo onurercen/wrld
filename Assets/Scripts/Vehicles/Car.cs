@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace AsfaltSehir
@@ -28,6 +28,8 @@ namespace AsfaltSehir
         public bool ai = true, parked, owned, taxi;
         /// <summary>Hat otobüsü (JS: c.bl): durakta durur, binilemez, Traffic.BusStep sürer.</summary>
         public bool bl;
+        /// <summary>Tramlink gövdesi (bl de true: binilemez, otobüs gibi itilir; Tramlink.cs sürer).</summary>
+        public bool tram;
 
         // ---- trafik yapay zekâsı (JS: d, next, wait, ghost, av, rb) ----
         /// <summary>Gidiş yönü (birim). Izgarada eksene paralel.</summary>

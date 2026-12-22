@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -119,6 +119,7 @@ namespace AsfaltSehir
             else if (!busy && ms == "bus" && pl.bus != null)
             { float sp = Mathf.Abs(pl.bus.sp); eP = KindPitch(pl.bus.st) * (.75f + Mathf.Clamp01(sp / 14) * 1.3f); eV = .2f; wV = Mathf.Clamp01(sp / 20) * .12f; wP = .6f; }
             else if (!busy && ms == "cable") { wV = .14f; wP = .55f; }
+            else if (!busy && ms == "tram" && pl.tram != null) { float sp = pl.tram.sp; eP = .55f + Mathf.Clamp01(sp / 11) * .5f; eV = .08f + Mathf.Clamp01(sp / 11) * .1f; wV = Mathf.Clamp01(sp / 11) * .16f; wP = .5f; }   // elektrik motoru uğultusu
             Fade(engine, eV, eP, dt, 10); Fade(wind, wV, wP, dt); Fade(skid, sV, 1, dt, 12); Fade(nitroS, nV, 1, dt, 10); Fade(horn, hV, 1, dt, 30);
 
             // ortam
@@ -134,7 +135,7 @@ namespace AsfaltSehir
             }
 
             // adımlar (Person.Animate: bacak salınımı sin(ph) → her π'de bir adım)
-            bool walk = !pl.inCar && ms != "ride" && ms != "bus" && ms != "cable" && pl.hero != null && pl.hero.g.activeSelf;
+            bool walk = !pl.inCar && ms != "ride" && ms != "bus" && ms != "cable" && ms != "tram" && pl.hero != null && pl.hero.g.activeSelf;
             if (walk && !busy)
             {
                 float k = Mathf.Floor(pl.ph / Mathf.PI);

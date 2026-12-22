@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using static AsfaltSehir.City;
 using static AsfaltSehir.CityMath;
 
@@ -45,6 +45,7 @@ namespace AsfaltSehir
             else if (ms == "ride") UpdateRide(dt);
             else if (ms == "bus") UpdateBusRide(dt);
             else if (ms == "cable") { }   // kabin taşır (CableCar.Ride)
+            else if (ms == "tram") UpdateTramRide();
             else if (inCar) UpdateCar(dt); else UpdateFoot(dt);
             if (ms == "cine") Cinema.Update(dt, this);
             Mission.Update(this, dt);
@@ -59,6 +60,7 @@ namespace AsfaltSehir
         public Act Interaction()
         {
             var ca = CableInteraction(); if (ca.HasValue) return ca.Value;
+            var ta = TramInteraction(); if (ta.HasValue) return ta.Value;
             var pi = PlaceInteraction(); if (pi.HasValue) return pi.Value;
             if (ms == "none")
             {   // dükkanlar (JS: nearShop)
@@ -166,6 +168,13 @@ namespace AsfaltSehir
                     if (d < 1.9f && d > 1e-4f) { x = c.x + dx / d * 1.9f; z = c.z + dz / d * 1.9f; }
                 }
                 if (StreetStairCheck()) { hero.Place(x, y, z, face); return; }
+                // Unity'ye özel: stadyum tribünleri basamaklı zemin; 0,8 m'den yüksek basamak duvar gibi (yana kayarak)
+                if (ChunkManager.StadiumFloor(x, z, y, out float sf) && sf - y > .8f)
+                {
+                    if (!(ChunkManager.StadiumFloor(x, oz, y, out sf) && sf - y > .8f)) z = oz;
+                    else if (!(ChunkManager.StadiumFloor(ox, z, y, out sf) && sf - y > .8f)) x = ox;
+                    else { x = ox; z = oz; }
+                }
             }
 
             float g;
@@ -174,6 +183,7 @@ namespace AsfaltSehir
             else if (cine) g = Interiors.CineY(x, z);
             else if (WellAt(x, z, out var wl)) g = Hall.StairY(wl.u);
             else if (OvAt(x, z, out var ov)) g = OvRamp(ov.u, ov.y, ov.h);
+            else if (ChunkManager.StadiumFloor(x, z, y, out float sg)) g = sg;
             else g = GY(x, z);
             if (ground && GameInput.Jump) { vy = JumpV; ground = false; }
             vy -= Gravity * dt; y += vy * dt;

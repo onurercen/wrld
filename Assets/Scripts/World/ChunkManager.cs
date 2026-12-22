@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using static AsfaltSehir.City;
@@ -259,15 +259,17 @@ namespace AsfaltSehir
             Lamps(x, lamps);
 
             Streets(x);
+            WaterlooTerminal(x);   // Unity'ye özel: Waterloo tren holü ve Victory Arch (ChunkManager.Waterloo.cs)
 
             if (info.kind == BlockKind.Landmark)
             {
-                bool stone = System.Text.RegularExpressions.Regex.IsMatch(info.lm, "^(trafalgar|strata|abbey|globe|cw|leicester|covent|monument|rcj|somerset|tate|stpancras|walkie|cheese|harrods|emirates|olympic|orbit|craven|stamford|spurs|brixton|selhurst|nocroydon|brentford|camden|loftus|den|cutty|ebrixton|picture|bmuseum|lloyds|wembley|abbeyrd|portobello|trellick|neasden|blib|granary|boxpark|bricklane|aquatics|lbstation|xolympia|xhoover|xabbeymills|xkx0|xkx1|xsainsburys)$");
+                bool stone = System.Text.RegularExpressions.Regex.IsMatch(info.lm, "^(trafalgar|strata|abbey|globe|cw|leicester|covent|monument|rcj|somerset|tate|stpancras|walkie|cheese|harrods|emirates|olympic|orbit|craven|stamford|spurs|brixton|selhurst|nocroydon|brentford|camden|loftus|den|cutty|ebrixton|picture|bmuseum|lloyds|wembley|abbeyrd|portobello|trellick|neasden|blib|granary|boxpark|bricklane|aquatics|lbstation|xolympia|xhoover|xabbeymills|xkx0|xkx1|xsainsburys)$") || info.lm.StartsWith("xuol");
                 x.S.Box(ax, .245f, az, ax + A, .295f, az + A, stone ? cStone : cGrass);
                 bool bigPark = System.Text.RegularExpressions.Regex.IsMatch(info.lm, "^[crgv]park$");
                 if (bigPark) x.S.Box(x0, .255f, z0, x0 + w, .305f, z0 + w, cGrass);
                 // yapının kendisi: Landmarks.cs (pişirilmiş, sabit); "x" ile başlayanlar Unity'ye özel ek yapılar
                 if (info.lm[0] == 'x') BuildExtra(x, info.lm);
+                else StadiumBuild(x, info.lm);   // Unity'ye özel stadyum gövdeleri (ChunkManager.StadiumBuild.cs)
             }
             else if (info.kind == BlockKind.Ave || info.kind == BlockKind.Rb) { if (InCommon(i, j)) { ch.park = true; CommonBlock(x, info); } }
             else if (info.kind == BlockKind.Home) Home(x);
@@ -600,7 +602,7 @@ namespace AsfaltSehir
             if (Net.HRem(i, j))
             {
                 if (Net.RailAH(i, j)) RailGround(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true);
-                else if (Net.RailH(i, j)) BoxC(x.S, (i + .5f) * B, .125f, j * B, B - 2 * RW, .25f, 2 * RW, cWalk);
+                else if (Net.RailH(i, j)) { BoxC(x.S, (i + .5f) * B, .125f, j * B, B - 2 * RW, .25f, 2 * RW, cWalk); EndBollards(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true, NodeOpen(i, j), NodeOpen(i + 1, j)); }
                 else if (Net.PEDH.Contains((i, j))) PedPlaza(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true, !Net.PEDN.Contains((i, j)), !Net.PEDN.Contains((i + 1, j)), false);
                 else if (Net.MewsH(i, j)) Mews(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true, (i, j), (i, j - 1));
                 else Plaza(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true, HP(i, j) && HP(i, j - 1), PKP(i, j) && PKP(i, j - 1));
@@ -608,7 +610,7 @@ namespace AsfaltSehir
             if (Net.VRem(i, j))
             {
                 if (Net.RailAV(i, j)) RailGround(x, i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, false);
-                else if (Net.RailV(i, j)) BoxC(x.S, i * B, .125f, (j + .5f) * B, 2 * RW, .25f, B - 2 * RW, cWalk);
+                else if (Net.RailV(i, j)) { BoxC(x.S, i * B, .125f, (j + .5f) * B, 2 * RW, .25f, B - 2 * RW, cWalk); EndBollards(x, i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, false, NodeOpen(i, j), NodeOpen(i, j + 1)); }
                 else if (Net.PEDV.Contains((i, j))) PedPlaza(x, i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, false, !Net.PEDN.Contains((i, j)), !Net.PEDN.Contains((i, j + 1)), Net.CAMB.Contains((i, j)));
                 else if (Net.MewsV(i, j)) Mews(x, i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, false, (i, j), (i - 1, j));
                 else Plaza(x, i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, false, HP(i, j) && HP(i - 1, j), PKP(i, j) && PKP(i - 1, j));
@@ -674,6 +676,28 @@ namespace AsfaltSehir
                 tr.Add(new Vector4(hz ? px0 + f : cx + o, .25f, hz ? cz + o : pz0 + f, .8f + x.R() * .5f));
             }
             if (!bare) Trees(x, tr);
+        }
+
+        /// <summary>Düğümde araçlara açık en az bir kol var mı (kapalı parçanın o ucu yola bakıyor mu).</summary>
+        static bool NodeOpen(int I, int J) => Net.RbAt(I, J) == null && (!Net.HClosed(I, J) || !Net.HClosed(I - 1, J) || !Net.VClosed(I, J) || !Net.VClosed(I, J - 1));
+
+        /// <summary>Unity'ye özel: ray kümesi yüzünden kapanan, taş döşenmiş sokak parçasının yola açılan ağzına bollard sırası
+        /// (PedPlaza'daki gibi). Önceden yol kavşaktan sonra işaretsiz biçimde yaya alanına akıyordu (ör. Norwood Junction viyadüğünün
+        /// altı); yaya geçitleri kavşağın sonunda kalıyor gibi görünüyordu.</summary>
+        static void EndBollards(Ctx x, float px0, float pz0, float px1, float pz1, bool hz, bool endA, bool endB)
+        {
+            float L = hz ? px1 - px0 : pz1 - pz0, cx = (px0 + px1) / 2, cz = (pz0 + pz1) / 2;
+            void Bol(float f)
+            {
+                for (float o = -RW + .7f; o <= RW - .6f; o += 1.55f)
+                {
+                    float qx = hz ? px0 + f : cx + o, qz = hz ? cz + o : pz0 + f;
+                    if (Net.RailD(qx, qz) < 2.5f) continue;   // rayın üstüne konmaz
+                    CylC(x.S, qx, .75f, qz, .14f, 1, .14f, cPole, 8);
+                    x.cols.Add(Col.AABB(qx - .15f, qz - .15f, qx + .15f, qz + .15f, 1.25f));
+                }
+            }
+            if (endA) Bol(.4f); if (endB) Bol(L - .4f);
         }
 
         static void PedPlaza(Ctx x, float px0, float pz0, float px1, float pz1, bool hz, bool endA, bool endB, bool bare)

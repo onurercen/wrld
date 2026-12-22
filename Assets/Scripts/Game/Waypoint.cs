@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using static AsfaltSehir.City;
 using static AsfaltSehir.CityMath;
 
@@ -36,7 +36,9 @@ namespace AsfaltSehir
             var c = beamM.color; c.a = .5f + .12f * Mathf.Sin(t * 3); beamM.color = c;
         }
 
-        public static string DistText => Dist >= 1000 ? (Dist / 1000).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " km" : Mathf.RoundToInt(Dist) + " m";
+        /// <summary>Kalan mesafe: GPS rotası varsa yol boyunca, yoksa kuş uçuşu.</summary>
+        public static string DistText => Fmt(Gps.Path.Count > 1 ? Gps.Length : Dist);
+        static string Fmt(float Dist) => Dist >= 1000 ? (Dist / 1000).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " km" : Mathf.RoundToInt(Dist) + " m";
 
         static void Build()
         {

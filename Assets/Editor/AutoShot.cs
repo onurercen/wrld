@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -199,6 +200,47 @@ namespace AsfaltSehir.EditorTools
                 Do(() => { Rig.pitch = 1.2f; }, .5f); Shot("vagon1_asagi");
                 Do(() => { Rig.pitch = .1f; Rig.yaw = Mathf.PI / 2; Pl.rx = 0; Pl.rz = 0; }, .5f); Shot("vagon2_yan");
                 Do(() => { Rig.yaw = 0; Pl.rz = 5; }, .5f); Shot("vagon3_geri");
+                return;
+            }
+            if (scen == "kapi")
+            {   // peronda tren gelişi: yaklaşma, kapı açılma, açık kapıdan içerisi, kapanma; yer altı + Overground
+                int ai = -1; Metro.Train T = null; int stI = -1;
+                Do(() =>
+                {
+                    ap = Pl.gameObject.AddComponent<Autopilot>(); float best = 1e9f;
+                    for (int i = 0; i < Metro.ACC.Length; i++)
+                    {
+                        var A = Metro.ACC[i]; if (A.over || A.bld) continue; if (Hall.Y - Metro.STN[A.st].y > 28) continue;
+                        float e = Metro.I.Eta(i), sc = e < 45 ? 1000 + e : e - 45; if (sc < best) { best = sc; ai = i; }
+                    }
+                    var Ac = Metro.ACC[ai]; var D = Metro.STN[Ac.st].dir; stI = Ac.st;
+                    Teleport(Ac.kx + D.x * 4, Ac.kz + D.z * 4, Mathf.Atan2(D.x, D.z), .35f, 6);
+                    Log($"giriş: {Metro.STN[Ac.st].name} ({Metro.LINES[Metro.STN[Ac.st].line].name}), tren ~{Metro.I.Eta(ai)} sn");
+                }, 2.5f);
+                Do(() => { var Ac = Metro.ACC[ai]; var D = Metro.STN[Ac.st].dir; ap.pts.Enqueue(() => new Vector2(Ac.kx - D.x * 2, Ac.kz - D.z * 2)); });
+                Until("salona inildi", () => Pl.ms == "hall", 15);
+                HallDown("kapi_");
+                Do(() => { ap.pts.Clear(); GameInput.ForceMove = null; Log("peron: " + Where()); var st = Metro.STN[stI]; Rig.yaw = Mathf.Atan2(st.dir.x, st.dir.z) + Mathf.PI / 2; Rig.pitch = .15f; }, .5f);
+                Until("tren yaklaşıyor", () => { foreach (var t in Metro.I.trains) { if (t.li != Metro.STN[stI].line || t.dwell) continue; var st = Metro.STN[stI]; var c = t.cars[1].position; if (Mathf.Abs(Metro.LINES[t.li].y - st.y) < 3 && Vector2.Distance(new Vector2(c.x, -c.z), new Vector2(st.x, st.z)) < 70) { T = t; return true; } } return false; }, 200);
+                Shot("kapi1_yaklasma", .1f);
+                Until("durdu", () => T.dwell && T.st == stI, 30);
+                Shot("kapi2_durdu", .1f);
+                Until("kapı yarı", () => T.door > .45f, 10); Shot("kapi3_aciliyor", .0f);
+                Until("kapı açık", () => T.door > .99f, 10); Shot("kapi4_acik", .1f);
+                Do(() => { var c = T.cars[1].position; Rig.enabled = false; var cam = Camera.main.transform; var side = T.cars[1].right; var pp = new Vector3(Pl.x, 0, -Pl.z); float sd = Mathf.Sign(Vector3.Dot(pp - c, side)); cam.position = c + side * sd * 4.2f + Vector3.up * .3f + T.cars[1].forward * 3; cam.LookAt(c + T.cars[1].forward * 3 + Vector3.up * .1f); }, .3f);
+                Shot("kapi5_icerisi_yakin", .1f);
+                Do(() => { var c = T.cars[1].position; var cam = Camera.main.transform; var side = T.cars[1].right; var pp = new Vector3(Pl.x, 0, -Pl.z); float sd = Mathf.Sign(Vector3.Dot(pp - c, side)); cam.position = c + side * sd * 3.0f + Vector3.up * .1f + T.cars[1].forward * 4.2f; cam.LookAt(c - side * sd * 1f + T.cars[1].forward * 3); }, .3f);
+                Shot("kapi6_kapidan", .1f);
+                Do(() => Rig.enabled = true);
+                Until("kapı kapanıyor", () => T.door < .6f && T.door > .2f, 40); Shot("kapi7_kapaniyor", .0f);
+                Until("kalktı", () => !T.dwell, 10); Do(() => { }, 1.5f); Shot("kapi8_kalkis", .1f);
+                // içeriden: bin, sonraki istasyonda kapı açılırken
+                Until("sonraki tren kapıda", () => Pl.Interaction().fn != null && Pl.Interaction().text.Contains("board"), 200);
+                Do(() => { Pl.Interaction().fn?.Invoke(); Rig.yaw = Mathf.PI / 2; Rig.pitch = .1f; Log("bindi: " + Where()); }, 1f);
+                Shot("kapi9_ic_kapi_acik", .1f);
+                Until("kapı kapandı", () => Pl.train != null && Pl.train.door < .05f, 30); Shot("kapi10_ic_kapali", .1f);
+                Until("sonraki istasyon", () => Pl.train != null && Pl.train.dwell && Pl.train.door > .5f, 120); Shot("kapi11_ic_varis", .1f);
+                Do(() => { Rig.yaw = -Mathf.PI / 2; }, .4f); Shot("kapi12_ic_varis_obur", .1f);
                 return;
             }
             if (scen == "binis" || scen == "asansor") { Binis(scen == "asansor"); return; }
@@ -816,6 +858,154 @@ namespace AsfaltSehir.EditorTools
                 Shot("waypoint_sutun");
                 return;
             }
+            if (scen == "gps")
+            {
+                // GPS rotası: rastgele 300 rota yol dışına çıkıyor mu (uçlardaki yola oturma kısımları hariç), süre; harita görüntüleri;
+                // yolu kapatan merdivenleri düzeltilen yükseltilmiş istasyonlar (Tools/unity_patches.js 'merdiven yeri', 'limehouse')
+                CityMap M() => Object.FindAnyObjectByType<CityMap>();
+                var F = typeof(CityMap).GetField("s", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                Do(() => Teleport(8.5f, 32, 0, .3f, 9), 2);
+                Do(() =>
+                {
+                    Log($"GPS graf: {Gps.EdgeCount} yönlü kenar");
+                    var rnd = new System.Random(7); int ok = 0, none = 0, bad = 0; double ms = 0, ratio = 0;
+                    bool Road(float x, float z) => Net.OnOpenGrid(x, z) || Net.OnAveRoad(x, z) || Net.OnRbRoad(x, z);
+                    for (int n = 0; n < 300; n++)
+                    {
+                        float sx, sz, gx, gz;
+                        do { sx = rnd.Next(City.XI0 * 64, City.XI1 * 64); sz = rnd.Next(City.ZJ0 * 64, City.ZJ1 * 64); } while (!Road(sx, sz));
+                        do { gx = rnd.Next(City.XI0 * 64, City.XI1 * 64); gz = rnd.Next(City.ZJ0 * 64, City.ZJ1 * 64); } while (!Road(gx, gz));
+                        var sw = System.Diagnostics.Stopwatch.StartNew(); Gps.ComputeForTest(sx, sz, gx, gz); ms += sw.Elapsed.TotalMilliseconds;
+                        if (Gps.Path.Count < 2) { none++; if (none <= 5) Log($"rota yok: ({sx},{sz}) → ({gx},{gz})"); continue; }
+                        int off = 0; Vector2 first = default;
+                        for (int q = 0; q + 1 < Gps.Path.Count; q++)
+                        {
+                            Vector2 a = Gps.Path[q], b = Gps.Path[q + 1]; float l = (b - a).magnitude;
+                            for (float t = 0; t < l; t += 2) { var p = a + (b - a) * (t / l); if (!Road(p.x, p.y) && !Traffic.OnLinkRoad(p.x, p.y)) { if (off++ == 0) first = p; } }
+                        }
+                        if (off > 0) { bad++; if (bad <= 5) Log($"yol dışı {off * 2} m (ilk {first}): ({sx},{sz}) → ({gx},{gz})"); } else ok++;
+                        ratio += Gps.Length / Mathf.Max(1, Mathf.Abs(gx - sx) + Mathf.Abs(gz - sz));
+                    }
+                    Log($"GPS 300 rota: temiz {ok}, yol dışı {bad}, rotasız {none}; ortalama {ms / 300:F2} ms; rota/manhattan {ratio / Mathf.Max(1, ok + bad):F2}");
+                    Waypoint.Set(900, 700, 1, Pl.x, Pl.z);
+                }, 1.5f);
+                Do(() => Log($"waypoint rotası: {Gps.Path.Count} nokta, {Gps.Length:F0} m, gösterge '{Waypoint.DistText}'"), .5f);
+                Shot("gps_mini");
+                Do(() => M().OpenMap(), 1.5f);
+                Shot("gps_harita");
+                Do(() => F.SetValue(M(), (float)F.GetValue(M()) * 2.5f), 1.5f);
+                Shot("gps_harita_yakin");
+                // sapma: oyuncu rotanın dışına ışınlanınca yeniden hesaplanmalı
+                Do(() => { M().CloseMap(); Teleport(-200, -300, 0, .3f, 9); }, 2);
+                Do(() => { M().OpenMap(); Log($"saptıktan sonra: {Gps.Path.Count} nokta, {Gps.Length:F0} m, ilk nokta {Gps.Path[0]}"); }, 1.5f);
+                Shot("gps_sapma");
+                Do(() => { M().CloseMap(); Waypoint.Clear(); }, 1);
+                foreach (var (n, cx, cy, cz, tx, ty, tz) in new[] {
+                    ("ist_queenstown", -600f, 5f, 990f, -640f, 6f, 960f), ("ist_queenstown_k", -640f, 4f, 920f, -640f, 6f, 975f),
+                    ("ist_vauxhall", -430f, 5f, 860f, -390f, 6f, 835f), ("ist_limehouse", 650f, 5f, 345f, 690f, 6f, 320f),
+                    ("ist_forest_hill", 600f, 5f, 1830f, 576f, 6f, 1800f) })
+                {
+                    Do(() => { Teleport(tx, tz, 0, .3f, 9); FreeCam(cx, cy, cz, tx, ty, tz); }, 2.5f);
+                    Shot(n);
+                }
+                return;
+            }
+            if (scen == "tramvay")
+            {
+                // Tramlink (Vehicles/Tramlink.cs): güzergah, duraklar, raylar, uç döngüleri, binme/inme, trafikle çakışma, harita;
+                // Norwood viyadüğü altındaki bollardlar (ChunkManager.EndBollards)
+                Tramlink TL() => Tramlink.I;
+                Tramlink.Stop st0 = null; Tramlink.Unit ridden = null;
+                Do(() =>
+                {
+                    var T = TL(); Log($"Tramlink hazır: {T && T.Ready}, döngü {T.L:F0} m, {T.stops.Count} peron, {T.units.Count} tramvay");
+                    foreach (var s in T.stops) Log($"  durak {s.name} → {s.dest} s={s.s:F0} ({s.p.x:F0},{s.p.y:F0}){(s.term ? " uç" : "")}");
+                    // yolun üstünde mi: hat noktaları açık ızgarada
+                    int off = 0; for (float s = 0; s < T.L; s += 2) { var p = T.Pos(s, out _); if (!Net.OnOpenGrid(p.x, p.y)) off++; }
+                    Log($"hat yol dışı örnek: {off} / {Mathf.RoundToInt(T.L / 2)}");
+                    st0 = T.stops.Find(s => !s.term);
+                    var a = st0.p - st0.side * (City.RW + 1.3f);
+                    Teleport(st0.p.x, st0.p.y, 0, .3f, 9);
+                    FreeCam(a.x - st0.side.x * 14 - st0.d.x * 20, 16, a.y - st0.side.y * 14 - st0.d.y * 20, a.x, 0, a.y);
+                }, 2.5f);
+                Shot("tram_durak_hava");
+                Do(() => { var a = st0.p - st0.side * (City.RW + 1.3f); FreeCam(st0.p.x + st0.d.x * 22, 1.7f, st0.p.y + st0.d.y * 22, a.x - st0.d.x * 5, 1.5f, a.y - st0.d.y * 5); }, 1);
+                Shot("tram_durak_yer");
+                Do(() => { var a = st0.p - st0.side * (City.RW + 1.3f) + st0.side * City.LANE; FreeCam(a.x + st0.d.x * 6, 1.2f, a.y + st0.d.y * 6, a.x - st0.d.x * 10, 0, a.y - st0.d.y * 10); }, 1);
+                Shot("tram_ray");
+                // bir tramvay bu durağa gelsin: bekle, bin
+                Until("tramvay durakta", () => TL().BoardableAt(st0) != null, 240);
+                Do(() =>
+                {
+                    var u = TL().BoardableAt(st0); var m = u.Mid; var a = new Vector2(m.x, m.z);
+                    FreeCam(a.x - st0.d.x * 30 + st0.side.x * 9, 6, a.y - st0.d.y * 30 + st0.side.y * 9, a.x, 2, a.y);
+                    Log($"tramvay durakta: orta gövde ({m.x:F1},{m.z:F1}), peron ({st0.p.x:F1},{st0.p.y:F1}) → uzaklık {Vector2.Distance(a, st0.p - st0.side * (City.RW + 1.3f - City.LANE)):F2} m");
+                }, .6f);
+                Shot("tram_durakta");
+                Do(() =>
+                {
+                    var u = TL().BoardableAt(st0); var tr = u.Mid.g.transform; Rig.enabled = false; var cam = Camera.main.transform;
+                    var r = tr.right; var toP = Ct.W(st0.p.x, 0, st0.p.y) - tr.position; float sd = Mathf.Sign(Vector3.Dot(r, toP));
+                    var door = tr.TransformPoint(new Vector3(sd * 1.3f, 1.8f, -2.3f));
+                    cam.position = door + r * sd * 3.2f + tr.forward * 1.6f + Vector3.up * .2f; cam.LookAt(door - r * sd * 1.2f);
+                    Log($"tram kapı: {u.door:F2}, kanat sayısı {u.leaves.Count}");
+                }, .3f);
+                Shot("tram_kapi_ici");
+                Do(() => { var u = TL().BoardableAt(st0); var tr = u.Mid.g.transform; var cam = Camera.main.transform; var r = tr.right; var toP = Ct.W(st0.p.x, 0, st0.p.y) - tr.position; float sd = Mathf.Sign(Vector3.Dot(r, toP)); var c = tr.position + Vector3.up * 1.7f; cam.position = c + r * sd * 9 - tr.forward * 9 + Vector3.up * 1.2f; cam.LookAt(c); }, .3f);
+                Shot("tram_kapilar_acik");
+                Do(() => Rig.enabled = true);
+                Do(() =>
+                {
+                    Rig.enabled = true; Pl.x = st0.p.x; Pl.z = st0.p.y; Pl.y = Net.GY(Pl.x, Pl.z);
+                    var it = Pl.Interaction(); Log("ipucu: " + it.text); float m0 = Save.m; it.fn?.Invoke(); ridden = Pl.tram;
+                    Log($"bindi mi: {Pl.ms} (para {m0} → {Save.m})");
+                }, 4);
+                Shot("tram_yolculuk");
+                Until("sonraki durak, kapılar açık", () => ridden != null && ridden.dw > 1 && ridden.door > .9f && TL().StopOf(ridden, false) != st0, 240);
+                Do(() => { var it = Pl.Interaction(); Log("ipucu: " + it.text); it.fn?.Invoke(); Log($"indi: {Pl.ms}, konum ({Pl.x:F1},{Pl.z:F1}) zemin {Net.GY(Pl.x, Pl.z):F2}, kaldırımda {!Net.OnOpenGrid(Pl.x, Pl.z)}"); }, 1.5f);
+                Shot("tram_indi");
+                // trafikle çakışma: 15 sn boyunca tramvay gövdesi içine giren araba sayısı
+                int over = 0, samples = 0;
+                for (int k = 0; k < 30; k++)
+                    Do(() =>
+                    {
+                        foreach (var u in TL().units) foreach (var c in u.cars)
+                                foreach (var o in Cars.all)
+                                {
+                                    if (o.tram || o.bl) continue; samples++;
+                                    float s = Mathf.Sin(c.h), q = Mathf.Cos(c.h), dx = o.x - c.x, dz = o.z - c.z;
+                                    if (Mathf.Abs(dx * s + dz * q) < 5.2f && Mathf.Abs(dx * q - dz * s) < 1.4f) over++;
+                                }
+                    }, .5f);
+                Do(() => Log($"tramvay–araba üst üste binme: {over} (örnek {samples})"));
+                // uç döngüleri (havadan)
+                foreach (var (n, term) in new[] { ("tram_croydon", "West Croydon"), ("tram_wimbledon", "Wimbledon") })
+                {
+                    Do(() => { var s = TL().stops.Find(t => t.name == term); var a = s.p; Teleport(a.x, a.y, 0, .3f, 9); FreeCam(a.x + 40, 70, a.y + 40, a.x, 0, a.y); }, 3);
+                    Shot(n);
+                }
+                Do(() => { Rig.enabled = true; Teleport(-500, 2100, 0, .3f, 9); var M = Object.FindAnyObjectByType<CityMap>(); M.OpenMap(); }, 2);
+                Shot("tram_harita");
+                Do(() => { Object.FindAnyObjectByType<CityMap>().CloseMap(); Teleport(304, 1984, 0, .3f, 9); FreeCam(250, 1.7f, 1984, 304, 5, 1984); }, 2.5f);
+                Shot("norwood_bollard");
+                return;
+            }
+            if (scen == "kavsakist")
+            {
+                // altındaki sokak ray yüzünden kapalı (RAILC) yükseltilmiş istasyonlar: Rotherhithe, Canada Water, Norwood Junction
+                foreach (var (n, px, pz, cx, cy, cz, tx, ty, tz) in new[] {
+                    ("rot_hava", 576f, 672f, 540f, 45f, 620f, 576f, 0f, 680f), ("rot_yer_g", 576f, 672f, 576f, 1.7f, 730f, 576f, 5f, 672f),
+                    ("rot_yer_k", 576f, 672f, 576f, 1.7f, 610f, 576f, 5f, 672f), ("rot_yan", 576f, 672f, 610f, 3f, 690f, 576f, 4f, 672f),
+                    ("cw_hava", 576f, 800f, 540f, 45f, 750f, 576f, 0f, 805f),
+                    ("nor_hava", 304f, 1984f, 350f, 45f, 1940f, 304f, 0f, 1990f), ("nor_yer_d", 304f, 1984f, 360f, 1.7f, 1984f, 304f, 5f, 1984f),
+                    ("nor_yer_b", 304f, 1984f, 250f, 1.7f, 1984f, 304f, 5f, 1984f), ("nor_yan", 304f, 1984f, 300f, 3f, 2020f, 304f, 4f, 1984f),
+                    ("nor_tepe_b", 256f, 1984f, 256.1f, 60f, 1984f, 256f, 0f, 1984f), ("nor_tepe_d", 384f, 1984f, 384.1f, 60f, 1984f, 384f, 0f, 1984f) })
+                {
+                    Do(() => { Teleport(px, pz, 0, .3f, 9); FreeCam(cx, cy, cz, tx, ty, tz); }, 2.5f);
+                    Shot(n);
+                }
+                return;
+            }
             if (scen == "agac")
             {
                 // Unity'ye özel ağaç/çim: simge parkı (Regent's Park, bake ağaçları), Clapham Common (blok ağaçları), arkadan ışık, çim yakın, LOD
@@ -914,6 +1104,232 @@ namespace AsfaltSehir.EditorTools
                 }
                 return;
             }
+            if (scen == "waterloo")
+            {
+                // Waterloo terminali (ChunkManager.Waterloo.cs): Victory Arch, tren holü, peron, sokak altı
+                Do(() => Teleport(150, 790, 0, .3f, 8), 2);
+                var views = new (string n, float cx, float cy, float cz, float tx, float ty, float tz)[] {
+                    ("wl_arch", 182, 14, 790, 140, 18, 768),
+                    ("wl_kus", 170, 70, 700, 80, 10, 768),
+                    ("wl_hol", 30, 36, 735, 75, 14, 768),
+                    ("wl_peron", 84, 10.7f, 773.4f, 116, 13.5f, 768),
+                    ("wl_sokak", 160, 1.8f, 766, 100, 6, 768),
+                    ("wl_bati", -10, 18, 768, 60, 15, 768) };
+                foreach (var v in views) { var V = v; Do(() => FreeCam(V.cx, V.cy, V.cz, V.tx, V.ty, V.tz), 3); Shot(V.n, 1); }
+                return;
+            }
+            if (scen == "blokdok")
+            {
+                // -blok i0,i1,j0,j1: blok türleri, simgeler, istasyon kesikleri ve yakındaki istasyon girişleri
+                var ab = Environment.GetCommandLineArgs(); int bi = Array.IndexOf(ab, "-blok");
+                var bv = (bi >= 0 && bi + 1 < ab.Length ? ab[bi + 1] : "-2,3,9,13").Split(',').Select(int.Parse).ToArray();
+                Do(() =>
+                {
+                    for (int j = bv[2]; j <= bv[3]; j++) for (int i = bv[0]; i <= bv[1]; i++)
+                        {
+                            var f = City.GetBlockInfo(i, j);
+                            Log($"blok {i},{j}: {f.kind} lm={f.lm} shop={f.shop} park={f.park} ave={(f.ave != null ? f.ave.Count : 0)} cut={(Metro.CutsAt(i, j) != null)}");
+                        }
+                    float x0 = bv[0] * City.B, x1 = (bv[1] + 1) * City.B, z0 = bv[2] * City.B, z1 = (bv[3] + 1) * City.B;
+                    foreach (var a in Metro.ACC) if (a.kx > x0 && a.kx < x1 && a.kz > z0 && a.kz < z1)
+                            Log($"giriş {Metro.LINES[Metro.STN[a.st].line].name} · {Metro.STN[a.st].name}: k=({a.kx:0.0},{a.kz:0.0}) over={a.over} bld={a.bld} al={a.al:0.0} lat={a.lat:0.0} oh={a.oh:0.0}");
+                    foreach (var A in Net.AVE) foreach (var g in A.segs)
+                            if (Mathf.Max(g.ax, g.bx) > x0 && Mathf.Min(g.ax, g.bx) < x1 && Mathf.Max(g.az, g.bz) > z0 && Mathf.Min(g.az, g.bz) < z1)
+                                Log($"cadde {A.name}: ({g.ax:0},{g.az:0}) → ({g.bx:0},{g.bz:0})");
+                    float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; Teleport(cx, cz, 0, .3f, 8); FreeCam(cx, 260, cz + 1, cx, 0, cz);
+                }, 2);
+                Shot("blok_kus", 3);
+                return;
+            }
+            if (scen == "vauxhall")
+            {
+                // Vauxhall (South Western Railway) beyaz Viktorya kanopisi (Tools/unity_patches.js)
+                Do(() => Teleport(-384, 815, 0, .3f, 8), 2);
+                var views = new (string n, float cx, float cy, float cz, float tx, float ty, float tz)[] {
+                    ("vx_peron", -404, 10.7f, 837.6f, -370, 11.2f, 835.5f),
+                    ("vx_peron2", -368, 10.7f, 826.6f, -400, 11.6f, 829.5f),
+                    ("vx_dis", -345, 20, 800, -384, 11, 832),
+                    ("vx_yan", -430, 13, 860, -384, 12, 832) };
+                foreach (var v in views) { var V = v; Do(() => FreeCam(V.cx, V.cy, V.cz, V.tx, V.ty, V.tz), 3); Shot(V.n, 1); }
+                return;
+            }
+            if (scen == "hatlar")
+            {
+                // Metropolitan, Hammersmith & City, South Western Railway (Tools/unity_patches.js)
+                Do(() =>
+                {
+                    for (int li = 15; li < Metro.LINES.Length; li++)
+                    {
+                        var L = Metro.LINES[li]; var sb = new System.Text.StringBuilder();
+                        for (int k = 0; k < Metro.STN.Length; k++) if (Metro.STN[k].line == li) sb.Append($"{Metro.STN[k].name} ({Metro.STN[k].x:0},{Metro.STN[k].z:0}) ");
+                        int acc = Metro.ACC.Count(a => Metro.STN[a.st].line == li), tr = 0;
+                        Log($"hat {li} {L.name}: {sb}| giriş {acc}");
+                    }
+                    Teleport(-384, 820, 0, .3f, 8);
+                }, 2);
+                var views = new (string n, float cx, float cy, float cz, float tx, float ty, float tz)[] {
+                    ("swr_vauxhall", -330, 22, 790, -384, 9, 832),
+                    ("swr_vauxhall_yer", -400, 1.8f, 845, -330, 10, 832),
+                    ("swr_waterloo", 180, 30, 720, 60, 6, 790),
+                    ("swr_kus", -300, 260, 1250, -450, 0, 950),
+                    ("swr_clapham", -980, 25, 1330, -1024, 8, 1400) };
+                foreach (var v in views) { var V = v; Do(() => { Teleport(V.tx, V.tz + 20, 0, .3f, 8); }, 1); Do(() => FreeCam(V.cx, V.cy, V.cz, V.tx, V.ty, V.tz), 3); Shot(V.n, 1); }
+                Do(() => { Rig.enabled = true; Teleport(-256, -560, 0, .25f, 7); }, 3);
+                Shot("met_bakerst", 1);
+                Do(() => { Teleport(736, -370, 0, .25f, 7); }, 3);
+                Shot("hc_whitechapel", 1);
+                return;
+            }
+            if (scen == "imperial")
+            {   // Imperial College London (ChunkManager.Imperial.cs): blok merkezine göre görünümler
+                float cx = 0, cz = 0;
+                Do(() =>
+                {
+                    var L = ChunkManager.ExtraLabels.Find(l => l.name == "Imperial College London");
+                    if (L == null) { Log("Imperial etiketi yok!"); return; }
+                    cx = L.x; cz = L.z; Log($"Imperial merkez ({cx},{cz})"); Teleport(cx, cz + 40, 0, .3f, 8);
+                }, 2.5f);
+                var views = new (string n, float dx, float dy, float dz, float tx, float ty, float tz)[] {
+                    ("imp_genel", 70, 60, 110, 0, 25, 0),
+                    ("imp_kule", -30, 12, 45, -10, 40, 1),
+                    ("imp_kule_tepe", -2, 78, 22, -10, 76, 1),
+                    ("imp_giris", 30, 3, 36, 15, 6, 21),
+                    ("imp_cim", -20, 1.8f, 26, 0, 6, -10),
+                    ("imp_arka", -40, 30, -70, 0, 12, -10),
+                    ("imp_kus", 5, 130, 30, 0, 0, 0) };
+                foreach (var v in views) { var V = v; Do(() => FreeCam(cx + V.dx, V.dy, cz + V.dz, cx + V.tx, V.ty, cz + V.tz), 2.5f); Shot(V.n, 1); }
+                Do(() => { Clock.tod = .68f; FreeCam(cx + 70, 40, cz + 110, cx, 25, cz); }, 3);
+                Shot("imp_gece", 1);
+                return;
+            }
+            if (scen == "kampus")
+            {
+                // University of London kampüsü (ChunkManager.Campus.cs) + otobüs şeridi yazısı
+                Do(() => { foreach (var c in ChunkManager.CAMPUS) Log($"kampüs {c.key}: lm={City.GetBlockInfo(c.i, c.j).lm}"); Teleport(32, -380, 0, .3f, 8); }, 2);
+                var views = new (string n, float cx, float cy, float cz, float tx, float ty, float tz)[] {
+                    ("kampus_genel", 120, 110, -250, 10, 0, -450),
+                    ("kampus_senate", 60, 26, -340, 32, 22, -420),
+                    ("kampus_ucl", 30, 16, -465, -32, 10, -482),
+                    ("kampus_soas", -10, 24, -360, -32, 6, -416),
+                    ("kampus_square", 80, 30, -355, 100, 4, -420),
+                    ("kampus_kus", 40, 140, -470, 32, 0, -440) };
+                foreach (var v in views) { var V = v; Do(() => FreeCam(V.cx, V.cy, V.cz, V.tx, V.ty, V.tz), 2); Shot(V.n, 1); }
+                Do(() => { Rig.enabled = true; Teleport(-4, -482, Mathf.PI / 2, .15f, 6); }, 2);
+                Shot("kampus_yaya", 1);
+                Do(() =>
+                {
+                    var R = Traffic.BLINES.First(l => l.ok); int m = R.pts.Length / 2;
+                    for (int k = 0; k < m; k++)
+                    {
+                        float ax = R.pts[k * 2], az = R.pts[k * 2 + 1], bx = R.pts[(k + 1) % m * 2], bz = R.pts[(k + 1) % m * 2 + 1], l = CityMath.Hypot(bx - ax, bz - az);
+                        if (l > 50) { float ex = (bx - ax) / l, ez = (bz - az) / l; Teleport(ax, az, 0, .3f, 8); FreeCam(ax + ex * 2, 1.8f, az + ez * 2, ax + ex * 14, 0, az + ez * 14); break; }
+                    }
+                }, 2);
+                Shot("buslane_yazi", 1);
+                return;
+            }
+            if (scen == "buslane")
+            {
+                // bloomsbury blok dökümü (kampüs yeri için) + otobüs şeridi kareleri
+                Do(() =>
+                {
+                    for (int j = -13; j <= -6; j++) for (int i = -3; i <= 3; i++)
+                        {
+                            var f = City.GetBlockInfo(i, j);
+                            Log($"blok {i},{j}: {f.kind} lm={f.lm} shop={f.shop} park={f.park} ave={(f.ave != null ? f.ave.Count : 0)} cut={(Metro.CutsAt(i, j) != null)}");
+                        }
+                    foreach (var s in Metro.STN) if (s.x > -260 && s.x < 260 && s.z < -280 && s.z > -900) Log($"istasyon {s.name} {s.x:0},{s.z:0}");
+                    int n = 0; for (int I = -40; I <= 40; I++) for (int J = -40; J <= 40; J++) foreach (int sg in new[] { -1, 1 }) { if (Traffic.BusLane(true, I, J, sg)) n++; if (Traffic.BusLane(false, I, J, sg)) n++; }
+                    Log($"otobüs şeridi parçası: {n}");
+                }, 2);
+                // ilk hattın düz bir parçası
+                Do(() =>
+                {
+                    var R = Traffic.BLINES.First(l => l.ok); int m = R.pts.Length / 2;
+                    for (int k = 0; k < m; k++)
+                    {
+                        float ax = R.pts[k * 2], az = R.pts[k * 2 + 1], bx = R.pts[(k + 1) % m * 2], bz = R.pts[(k + 1) % m * 2 + 1];
+                        if (CityMath.Hypot(bx - ax, bz - az) > 50) { float mx = (ax + bx) / 2, mz = (az + bz) / 2; Teleport(mx, mz, 0, .3f, 8); FreeCam(mx + (bz - az) * .25f, 14, mz - (bx - ax) * .25f, mx, 0, mz); Log($"şerit karesi {R.no} {mx:0},{mz:0}"); break; }
+                    }
+                }, 3);
+                Shot("buslane_kus", 1);
+                Do(() => { var R = Traffic.BLINES.First(l => l.ok); int m = R.pts.Length / 2;
+                    for (int k = 0; k < m; k++) { float ax = R.pts[k * 2], az = R.pts[k * 2 + 1], bx = R.pts[(k + 1) % m * 2], bz = R.pts[(k + 1) % m * 2 + 1], l = CityMath.Hypot(bx - ax, bz - az);
+                        if (l > 50) { float ex = (bx - ax) / l, ez = (bz - az) / l; FreeCam(ax + ex * 2, 1.8f, az + ez * 2, ax + ex * 14, 0, az + ez * 14); break; } } }, 1);
+                Shot("buslane_surucu", 1);
+                Do(() => FreeCam(0, 160, -150, 32, 0, -520), 1);
+                Shot("bloomsbury", 2);
+                return;
+            }
+            if (scen == "stadyurur")
+            {
+                // gerçek yürüme: dışarıdan tünele, sahaya, tribüne; tünelden yana (yüksek sıralara) geçilemesin
+                foreach (var (k, bi, bj, bowl) in new[] { ("stamford", -16, 10, false), ("wembley", -21, -16, true) })
+                {
+                    float cx = bi * City.B + City.B / 2, cz = bj * City.B + City.B / 2; string K = k;
+                    // dikdörtgen: güney tüneli (z+); kase: doğu kapısı (x+)
+                    Vector2 outP = bowl ? new Vector2(cx + 25, cz + .7f) : new Vector2(cx + .7f, cz + 24), inP = bowl ? new Vector2(cx + 16, cz) : new Vector2(cx, cz + 15),
+                        side = bowl ? new Vector2(cx + 16, cz + 4) : new Vector2(cx + 4, cz + 15), stand = bowl ? new Vector2(cx, cz - 13.5f) : new Vector2(cx + 4, cz - 13.5f);
+                    Do(() => { Teleport(outP.x, outP.y, 0, .35f, 7); ap = ap ?? Pl.gameObject.AddComponent<Autopilot>(); ap.reach = .5f; }, 2);
+                    Do(() => ap.pts.Enqueue(() => inP));
+                    Until(K + " tünele", () => ap.Done, 12);
+                    Do(() => Log($"{K}: tünelde ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}"));
+                    Do(() => { FreeCam(Pl.x + 3, Pl.y + 2.5f, Pl.z + (bowl ? 0 : 4), Pl.x - (bowl ? 6 : 0), Pl.y + 1, Pl.z - (bowl ? 0 : 6)); }, .5f); Shot(K + "_tunel");
+                    Do(() => { Rig.enabled = true; ap.pts.Enqueue(() => side); }, 4);
+                    Do(() => { ap.pts.Clear(); Log($"{K}: tünelden yana deneme → ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00} (hedef {side.x - cx:0},{side.y - cz:0}; ulaşmamalı)"); });
+                    Do(() => ap.pts.Enqueue(() => new Vector2(cx, cz)));
+                    Until(K + " sahaya", () => ap.Done, 15);
+                    Do(() => Log($"{K}: sahada ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}"));
+                    Do(() => ap.pts.Enqueue(() => stand));
+                    Until(K + " tribüne", () => ap.Done, 15);
+                    Do(() => Log($"{K}: tribünde ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}"), .5f);
+                    Shot(K + "_tribun", .3f);
+                }
+                return;
+            }
+            if (scen == "stadyum")
+            {
+                // içine girilebilir stadyumlar (ChunkManager.StadiumBuild.cs); -stad anahtar1,anahtar2 ile süzülür
+                var list = new List<(string k, int i, int j, bool bowl)> {
+                    ("stamford", -16, 10, false), ("craven", -21, 13, false), ("loftus", -22, -6, false), ("den", 9, 15, false),
+                    ("selhurst", 0, 32, false), ("brentford", -27, 5, false), ("emirates", 3, -15, true), ("olympic", 18, -10, true),
+                    ("spurs", 6, -16, true), ("wembley", -21, -16, true) };
+                foreach (var key in new[] { "xvalley", "xbrisbane" }) { var E = Array.Find(ChunkManager.EXTRAS, q => q.key == key); list.Add((key, E.i, E.j, false)); }
+                var ar = Environment.GetCommandLineArgs(); int si = Array.IndexOf(ar, "-stad");
+                foreach (var st in list)
+                {
+                    if (si >= 0 && si + 1 < ar.Length && !ar[si + 1].Split(',').Contains(st.k)) continue;
+                    var S = st; float cx = S.i * City.B + City.B / 2, cz = S.j * City.B + City.B / 2;
+                    // tribün içi nokta: kuzey tribününün 3. sırası (kase: kuzey yönünde aynı derinlik)
+                    float sx = cx + 4, sz = S.bowl ? cz - (13 + 2.2f) * .86f : cz - 11 - 2.2f;
+                    Do(() => { Teleport(cx + 2, cz + 1, 0, .3f, 8); }, 2.5f);
+                    Do(() =>
+                    {
+                        bool ok = ChunkManager.StadiumFloor(cx + 2, cz + 1, 0, out float g1);
+                        ChunkManager.StadiumFloor(sx, sz, 5, out float g2);
+                        Log($"{S.k}: saha zemini {(ok ? g1.ToString("0.00") : "YOK")}, oyuncu y {Pl.y:0.00}; tribün ({sx - cx:0},{sz - cz:0}) zemini {g2:0.00}");
+                        Pl.x = sx; Pl.z = sz; Pl.y = g2;
+                    }, 1.5f);
+                    Do(() => Log($"{S.k}: tribünde oyuncu y {Pl.y:0.00}"), .1f);
+                    Do(() => FreeCam(cx - 60, 42, cz - 58, cx, 4, cz), 1.2f); Shot(S.k + "_kus");
+                    Do(() => FreeCam(cx - 3, 7, cz - (S.bowl ? 15 : 16), cx + 8, 3, cz + 6), 1); Shot(S.k + "_ic");
+                    Do(() => FreeCam(cx + 1, 1.7f, cz + 1, cx - 14, 6, cz - 10), 1); Shot(S.k + "_saha");
+                    Do(() => FreeCam(cx, 1.7f, cz + (S.bowl ? 21 * .86f + 6 : 26), cx, 2, cz), 1); Shot(S.k + "_giris");
+                }
+                return;
+            }
+            if (scen == "semtler")
+            {   // yalnız banliyö semtlerinin kuş bakışı görüntüleri (banliyo senaryosunun kısa hali)
+                foreach (var (n, bx, bz) in new[] { ("croydon", 2.5f, 35f), ("fulham_craven", -20f, 12.5f), ("fulham_stamford", -16f, 9.5f), ("putney", -21f, 17.5f), ("wimbledon", -20.5f, 26f), ("clapham", -11.5f, 23.5f), ("brixton", -5f, 24f), ("streatham", -6f, 28f) })
+                {
+                    if (Environment.GetCommandLineArgs() is var ar && Array.IndexOf(ar, "-semt") is int si && si >= 0 && si + 1 < ar.Length && !ar[si + 1].Split(',').Contains(n)) continue;
+                    float cx = bx * City.B + City.B / 2, cz = bz * City.B + City.B / 2;
+                    Do(() => Teleport(cx, cz, 0, .3f, 8), 3);
+                    Do(() => FreeCam(cx - 110, 70, cz - 110, cx, 0, cz), 1.5f); Shot(n + "_kus");
+                    Do(() => FreeCam(cx + 90, 45, cz + 80, cx, 0, cz), 1); Shot(n + "_kus2");
+                }
+                return;
+            }
             if (scen == "banliyo")
             {
                 // banliyö ikiz evleri (ChunkManager.Suburb.cs) ve Selhurst Park yanındaki Sainsbury's
@@ -937,7 +1353,7 @@ namespace AsfaltSehir.EditorTools
                     Do(() => FreeCam(cx + 6, 5, cz - 34, cx, 5, cz), 1); Shot("sainsburys_2");
                 }
                 // Croydon merkezi (No. 1 Croydon 2,35) ve Fulham (Craven Cottage -21,13 · Stamford Bridge -16,10)
-                foreach (var (n, bx, bz) in new[] { ("croydon", 2.5f, 35f), ("fulham_craven", -20f, 12.5f), ("fulham_stamford", -16f, 9.5f), ("putney", -21f, 17.5f), ("wimbledon", -20.5f, 26f) })
+                foreach (var (n, bx, bz) in new[] { ("croydon", 2.5f, 35f), ("fulham_craven", -20f, 12.5f), ("fulham_stamford", -16f, 9.5f), ("putney", -21f, 17.5f), ("wimbledon", -20.5f, 26f), ("clapham", -11.5f, 23.5f), ("brixton", -5f, 24f), ("streatham", -6f, 28f) })
                 {
                     float cx = bx * City.B + City.B / 2, cz = bz * City.B + City.B / 2;
                     Do(() => Teleport(cx, cz, 0, .3f, 8), 3);

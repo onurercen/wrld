@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using static AsfaltSehir.City;
 
@@ -33,6 +33,8 @@ namespace AsfaltSehir
             if (extrasDone) return; extrasDone = true;
             ExtraLabels.Add(CommonLabel);   // Clapham Common (ChunkManager.Common.cs)
             RegisterKingsCross();           // King's Cross istasyonu (ChunkManager.KingsCross.cs)
+            RegisterCampus();               // University of London, Bloomsbury (ChunkManager.Campus.cs)
+            RegisterImperial();             // Imperial College London, South Kensington (ChunkManager.Imperial.cs)
             bool Ok(int i, int j)
             {
                 var info = GetBlockInfo(i, j);
@@ -175,7 +177,7 @@ namespace AsfaltSehir
                     return true;
                 }
             }
-            return KingsCross(x, key) || StadiumExtra(x, key) || SainsburysExtra(x, key);
+            return KingsCross(x, key) || StadiumExtra(x, key) || SainsburysExtra(x, key) || CampusExtra(x, key) || ImperialExtra(x, key);
         }
     }
 

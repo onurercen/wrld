@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using static AsfaltSehir.City;
 using static AsfaltSehir.CityMath;
 
@@ -21,7 +21,7 @@ namespace AsfaltSehir
 
         static string Fmt(float v) => "₺" + Mathf.RoundToInt(v);
         /// <summary>Yer üstü (Overground/DLR) peron ya da tren: sokak kamerası. JS: overNow.</summary>
-        public bool OverNow => ms == "platform" ? Metro.ACC[acc].over : ms == "ride" ? Metro.LINES[train.li].over : ms == "bus" || ms == "cable";
+        public bool OverNow => ms == "platform" ? Metro.ACC[acc].over : ms == "ride" ? Metro.LINES[train.li].over : ms == "bus" || ms == "cable" || ms == "tram";
 
         void InitMetro()
         {

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using static AsfaltSehir.City;
@@ -34,6 +34,7 @@ namespace AsfaltSehir
             if (!pl) pl = FindAnyObjectByType<PlayerController>();
             if (!pl) return;
             Waypoint.Tick(pl);
+            Gps.Tick(pl);
             bool kM = Input.GetKeyDown(KeyCode.M);
             if (Open)
             {
@@ -219,6 +220,14 @@ namespace AsfaltSehir
                 foreach (var q in new[] { a, b }) { g.Fill = H("#1d9bb0"); g.BeginPath(); g.Arc(q.x, q.y, 3.5f * dpr, 0, 7); g.FillPath(); }
             }
 
+            // Tramlink (Unity'ye özel): yol ekseninde yeşil çizgi
+            var TL = Tramlink.I;
+            if (TL != null && TL.Ready)
+            {
+                g.Round = true; g.Stroke = H("#2f4a00"); g.LineWidth = Mathf.Max(3.4f * dpr, 3.2f * s); StrokePoly(TL.MapLine, 4);
+                g.Stroke = H("#84bd00"); g.LineWidth = Mathf.Max(2 * dpr, 2.2f * s); StrokePoly(TL.MapLine, 4);
+            }
+
             // yüklü bloklardaki binaların taban izleri
             if (s > .3f && ChunkManager.I)
             {
@@ -238,6 +247,15 @@ namespace AsfaltSehir
                         g.FillPath();
                     }
                 }
+            }
+
+            // GPS rotası (pembe; koyu kenarlı): oyuncudan waypoint'e en kısa yol
+            if (Waypoint.Has && Gps.Path.Count > 1)
+            {
+                float lw = Mathf.Max(3.2f * dpr, RW * 1.1f * s);
+                g.Round = true;
+                g.Stroke = H("#6b0f45"); g.LineWidth = lw + 2 * dpr; StrokePoly(Gps.Path, RW);
+                g.Stroke = H("#ff4fb0"); g.LineWidth = lw; StrokePoly(Gps.Path, RW);
             }
 
             // simge yapı ve semt etiketleri
@@ -263,6 +281,12 @@ namespace AsfaltSehir
                 {
                     var q = Q(S.px, S.pz); if (!Vis(q)) continue;
                     Blip("bus", q.x, q.y, 6); if (s > 2.6f) Lab(S.name, q.x + 8, q.y, H("#ffc9c9"));
+                }
+            if (TL != null && TL.Ready && (big || s > .5f))
+                foreach (var (n, p) in TL.MapStops)
+                {
+                    var q = Q(p.x, p.y); if (!Vis(q)) continue;
+                    Blip("tram", q.x, q.y, (big ? 7 : 5) * dpr); if (big && s > 1.1f) Lab(n, q.x + 9, q.y, H("#d9f3a6"));
                 }
             foreach (var b in BarPts())
             {
@@ -314,12 +338,12 @@ namespace AsfaltSehir
                     float ddx = q.x - (ox + W / 2), ddz = q.y - (oy + Hh / 2), l = Mathf.Sqrt(ddx * ddx + ddz * ddz), lim = W / 2 - 8 * dpr;
                     if (l > lim) q = new Vector2(ox + W / 2 + ddx / l * lim, oy + Hh / 2 + ddz / l * lim);
                 }
-                else { g.Stroke = new Color(1, .31f, .69f, .85f); g.LineWidth = 2.5f; g.DashLine(pp.x, pp.y, q.x, q.y, 6, 6); }
+                else if (Gps.Path.Count < 2) { g.Stroke = new Color(1, .31f, .69f, .85f); g.LineWidth = 2.5f; g.DashLine(pp.x, pp.y, q.x, q.y, 6, 6); }   // rota yoksa kuş uçuşu
                 float r = (big ? 9 : 6) * dpr;
                 g.Fill = H("#ff4fb0"); g.Stroke = Color.white; g.LineWidth = 2 * dpr;
                 g.BeginPath(); g.MoveTo(q.x, q.y); g.LineTo(q.x - r * .75f, q.y - r * 1.3f); g.Arc(q.x, q.y - r * 1.6f, r * .8f, Mathf.PI * .8f, Mathf.PI * .2f); g.ClosePath(); g.FillPath(); g.StrokePath();
                 g.Fill = Color.white; g.BeginPath(); g.Arc(q.x, q.y - r * 1.6f, r * .3f, 0, 7); g.FillPath();
-                if (big) Lab("Waypoint · " + Mathf.RoundToInt(Hypot(Waypoint.X - PX, Waypoint.Z - PZ)) + " m", q.x + 11, q.y - r * 1.6f, H("#ffc2e4"));
+                if (big) Lab("Waypoint · " + Waypoint.DistText, q.x + 11, q.y - r * 1.6f, H("#ffc2e4"));
             }
             // oyuncu oku
             float fc = pl.inCar && pl.pcar != null ? pl.pcar.h : pl.face, sc = (big ? 1.4f : 1) * dpr;
@@ -381,11 +405,11 @@ namespace AsfaltSehir
         internal static readonly (string k, string n)[] LEG = {
             ("me","Sen"), ("home","Unterschlupf (evin)"), ("car","Araban"), ("galeri","Araba galerisi"), ("atolye","Tuning atölyesi"),
             ("butik","Butik · kıyafet"), ("emlak","Emlakçı · mülk al"), ("kafe","Kafe"), ("restoran","Restoran"), ("bar","Bar / pub · otur"),
-            ("sinema","Sinema"), ("bus","Otobüs durağı (yakınlaşınca)"), ("mis","Görev · yolcu / varış"), ("wp","Waypoint") };
+            ("sinema","Sinema"), ("bus","Otobüs durağı (yakınlaşınca)"), ("tram","Tramvay durağı · Tramlink"), ("mis","Görev · yolcu / varış"), ("wp","Waypoint") };
         // ---------- harita ikonları (JS: drawBlip) ----------
         static readonly Dictionary<string, string> BCOL = new Dictionary<string, string> {
             {"home","#2e7fd8"},{"galeri","#d64541"},{"atolye","#3b7dd8"},{"butik","#e86a9a"},{"emlak","#2fa36b"},{"kafe","#c0793a"},
-            {"restoran","#9b3b4a"},{"bar","#d98a1c"},{"sinema","#8e3fd1"},{"bus","#d6262f"} };
+            {"restoran","#9b3b4a"},{"bar","#d98a1c"},{"sinema","#8e3fd1"},{"bus","#d6262f"},{"tram","#5f8f00"} };
 
         void Blip(string k, float x, float y, float r)
         {
@@ -449,6 +473,7 @@ namespace AsfaltSehir
                     foreach (float a in new[] { -3.4f, .4f, 4.2f }) { float o = -a * .3f + .3f; Poly(a, -4.9f + o, a + 1.6f, -5.4f + o, a + 2.2f, -3.6f + o, a + .6f, -3.1f + o); g.FillPath(); }
                     Poly(-1.4f, 1.2f, 2.6f, 3.2f, -1.4f, 5.2f); g.FillPath();
                     break;
+                case "tram": Rc(-5.6f, -6, 11.2f, 2.6f); Rc(-1.3f, -6, 2.6f, 12); break;
                 case "bus":
                     Rc(-6, -6.6f, 12, 10.6f); g.Fill = bg; Rc(-4.6f, -5.2f, 9.2f, 4); Rc(-6, 1.6f, 12, .8f);
                     g.Fill = Color.white; Circ(-3.6f, 5.4f, 1.6f); g.FillPath(); Circ(3.6f, 5.4f, 1.6f); g.FillPath();

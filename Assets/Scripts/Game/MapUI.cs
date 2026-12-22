@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -19,7 +19,7 @@ namespace AsfaltSehir
         RawImage img; RenderTexture rt, legRT; RawImage legIcons;
         readonly List<Painter.Label> labels = new List<Painter.Label>();
         readonly List<Text> pool = new List<Text>();
-        Vector4 lastView; Vector3 lastWp; Vector2 lastSize; bool lastHas, shown;
+        Vector4 lastView; Vector3 lastWp; Vector2 lastSize; bool lastHas, shown; int lastGps = -1;
         Vector2 downPos; bool down; float pinch = -1;
 
         void Start()
@@ -89,9 +89,9 @@ namespace AsfaltSehir
                 map.RenderLegendIcons(legRT, ROW); legIcons.texture = legRT;
             }
             var v = map.View; var wp = new Vector3(Waypoint.X, Waypoint.Z, 0);
-            if (!shown || v != lastView || wp != lastWp || Waypoint.Has != lastHas || new Vector2(w, h) != lastSize)
+            if (!shown || v != lastView || wp != lastWp || Waypoint.Has != lastHas || Gps.Version != lastGps || new Vector2(w, h) != lastSize)
             {
-                shown = true; lastView = v; lastWp = wp; lastHas = Waypoint.Has; lastSize = new Vector2(w, h);
+                shown = true; lastView = v; lastWp = wp; lastHas = Waypoint.Has; lastGps = Gps.Version; lastSize = new Vector2(w, h);
                 map.RenderBig(rt, labels);
                 PlaceLabels(sc, r);
             }

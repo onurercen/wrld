@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace AsfaltSehir
 {
@@ -79,7 +79,7 @@ namespace AsfaltSehir
                 var c = pl.pcar; tx = c.x; ty = 1.4f + Net.GY(c.x, c.z); tz = c.z; dd = dist + 3;
                 if (Mathf.Abs(c.v) > 1) auto = c.h + Mathf.PI;
             }
-            else { tx = pl.x; ty = pl.y + 1.6f; tz = pl.z; dd = ms == "none" ? dist : ms == "cable" ? dist + 8 : Mathf.Min(dist, ms == "home" ? 5 : ms == "cine" ? 6 : 7); }
+            else { tx = pl.x; ty = pl.y + 1.6f; tz = pl.z; dd = ms == "none" ? dist : ms == "cable" ? dist + 8 : ms == "tram" ? dist + 10 : Mathf.Min(dist, ms == "home" ? 5 : ms == "cine" ? 6 : 7); }
             if (auto.HasValue && Time.time - lastLook > 1.6f) yaw += Mathf.Atan2(Mathf.Sin(auto.Value - yaw), Mathf.Cos(auto.Value - yaw)) * Mathf.Min(1, dt * 2.5f);
             float cp = Mathf.Cos(pitch), dx = Mathf.Sin(yaw) * cp, dy = Mathf.Sin(pitch), dz = Mathf.Cos(yaw) * cp;
             float L = dd;
@@ -97,6 +97,12 @@ namespace AsfaltSehir
                         float bs = Mathf.Sin(b.h), bk = Mathf.Cos(b.h), ex = x - b.x, ez = z - b.z;
                         if (Mathf.Abs(ex * bs + ez * bk) < 5.9f && Mathf.Abs(ex * bk - ez * bs) < 1.7f) { hit = true; break; }
                     }
+                if (!hit && ms == "none" && y < 3.7f && Tramlink.I != null && Tramlink.I.Ready)   // tramvay gövdeleri de
+                    foreach (var u in Tramlink.I.units) foreach (var c in u.cars)
+                        {
+                            float bs = Mathf.Sin(c.h), bk = Mathf.Cos(c.h), ex = x - c.x, ez = z - c.z;
+                            if (Mathf.Abs(ex * bs + ez * bk) < 5.7f && Mathf.Abs(ex * bk - ez * bs) < 1.6f) { hit = true; break; }
+                        }
                 if (hit) { L = Mathf.Max(inSB || ms == "cine" ? .5f : 1.5f, t - dd / 24); break; }
             }
             float sh = pl.shake > 0 ? (pl.shake -= dt) : 0; if (sh < 0) sh = 0;
@@ -119,6 +125,21 @@ namespace AsfaltSehir
                 // istasyon kutusunun içinde kal (JS: updateCam son dalı)
                 var st = Metro.STN[Metro.ACC[pl.acc].st]; float rx = px - st.x, rz = pz - st.z;
                 float al = Mathf.Clamp(rx * st.dir.x + rz * st.dir.z, -23.3f, 23.3f), la = Mathf.Clamp(rx * st.inw.x + rz * st.inw.z, -(st.pc + 2), st.pc + 2);
+                // Unity'ye özel: gelen / duran trenin gövdesine girme (kamera raya sarkınca vagon ekranı kaplıyordu)
+                float sd = Mathf.Sign((pl.x - st.x) * st.inw.x + (pl.z - st.z) * st.inw.z), lo = -(st.pc + 2);
+                foreach (var t in Metro.I.trains)
+                {
+                    if (t.li != st.line) continue; float ahead = t.dwell ? 0 : 12;
+                    foreach (var car in t.cars)
+                    {
+                        var wp = car.position; float cx = wp.x - st.x, cz = -wp.z - st.z;
+                        float cal = cx * st.dir.x + cz * st.dir.z, cla = cx * st.inw.x + cz * st.inw.z;
+                        if (Mathf.Abs(cal - al) < 6.8f + ahead && Mathf.Abs(wp.y - st.y - 1.6f) < 4) lo = Mathf.Max(lo, sd * cla + 1.8f);
+                    }
+                }
+                platLo = Mathf.Max(platLo, -(st.pc + 2));
+                platLo = lo > platLo ? Mathf.MoveTowards(platLo, lo, dt * 30) : Mathf.MoveTowards(platLo, lo, dt * 5);
+                if (sd * la < platLo) la = sd * Mathf.Min(platLo, st.pc + 2);
                 px = st.x + st.dir.x * al + st.inw.x * la; pz = st.z + st.dir.z * al + st.inw.z * la; py = Mathf.Clamp(py, st.y + .4f, st.y + 5.2f);
             }
             transform.position = Ct.W(px, py, pz);
@@ -126,6 +147,8 @@ namespace AsfaltSehir
         }
 
         /// <summary>Salonda kamera duvardan geçmesin: bölge dışına ya da 3 m'den farklı kata düşmeden önce dur. JS: hallCam.</summary>
+        float platLo = -99;   // peronda kameranın raya doğru sınırı (yumuşatılmış)
+
         void HallCam(float tx, float ty, float tz, float dx, float dy, float dz, float dd, out float px, out float py, out float pz)
         {
             var H = pl.hall; var F = H.F; float Lc = dd;

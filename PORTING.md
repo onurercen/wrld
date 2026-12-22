@@ -258,7 +258,7 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
      (tam ekran pencere) geri al, yoksa oyun sonraki açılışta pencerede açılır.
    - Banliyö ikiz evleri ve Sainsbury's (Unity'ye özel, 2026-12-21; World/ChunkManager.Suburb.cs). Banliyö = j ≥ 27
      (Brixton/Dulwich'in güneyi: Streatham, Norwood, Thornton Heath, Selhurst, Norbury, Croydon merkezi dahil) ve Fulham
-     (i -24..-13, j 7..16: Craven Cottage ve Stamford Bridge çevresi); Putney/Roehampton/Wimbledon (i ≤ -15, j 17..26); simge yapılar ve Thames kıyı blokları aynı kalır. Göbek
+     (i -24..-13, j 7..16: Craven Cottage ve Stamford Bridge çevresi); Putney/Roehampton/Wimbledon (i ≤ -15, j 17..26); Clapham (i -14..-9, j 20..26); Brixton/Streatham Hill (i -8..-2, j 22..26); simge yapılar ve Thames kıyı blokları aynı kalır. Göbek
      halkası binaları ve mews kavşak binaları da orada iki katlı. Orada sıradan bloklar (NormalBlock → SemiBlock: sırt sırta iki sıra, 3'er ikiz ev),
      cadde blokları (AveBlock → SemiAve: önce açılı caddeye, sonra ızgara sokaklarına bakan ikiz evler, sığmazsa bahçesiz arsa),
      göbek blokları (RbBlock, halka cephesi aynı kalır) ve mews sıraları iki katlı kırma çatılı evlere döner. İkiz ev: alt kat
@@ -267,3 +267,83 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
      kulübe/ağaç. Geo.Hip / Geo.OHip: kırma çatı. Frame: (u sokak boyunca, v içeri) yerel çerçeve, açılı caddelerde de çalışır.
      Sainsbury's Selhurst: Selhurst Park'ın (0,32) Whitehorse Lane (kuzey) tarafındaki blok (0,31); EXTRAS'ta alt listesiyle
      yalnız stada komşu bloklara konur. Otopark caddeye, mağaza stada bakar (SainsburysDir). Test: -asfaltShot <klasör> banliyo.
+   - İçine girilebilir stadyumlar (Unity'ye özel, 2026-12-21; World/ChunkManager.StadiumBuild.cs). 12 stadın tamamı
+     (Stamford, Craven Cottage, Loftus Road, The Den, Selhurst, Brentford, Emirates, London Stadium, Spurs, Wembley,
+     The Valley, Brisbane Road) artık bake'te değil Unity'de kurulur: unity_patches.js stadium() ve rectStad()'ı boşaltır.
+     Her tribünün ortasında (kase stadlarda kapı açılarında) zemin seviyesinde tünel; tünel duvarları OBB, ağzında araç
+     geçirmeyen bollard. Basamaklı sıralar (Prof: ~0.8 m derinlik, ≤0.5 m yükselti), merdivenli koridorlar, büyük tribünlerde
+     üst kat (alt yüzü, fasya, renk şeridi), çatı altı ışık şeridi, cam loca bandı, LED panolar, kale direkleri/ağları.
+     Yürünebilir zemin: StadFloor kayıtları (RectFloor / BowlFloor) → ChunkManager.StadiumFloor(x,z,y); PlayerController
+     yürürken bunu GY yerine kullanır, 0.8 m'den yüksek basamağa çıkmaz (yanlardan tünelden sıralara atlanmaz).
+     Testler: -asfaltShot <klasör> stadyum [-stad k1,k2] (zemin yükseklikleri + kuş/iç/saha/giriş kareleri),
+     -asfaltShot <klasör> stadyurur (Autopilot ile dışarıdan tünel → saha → tribün yürüyüşü).
+   - Otobüs şeritleri (Unity'ye özel, 2026-12-22; World/ChunkManager.Marks.cs, Traffic.BusLane). Hat güzergahlarının (BusData
+     pts) düz, eksene hizalı parçalarından hangi ızgara parçasının hangi yanından otobüs geçtiği çıkarılır; o yana Londra usulü
+     kırmızı asfalt (eksenden 2 m'den kenar çizgisine), iç kenarda kalın beyaz çizgi (kavşağa son 9 m kesik) ve şerit başında
+     sürücüye doğru okunan "BUS LANE" yazısı (3×5 piksel yazı, 0,13 × 0,5 m). Trafik ekranda soldan akar: yazı sütunları
+     kaldırımdan eksene doğru. Test: -asfaltShot <klasör> buslane / kampus.
+   - University of London kampüsü (Unity'ye özel, 2026-12-22; World/ChunkManager.Campus.cs). British Museum'un kuzeyi:
+     (0,-7) Senate House (kademeli Art Deco kule, ön cephe güneye), (-1,-8) UCL Wilkins (portik, kubbe, U avlu; doğuya),
+     (-1,-7) SOAS ve Birkbeck, (1,-7) Gordon Square bahçesi ve Institute of Education. Bloklar LM'e "xuol_*" olarak
+     RegisterExtras'ta eklenir; Russell Square kesikleri otomatik kırpılır. R4: 90°'lik dönüşlü yerel çerçeve.
+   - Yeni hatlar (Unity'ye özel, 2026-12-22; Tools/unity_patches.js, yeniden pişirme: bake_city + bake_landmarks):
+     hat 15 Metropolitan (derinlik -114; Aldgate → Liverpool St → King's Cross → z=-576 → Baker St → Finchley Rd → Neasden →
+     Wembley Park), hat 16 Hammersmith & City (-138; Hammersmith → z=-448 Paddington → z=-640 Baker St/King's Cross (Met'in bir
+     sokak kuzeyi) → Barbican → z=-384 Aldgate East → Whitechapel → West Ham), hat 17 South Western Railway (National Rail
+     viyadüğü, y 9; Waterloo → Vauxhall (Victoria'nın üstü) → Queenstown Road (Battersea PS'nin batısı) → Clapham Junction).
+     Güzergahlar nehir kıyısından (HWR 42) en az ~14 m uzakta; eski hatlarla aynı sokaktaki istasyonlardan kaçınır.
+     Test: -asfaltShot <klasör> hatlar.
+   - Vauxhall (SWR) peronları (unity_patches.js 'vauxhall kanopi' / 'vauxhall korkuluk'): beyaz beşik çatılı Viktorya kanopisi
+     (ince şeritlerle eğim, sırt başlığı ve ışık şeridi, kafes makaslar, konsollu kolonlar, saçakta testere dişli valance,
+     alın üçgenleri), dış yanda perde duvar yerine alçak duvar + beyaz korkuluk; tabelalar kanopiden askıyla sarkar, arkaları
+     koyu panel. Test: -asfaltShot <klasör> vauxhall.
+   - Waterloo terminali (Unity'ye özel, 2026-12-22; World/ChunkManager.Waterloo.cs, (1,12) bloğuyla kurulur). Çevre bloklar dolu
+     (Old Kent Road, St George's göbeği, Underground girişleri) olduğundan sokak koridorunda: x 22–115 arası 4 açıklıklı dişli cam
+     tren holü (kaldırım kenarında çelik kolonlar, kafes makaslar, ışık şeritleri; güney kaldırımındaki perona çıkış merdiveni
+     x 83–101 boş bırakılır), x 115–140 arası sokağın üstüne köprü gibi oturan Portland taşı baş bina (kaldırım köşelerinde 4
+     kolon, yaya geçitlerinin dışında), doğu cephesinde Victory Arch (kemer + yelpaze cam, çift sütunlar, attika yazısı,
+     Britannia), perona bakan batı yüzünde kalkış panosu. Test: -asfaltShot <klasör> waterloo.
+   - Yükseltilmiş istasyon merdivenleri yolu kapatmıyor (Unity'ye özel, 2026-12-22; unity_patches.js 'merdiven yeri', 'limehouse').
+     JS merdiveni yalnız al ∈ {±4, ±10, 0, ±14} dener; kavşak üstündeki istasyonlarda hepsi kesişen yola düşüyor ve merdiven
+     {al:4, lat:RW+1.5} ile yolun ortasına konuyordu (Queenstown Road, Vauxhall, Brockley, Honor Oak Park, Forest Hill, Crystal
+     Palace, West Croydon, Canary Wharf DLR). Aday listesine 18–30 eklendi (üst uç pu = al-h-.7 peronda, |pu| ≤ HL-2). Limehouse
+     (DLR) açılı caddenin kavşağında hiç yer bulamıyordu → istasyon x 720 → 680. Rotherhithe ve Norwood Junction hâlâ yedek
+     konumda ama orası yolu kaldırılmış yaya alanı (yol değil). Bu yamayla bake_city.js'teki kırık da düzeldi: Vauxhall yamaları
+     kısa kaynakta yoktu, artık bake_city için isteğe bağlı (city).
+     Rotherhithe/Canada Water (V9,10–11) ve Norwood Junction (H4–5,31) altındaki sokak RAILC (ray kümesi: Norwood'da Southern'in
+     zemin rayları viyadüğün altından geçer): taş döşeli yaya alanı, kemer altı barlar, çitli ray koridoru — görsel olarak tutarlı,
+     değişiklik gerekmedi. Test: -asfaltShot <klasör> kavsakist (havadan ve yerden görüntüler).
+   - GPS rotası (Unity'ye özel, 2026-12-22; Game/Gps.cs). Waypoint konunca araç yolu ağında en kısa rota: açık ızgara parçaları
+     (!HClosed/!VClosed, trafiğin SegOpen'ı), açılı caddeler (uçları ızgara düğümü, yaya kısmı ±6 m hariç), Tower Bridge → Tooley
+     Street bağlantısı (Traffic.LINKS). Kenar tabanlı Dijkstra: dönüş başına 24 m ceza (ızgarada eşit rotalardan az dönüşlüsü,
+     yeniden hesapta titremez), kavşakta U dönüşü yok, arabadayken ilk kenarda arkaya gitmek +90 m. Başlangıç/hedef en yakın yol
+     noktasına oturur. Oyuncu rotadan 22 m saparsa yeniden hesaplanır (en çok 0,6 sn'de bir); geçilen kısım atılır. Büyük ve mini
+     haritada koyu kenarlı pembe çizgi (rota yoksa eski kesikli kuş uçuşu çizgi), göstergede ve harita etiketinde yol boyu kalan
+     mesafe (Waypoint.DistText). MapUI rota değişince (Gps.Version) yeniden çizer. ~7650 yönlü kenar, hesap ~2,7 ms.
+     Test: -asfaltShot <klasör> gps (300 rastgele rota yol dışına çıkıyor mu, harita/sapma görüntüleri, düzeltilen istasyonlar).
+
+### Ray altı yaya şeritlerine bollard (Unity'ye özel)
+- Viyadük altındaki kapalı ama RailAH olmayan (düz kaldırım) H/V segmentleri açık bir kavşağa çıkıyorsa, ağızlarına 1,55 m aralıklı siyah bollard dizisi konur (`ChunkManager.EndBollards`, `NodeOpen`). Yol artık kaldırıma "akıp bitmiyor". Zebra çizgileri T kavşağının öbür kollarında olduğu için doğru yerdeler. Rng kullanılmaz, determinizm korunur. Örnek: Norwood Junction'ın batısı (H4,31).
+
+### Tramlink: Wimbledon ↔ West Croydon (Unity'ye özel)
+- `Vehicles/Tramlink.cs`: güzergah Wimbledon (-19,28) ile Croydon (3,36) arasındaki ızgara düğümleri üzerinde Dijkstra ile bulunur. İki uçta blok döngüsü vardır. Hat ~4 km, 16 peron (her yönde 7 ara durak ve 2 uç), uzunluğa göre 3–9 tramvay (şu an 6).
+- Tramvay 3 gövdeli bir `Car`'dır (`bl=true`, `tram=true`). Traffic onu sürmez (`if (!c.tram) BusStep`), Tramlink.Step sürer: durakta 12 sn (uçta 20 sn) bekler, virajlarda yavaşlar, önündeki aracı bekler.
+- Raylar şeridin ortasındaki iki bant ve oluktan oluşur. Durak: hissedilebilir şerit, sundurma, TRAM ve ad tabelaları.
+- Oyuncu (`PlayerController.Tram.cs`): peronda kapısı açık tramvay varken E ile biner (₺3), yolculukta kamera dışarıdan izler (ms="tram"), durakta E ile iner. Ses: elektrik motoru uğultusu. Harita: yeşil hat, T simgeli duraklar, lejant girişi.
+- Test: `-asfaltShot <dir> tramvay` (hat yol dışı 0/2016 örnek, binme/inme, ücret, uç döngüleri, Norwood bollardları).
+
+### Metro vagonu: açık kapıdan içerisi, peron kamerası (Unity'ye özel)
+- Eskiden gövde dolu bir kutuydu ve kapı boşluğunda düz bir ışık paneli vardı; kapılar açılınca içerisi yerine bej bir yüzey görünüyordu. Artık gövde içi boş bir kabuk: yan yüzler yalnız dışa bakıyor, kapı boşlukları (z ±3 ± .92, y -1.4….9) gerçekten açık (`Metro.CarSegs`, `Side`).
+- Kapı boşluğundan görünen hafif vagon içi (`LiteInterior`) hat başına tek bir mesh: zemin, tavan, unlit tavan lambaları, iç duvar ve karanlık pencereler, koltuklar, sarı direkler, uç duvarlar. Hat rengi şerit de tam genişlik kutu yerine iki yan şeride döndü. Bu nesne binilen vagonda gizlenir ve yerine tam iç (`Interior`) gelir.
+- Peron kamerası (`CameraRig`, platform dalı): oyuncunun bulunduğu yanda gelen ya da duran vagonların gövdesine girmez (`platLo`, yumuşatılmış sınır, hareketli trende 12 m önden). Eskiden raydan yana dönük durunca tren kamerayı içine alıyor, ekranı gövde kaplıyordu.
+- Test: `-asfaltShot <dir> kapi`.
+
+### Tramvay kapıları ve içi (Unity'ye özel)
+- `Tramlink.SectionMesh`: gövde metro vagonundaki gibi içi boş. Duvarlar ince levha, kapı boşlukları (z ±2.3 ± .7, y .78…2.8) açık. İçeride zemin, tavan, iç duvar ve pencereler, koltuklar, yeşil direkler ve tutamak borusu, sarı eşik var. Tavan lambaları ışıksız malzemeyle ayrı bir nesne.
+- Kapı kanatları ayrı nesne (`Unit.leaves`, gövde başına 8 kanat). `Doors()`: durduktan .6 sn sonra yalnız peron yanındaki kanatlar kayarak açılır, kalkıştan 1.6 sn önce kapanır (`Unit.door`, `dwT`). Binme ve inme ancak kapılar açıkken mümkün (`door > .6`).
+- Kamera çarpışması tramvay gövdelerini de tanır (`CameraRig`, otobüs denetiminin yanında). İnişte kamera peron boyunca yandan bakar.
+
+### Imperial College London, South Kensington (Unity'ye özel)
+- `World/ChunkManager.Imperial.cs`: Royal Albert Hall (-10,1) ile Natural History Museum (-9,2) arasındaki aday bloklardan (`IMPERIAL_AT`) ilk uygun olana kurulur. Uygunluk: sıradan blok, dükkânsız, istasyon kesiksiz, başka simge yok. Şu an blok (-10,2) seçiliyor.
+- Queen's Tower (~89 m): taş gövde, köşe payeleri, kat silmeleri, kemerli çan katı, köşe kuleleri, bakır kubbe ve fener. Queen's Lawn (çim, yollar, ağaçlar, banklar). Arkada Sherfield Building (beton ve cam, pilotili). Doğuda camlı, beyaz kanatlı ana giriş ve IMPERIAL tabelası. Haritada "Imperial College London" etiketi var.
+- `RegisterExtras` → `RegisterImperial`, `BuildExtra` → `ImperialExtra`. Rng kullanılmaz. Test: `-asfaltShot <dir> imperial`.

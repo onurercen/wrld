@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using static AsfaltSehir.City;
 using static AsfaltSehir.CityMath;
@@ -138,6 +138,52 @@ namespace AsfaltSehir
         static readonly Dictionary<int, Mesh> carMesh = new Dictionary<int, Mesh>();
         static readonly Dictionary<int, Mesh> hideMesh = new Dictionary<int, Mesh>();
 
+        // kapı boşlukları (vagon yerel z, yarı genişlik, alt/üst y) — kanatlar dz ± .46, .92 genişlik; y -1.4 … .9
+        static readonly float[] DOORZ = { -3f, 3f };
+        const float DHW = .92f, DY0 = -1.4f, DY1 = .9f;
+        static Mesh liteLight; static Material liteLightM;
+        /// <summary>[a, b] aralığının kapı boşlukları dışındaki parçaları.</summary>
+        static List<(float, float)> CarSegs(float a, float b)
+        {
+            var r = new List<(float, float)>(); float z = a;
+            foreach (float dz in DOORZ) { if (dz - DHW > z) r.Add((z, dz - DHW)); z = dz + DHW; }
+            if (b > z) r.Add((z, b)); return r;
+        }
+        /// <summary>Yalnız dışa (sd yönüne) bakan yan yüz.</summary>
+        static void Side(Geo g, int sd, float x, float z0, float z1, float y0, float y1, Color c)
+        {
+            if (sd > 0) g.Quad(new Vector3(x, y0, z1), new Vector3(x, y0, z0), new Vector3(x, y1, z0), new Vector3(x, y1, z1), Vector3.right, 0, 0, c);
+            else g.Quad(new Vector3(-x, y0, z0), new Vector3(-x, y0, z1), new Vector3(-x, y1, z1), new Vector3(-x, y1, z0), Vector3.left, 0, 0, c);
+        }
+        /// <summary>Dışarıdan açık kapıdan görünen vagon içi (binilen vagonda gizlenir, yerine tam iç gelir): zemin, tavan,
+        /// iç duvar + pencereler, kapı pervazları, uç duvarlar, koltuklar, direkler. Yolcu yok (ucuz kalsın).</summary>
+        static void LiteInterior(Geo g)
+        {
+            float F = IF, Hc = IHc; Color wall = Ct.Hex(0xd9dde2), win = Ct.Hex(0x1d2633), seat = Ct.Hex(0x22346e), sbase = Ct.Hex(0x555c66), pole = Ct.Hex(0xf2c200);
+            void bx(float x0, float y0, float z0, float x1, float y1, float z1, Color c) => g.Box(x0, y0, z0, x1, y1, z1, c);
+            bx(-1.4f, -1.5f, -6, 1.4f, F, 6, Ct.Hex(0x3d4450));   // zemin (üst yüzü F)
+            g.Quad(new Vector3(-1.4f, Hc, -6), new Vector3(1.4f, Hc, -6), new Vector3(1.4f, Hc, 6), new Vector3(-1.4f, Hc, 6), Vector3.down, 0, 0, Ct.Hex(0xeef0f2));   // tavan
+            foreach (int sd in new[] { -1, 1 })
+            {
+                float a = sd > 0 ? 1.3f : -1.4f, b = sd > 0 ? 1.4f : -1.3f;
+                foreach (var (z0, z1) in CarSegs(-5.95f, 5.95f))
+                {
+                    bx(a, F, z0, b, -.35f, z1, wall); bx(a, .8f, z0, b, Hc, z1, wall);
+                    bx(sd > 0 ? 1.36f : -1.4f, -.35f, z0, sd > 0 ? 1.4f : -1.36f, .8f, z1, win);   // pencere (karanlık tünel)
+                }
+                foreach (float dz in DOORZ) bx(a, DY1, dz - DHW, b, Hc, dz + DHW, wall);   // kapı üstü
+                foreach (float zc in new[] { -5.2f, -4.2f, -1.6f, -.5f, .5f, 1.6f, 4.2f, 5.2f }) bx(sd > 0 ? 1.28f : -1.36f, -.35f, zc - .08f, sd > 0 ? 1.36f : -1.28f, .8f, zc + .08f, Ct.Hex(0xc9ced5));
+                foreach (var (z0, z1) in new[] { (-5.85f, -4.05f), (-1.95f, 1.95f), (4.05f, 5.85f) })
+                {
+                    float c0 = sd > 0 ? .82f : -1.3f, c1 = sd > 0 ? 1.3f : -.82f;
+                    bx(c0, -.98f, z0, c1, -.86f, z1, seat); bx(sd > 0 ? 1.15f : -1.3f, -.86f, z0, sd > 0 ? 1.3f : -1.15f, -.15f, z1, seat); bx(c0, F, z0 + .1f, c1, -.98f, z1 - .1f, sbase);
+                }
+                foreach (float z in new[] { -4f, -2f, 2f, 4f }) bx(sd * .78f - .035f, F, z - .035f, sd * .78f + .035f, Hc, z + .035f, pole);
+                bx(sd * .72f - .03f, 1.02f, -5.7f, sd * .72f + .03f, 1.08f, 5.7f, pole);
+            }
+            foreach (int e in new[] { -1, 1 }) bx(-1.3f, F, e > 0 ? 5.9f : -5.96f, 1.3f, Hc, e > 0 ? 5.96f : -5.9f, wall);   // uç duvarlar
+        }
+
         /// <summary>Üç vagonlu tren. JS: mkTrain (gövde, pencere bandı, hat rengi şerit, alt şasi, kapı boşlukları ve kanatlar).</summary>
         Train MkTrain(int li, int st0, int dn, float lat, float t0)
         {
@@ -146,19 +192,49 @@ namespace AsfaltSehir
             if (!carMesh.TryGetValue(li, out var mesh))
             {
                 // gövde parçaları tek mesh'te: renkler köşe renginde (malzeme beyaz)
-                var g = new Geo(); Color body = Ct.Hex(L.body >= 0 ? L.body : 0xeef0f2);
-                void bx(float w, float h, float d, float y, Color c, float x = 0, float z = 0) => g.Box(x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2, c);
-                bx(2.8f, 3, 12, 0, body); bx(2.88f, .95f, 11.2f, .45f, Ct.Hex(0x1d2633));
+                // gövde içi boş kabuk: yan yüzler yalnız dışa bakar ve kapı boşlukları gerçekten açıktır (Unity'ye özel;
+                // JS'de dolu kutu + kapı boşluğunda düz ışık paneli vardı). Kapı açılınca içerisi (kapi boslugu) görünür.
+                var g = new Geo(); Color body = Ct.Hex(L.body >= 0 ? L.body : 0xeef0f2), band = Ct.Hex(0x1d2633);
+                const float W = 1.4f, H = 1.5f, D = 6, BW = 1.44f, BY0 = -.025f, BY1 = .925f, BD = 5.6f;
+                g.Quad(new Vector3(-W, H, D), new Vector3(W, H, D), new Vector3(W, H, -D), new Vector3(-W, H, -D), Vector3.up, 0, 0, body);   // çatı
+                foreach (int e in new[] { -1, 1 })   // uç yüzler
+                {
+                    float z = e * D;
+                    if (e > 0) g.Quad(new Vector3(-W, -H, z), new Vector3(W, -H, z), new Vector3(W, H, z), new Vector3(-W, H, z), Vector3.forward, 0, 0, body);
+                    else g.Quad(new Vector3(W, -H, z), new Vector3(-W, -H, z), new Vector3(-W, H, z), new Vector3(W, H, z), Vector3.back, 0, 0, body);
+                }
+                foreach (int sd in new[] { -1, 1 })
+                {
+                    foreach (var (z0, z1) in CarSegs(-D, D)) Side(g, sd, W, z0, z1, -H, H, body);
+                    foreach (float dz in DOORZ) { Side(g, sd, W, dz - DHW, dz + DHW, -H, DY0, body); Side(g, sd, W, dz - DHW, dz + DHW, DY1, H, body); }
+                    // pencere bandı (dışa taşan, kapı boşluklarında kesik) ve taşan kısmın üst/alt kenarları
+                    foreach (var (z0, z1) in CarSegs(-BD, BD))
+                    {
+                        Side(g, sd, BW, z0, z1, BY0, BY1, band);
+                        float a = sd > 0 ? W : -BW, b = sd > 0 ? BW : -W;
+                        g.Quad(new Vector3(a, BY1, z1), new Vector3(b, BY1, z1), new Vector3(b, BY1, z0), new Vector3(a, BY1, z0), Vector3.up, 0, 0, band);
+                        g.Quad(new Vector3(a, BY0, z0), new Vector3(b, BY0, z0), new Vector3(b, BY0, z1), new Vector3(a, BY0, z1), Vector3.down, 0, 0, band);
+                        foreach (float z in new[] { z0, z1 })
+                        {
+                            bool f = z == z1; var n = f ? Vector3.forward : Vector3.back;
+                            if (f) g.Quad(new Vector3(a, BY0, z), new Vector3(b, BY0, z), new Vector3(b, BY1, z), new Vector3(a, BY1, z), n, 0, 0, band);
+                            else g.Quad(new Vector3(b, BY0, z), new Vector3(a, BY0, z), new Vector3(a, BY1, z), new Vector3(b, BY1, z), n, 0, 0, band);
+                        }
+                    }
+                }
                 mesh = carMesh[li] = g.ToMesh();
             }
             if (!hideMesh.TryGetValue(li, out var holeMesh))
             {
                 // binilen vagonda gizlenenler (JS: children[2], children[3] ve M.hole): hat renkli şerit ve alt şasi vagonun
                 // tüm genişliğinde kutular, içeriden zemin gibi görünürler; kapı boşluğu ışığı da iç kapıları örter
-                var g = new Geo(); Color hc = Ct.Hex(0xffe6a8);
+                // Unity'ye özel: kapı boşluğundaki düz ışık paneli yerine dışarıdan görünen hafif vagon içi
+                var g = new Geo();
                 void hb(float w, float h, float d, float y, Color c, float x = 0, float z = 0) => g.Box(x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2, c);
-                hb(2.86f, .28f, 12.04f, -.7f, Ct.Hex(L.col)); hb(2.2f, 1, 10.4f, -2, Ct.Hex(0x1d1d1f));
-                foreach (int sd in new[] { -1, 1 }) foreach (float dz in new[] { -3f, 3f }) hb(.06f, 2.3f, 1.84f, -.25f, hc, sd * 1.45f, dz);
+                Color lc = Ct.Hex(L.col);
+                foreach (int sd in new[] { -1, 1 }) foreach (var (z0, z1) in CarSegs(-6.02f, 6.02f)) g.Box(sd > 0 ? 1.4f : -1.43f, -.84f, z0, sd > 0 ? 1.43f : -1.4f, -.56f, z1, lc);   // hat rengi şerit
+                hb(2.2f, 1, 10.4f, -2, Ct.Hex(0x1d1d1f));   // alt şasi
+                LiteInterior(g);
                 holeMesh = hideMesh[li] = g.ToMesh();
             }
             var t = new Train { li = li, s = STN[st0].s, t = t0, st = st0, dn = dn, lat = lat, cars = new Transform[3], holes = new GameObject[3], doors = new List<(Transform, float, float)>[3] };
@@ -168,7 +244,11 @@ namespace AsfaltSehir
                 var go = new GameObject("govde"); go.transform.SetParent(car.transform, false);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = CityAssets.Plain;
                 var ho = new GameObject("kapi boslugu"); ho.transform.SetParent(car.transform, false);
-                ho.AddComponent<MeshFilter>().sharedMesh = holeMesh; ho.AddComponent<MeshRenderer>().sharedMaterial = CityAssets.Plain; t.holes[k] = ho;
+                ho.AddComponent<MeshFilter>().sharedMesh = holeMesh; var hr = ho.AddComponent<MeshRenderer>(); hr.sharedMaterial = CityAssets.Plain; t.holes[k] = ho;
+                hr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (!liteLight) { var lg = new Geo(); foreach (float x in new[] { -.6f, .6f }) lg.Quad(new Vector3(x + .11f, IHc - .01f, 5.7f), new Vector3(x - .11f, IHc - .01f, 5.7f), new Vector3(x - .11f, IHc - .01f, -5.7f), new Vector3(x + .11f, IHc - .01f, -5.7f), Vector3.down, 0, 0, Color.white); liteLight = lg.ToMesh(); liteLightM = Sign.Unlit(Ct.Hex(0xfff6dc)); }
+                var lo = new GameObject("isik"); lo.transform.SetParent(ho.transform, false);
+                lo.AddComponent<MeshFilter>().sharedMesh = liteLight; var lr = lo.AddComponent<MeshRenderer>(); lr.sharedMaterial = liteLightM; lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; lr.receiveShadows = false;
                 t.doors[k] = new List<(Transform, float, float)>();
                 foreach (int sd in new[] { -1, 1 }) foreach (float dz in new[] { -3f, 3f }) foreach (int lf in new[] { -1, 1 })
                             t.doors[k].Add((Person.Bx(car.transform, .1f, 2.3f, .92f, door, sd * 1.51f, -.25f, dz + lf * .46f), dz, lf));

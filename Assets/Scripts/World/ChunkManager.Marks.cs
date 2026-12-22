@@ -62,7 +62,7 @@ namespace AsfaltSehir
 
         /// <summary>Eksen hizalı işaret şeridi: (u0..u1) boyunca, (v0..v1) enine; along x ise u = x, v = z. 1 m'lik parçalar halinde,
         /// her parça ayrı denetlenir (cadde/göbek/su).</summary>
-        static void Strip(Geo g, bool alongX, float u0, float u1, float v0, float v1, Color c, float piece = 1f)
+        static void Strip(Geo g, bool alongX, float u0, float u1, float v0, float v1, Color c, float piece = 1f, float y = MY)
         {
             if (u1 - u0 < .05f) return;
             // çevrede cadde/göbek/su yoksa bölmeye gerek yok: tek dörtgen
@@ -72,8 +72,8 @@ namespace AsfaltSehir
             {
                 float a = u0 + q * st, b = a + st, m = (a + b) / 2;
                 if (!clear && !(alongX ? MarkOk(m, vm, true) : MarkOk(vm, m, false))) continue;
-                if (alongX) g.Quad(new Vector3(a, MY, v1), new Vector3(b, MY, v1), new Vector3(b, MY, v0), new Vector3(a, MY, v0), Vector3.up, 0, 0, c);
-                else g.Quad(new Vector3(v0, MY, b), new Vector3(v1, MY, b), new Vector3(v1, MY, a), new Vector3(v0, MY, a), Vector3.up, 0, 0, c);
+                if (alongX) g.Quad(new Vector3(a, y, v1), new Vector3(b, y, v1), new Vector3(b, y, v0), new Vector3(a, y, v0), Vector3.up, 0, 0, c);
+                else g.Quad(new Vector3(v0, y, b), new Vector3(v1, y, b), new Vector3(v1, y, a), new Vector3(v0, y, a), Vector3.up, 0, 0, c);
             }
         }
 
@@ -83,8 +83,8 @@ namespace AsfaltSehir
             PrepMarks(i, j);
             var nk = KindOf(i, j, out bool e, out bool w, out bool s, out bool n);
             // ---- parçalar: H(i,j) düğüm (i,j)→(i+1,j), V(i,j) düğüm (i,j)→(i,j+1) ----
-            if (!Net.HClosed(i, j)) Segment(g, true, i * B, j * B, nk, KindOf(i + 1, j, out _, out _, out _, out _));
-            if (!Net.VClosed(i, j)) Segment(g, false, j * B, i * B, nk, KindOf(i, j + 1, out _, out _, out _, out _));
+            if (!Net.HClosed(i, j)) Segment(g, true, i * B, j * B, nk, KindOf(i + 1, j, out _, out _, out _, out _), i, j);
+            if (!Net.VClosed(i, j)) Segment(g, false, j * B, i * B, nk, KindOf(i, j + 1, out _, out _, out _, out _), i, j);
             // ---- düğüm: T/L kavşakta kapalı kolların önünde kenar çizgisi ----
             if (nk == NodeKind.Junction || nk == NodeKind.Corner)
             {
@@ -98,7 +98,7 @@ namespace AsfaltSehir
         }
 
         /// <summary>Bir yol parçası: s0 = parçanın başladığı düğümün ekseni üzerindeki konumu (along x ise x), c = yol ekseni.</summary>
-        static void Segment(Geo g, bool alongX, float s0, float c, NodeKind a, NodeKind b)
+        static void Segment(Geo g, bool alongX, float s0, float c, NodeKind a, NodeKind b, int I, int J)
         {
             float s1 = s0 + B;
             // uçlardaki düğüme göre çizgilerin nerede bittiği
@@ -117,6 +117,48 @@ namespace AsfaltSehir
             // yaya geçidi: yalnız gerçek kavşak kolunda
             if (a == NodeKind.Junction) Zebra(g, alongX, s0 + CW0, s0 + CW1, c);
             if (b == NodeKind.Junction) Zebra(g, alongX, s1 - CW1, s1 - CW0, c);
+            // otobüs şeridi: hattın geçtiği yan
+            foreach (int sg in new[] { -1, 1 })
+                if (Traffic.BusLane(alongX, I, J, sg)) BusLaneMark(g, alongX, c0 + (a == NodeKind.Junction ? 0 : 1), c1 - (b == NodeKind.Junction ? 0 : 1), c, sg);
+        }
+
+        // ---------- otobüs şeridi (Unity'ye özel) ----------
+        // Londra usulü: kırmızı asfalt, iç kenarda kalın beyaz çizgi (kavşağa girişte kesik), şerit başında "BUS LANE" yazısı.
+        // Güzergah noktaları şerit ortasında (eksenden 3,5 m) → kırmızı bant eksenden 2 m'den kenar çizgisine (6,4 m) kadar.
+        static readonly Color cBusLane = Ct.Hex(0x8f2a25);
+        const float BL0 = 2f, BLY = .009f;
+        static readonly string[] GLYPH = {
+            "B", "110101110101110", "U", "101101101101111", "S", "111100111001111", "L", "100100100100111",
+            "A", "111101111101101", "N", "101111111111101", "E", "111100110100111", " ", "000000000000000" };
+        static string Glyph(char ch) { for (int k = 0; k < GLYPH.Length; k += 2) if (GLYPH[k][0] == ch) return GLYPH[k + 1]; return GLYPH[GLYPH.Length - 1]; }
+
+        static void BusLaneMark(Geo g, bool alongX, float u0, float u1, float c, int sg)
+        {
+            if (u1 - u0 < 10) return;
+            // gidiş yönü (Traffic.LaneOf): x boyunca şerit yanı = -dx, z boyunca = +dz; ekranda trafik soldan akar (yazı aynalı olmasın diye sütunlar kaldırımdan eksene)
+            int su = alongX ? -sg : sg;
+            float lo = Mathf.Min(c + sg * BL0, c + sg * EDGE0), hi = Mathf.Max(c + sg * BL0, c + sg * EDGE0);
+            Strip(g, alongX, u0, u1, lo, hi, cBusLane, 1f, BLY);
+            // iç kenar çizgisi: son 9 m (kavşağa yaklaşırken) kesik
+            float l0 = c + sg * (BL0 - .25f), l1 = c + sg * BL0, la = Mathf.Min(l0, l1), lb = Mathf.Max(l0, l1);
+            float dashFrom = su > 0 ? u1 - 9 : u0 + 9;
+            if (su > 0) { Strip(g, alongX, u0, dashFrom, la, lb, cWht); for (float u = dashFrom + .5f; u + 1 <= u1; u += 2) Strip(g, alongX, u, u + 1, la, lb, cWht); }
+            else { Strip(g, alongX, dashFrom, u1, la, lb, cWht); for (float u = dashFrom - .5f; u - 1 >= u0; u -= 2) Strip(g, alongX, u - 1, u, la, lb, cWht); }
+            // "BUS LANE": şerit girişinden 3 m sonra, sürücüye doğru okunur (satır = gidiş yönünde 0,5 m uzatılmış, sütun = 0,13 m)
+            const float PX = .13f, PY = .5f; string txt = "BUS LANE";
+            float width = txt.Length * 4 * PX - PX, v0 = BL0 + (EDGE0 - BL0 - width) / 2, ue = su > 0 ? u0 + 3 : u1 - 3;
+            for (int ci = 0; ci < txt.Length; ci++)
+            {
+                string gl = Glyph(txt[ci]);
+                for (int r = 0; r < 5; r++) for (int col = 0; col < 3; col++)
+                    {
+                        if (gl[r * 3 + col] != '1') continue;
+                        int py = 4 - r;   // alt satır sürücüye en yakın
+                        float va = c + sg * (v0 + width - (ci * 4 + col + 1) * PX), vb = va + sg * PX;   // trafik soldan: sürücünün solu kaldırım
+                        float ua = ue + su * py * PY, ub = ua + su * PY;
+                        Strip(g, alongX, Mathf.Min(ua, ub), Mathf.Max(ua, ub), Mathf.Min(va, vb), Mathf.Max(va, vb), cWht);
+                    }
+            }
         }
 
         static void Zebra(Geo g, bool alongX, float u0, float u1, float c)

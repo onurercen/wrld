@@ -16,8 +16,11 @@ namespace AsfaltSehir
         /// <summary>İkiz evlerin kurulduğu banliyö bölgeleri: Brixton/Dulwich'in güneyi (j ≥ 27, Croydon merkezi dahil; simge yapı
         /// blokları — No. 1 Croydon vb. — olduğu gibi kalır) ve Fulham: Craven Cottage (-21,13) ile Stamford Bridge (-16,10)
         /// çevresi (i -24..-13, j 7..16; Thames kıyısı blokları kıyı cephesini korur); Putney, Roehampton ve Wimbledon'ın kuzeyi
-        /// (i -28..-15, j 17..26; Wimbledon'ın güneyi zaten j ≥ 27).</summary>
-        public static bool Suburb(int i, int j) => j >= 27 || (i >= -24 && i <= -13 && j >= 7 && j <= 16) || (i <= -15 && j >= 17 && j <= 26);
+        /// (i -28..-15, j 17..26; Wimbledon'ın güneyi zaten j ≥ 27); Clapham (i -14..-9, j 20..26; Clapham Common parkı ve
+        /// Holy Trinity aynı kalır); Brixton ve Streatham'ın kuzeyi (i -8..-2, j 22..26; Brixton simge blokları aynı kalır,
+        /// Streatham'ın güneyi zaten j ≥ 27).</summary>
+        public static bool Suburb(int i, int j) => j >= 27 || (i >= -24 && i <= -13 && j >= 7 && j <= 16) || (i <= -15 && j >= 17 && j <= 26)
+            || (i >= -14 && i <= -9 && j >= 20 && j <= 26) || (i >= -8 && i <= -2 && j >= 22 && j <= 26);
 
         /// <summary>Yerel çerçeve: u sokak boyunca, v sokaktan içeri (metre). P(u,v) = O + t·u + n·v; t ve n birim, birbirine dik.
         /// Blok kenarları için Edge(dir) (0: ön yüz kuzeyde/-z, 1: güneyde/+z, 2: batıda/-x, 3: doğuda/+x); açılı caddeler için t,n caddeden.</summary>
