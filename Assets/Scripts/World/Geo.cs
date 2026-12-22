@@ -119,8 +119,8 @@ namespace AsfaltSehir
             float c_ = Mathf.Cos(a), s = Mathf.Sin(a), hw = w / 2 + .5f, hd = d / 2 + .5f, g = w / 2;
             if (Cuts != null && CutSkip(cx, cz, Mathf.Abs(c_) * hw + Mathf.Abs(s) * hd, Mathf.Abs(s) * hw + Mathf.Abs(c_) * hd, 99)) return;
             Vector3 P(float uu, float vv, float y) => new Vector3(cx + uu * c_ + vv * s, y, cz - uu * s + vv * c_);
-            QuadAuto(P(-hw, hd, y1), P(hw, hd, y1), P(hw, 0, y2), P(-hw, 0, y2), rc);
-            QuadAuto(P(hw, -hd, y1), P(-hw, -hd, y1), P(-hw, 0, y2), P(hw, 0, y2), rc);
+            RoofQuad(P(-hw, hd, y1), P(hw, hd, y1), P(hw, 0, y2), P(-hw, 0, y2), rc);
+            RoofQuad(P(hw, -hd, y1), P(-hw, -hd, y1), P(-hw, 0, y2), P(hw, 0, y2), rc);
             Tri(P(g, d / 2, y1), P(g, -d / 2, y1), P(g, 0, y2), wc);
             Tri(P(-g, -d / 2, y1), P(-g, d / 2, y1), P(-g, 0, y2), wc);
         }
@@ -137,10 +137,41 @@ namespace AsfaltSehir
             float c_ = Mathf.Cos(a), s = Mathf.Sin(a), hw = w / 2, hd = d / 2, h = hd;
             if (CutSkip(cx, cz, Mathf.Abs(c_) * hw + Mathf.Abs(s) * hd, Mathf.Abs(s) * hw + Mathf.Abs(c_) * hd, 99)) return;
             Vector3 P(float uu, float vv, float y) => new Vector3(cx + uu * c_ + vv * s, y, cz - uu * s + vv * c_);
-            QuadAuto(P(-hw, hd, y1), P(hw, hd, y1), P(hw - h, 0, y2), P(-hw + h, 0, y2), rc);
-            QuadAuto(P(hw, -hd, y1), P(-hw, -hd, y1), P(-hw + h, 0, y2), P(hw - h, 0, y2), rc);
-            Tri(P(hw, hd, y1), P(hw, -hd, y1), P(hw - h, 0, y2), rc);
-            Tri(P(-hw, -hd, y1), P(-hw, hd, y1), P(-hw + h, 0, y2), rc);
+            RoofQuad(P(-hw, hd, y1), P(hw, hd, y1), P(hw - h, 0, y2), P(-hw + h, 0, y2), rc);
+            RoofQuad(P(hw, -hd, y1), P(-hw, -hd, y1), P(-hw + h, 0, y2), P(hw - h, 0, y2), rc);
+            RoofTri(P(hw, hd, y1), P(hw, -hd, y1), P(hw - h, 0, y2), rc);
+            RoofTri(P(-hw, -hd, y1), P(-hw, hd, y1), P(-hw + h, 0, y2), rc);
+        }
+
+        // ---------- çatı yüzleri (Unity'ye özel: kiremit/arduvaz deseni) ----------
+        /// <summary>Çatı UV'si: x = saçak boyunca metre (a'dan), y = ROOFV + saçaktan mahyaya eğim boyunca metre.
+        /// CityGround shader'ı y ≥ ROOFV olan yüzlere renge göre kil kiremit ya da arduvaz deseni çizer (diğer yüzlerde UV küçük).</summary>
+        public const float ROOFV = 1000;
+        static Vector2 RoofUV(Vector3 q, Vector3 a, Vector3 e)
+        {
+            var d = q - a; float uu = Vector3.Dot(d, e);
+            return new Vector2(uu, ROOFV + (d - e * uu).magnitude);
+        }
+        /// <summary>Eğimli çatı dörtgeni: a→b saçak (alt kenar), c, d mahya tarafı. Normal QuadAuto gibi.</summary>
+        public void RoofQuad(Vector3 a, Vector3 b, Vector3 cc, Vector3 d, Color col)
+        {
+            var nn = Vector3.Cross(b - a, cc - a);
+            if (nn.sqrMagnitude < 1e-12f) nn = Vector3.Cross(cc - a, d - a);
+            nn.Normalize(); var e = (b - a).normalized;
+            int s = p.Count;
+            p.Add(a); p.Add(b); p.Add(cc); p.Add(d);
+            for (int k = 0; k < 4; k++) { n.Add(nn); c.Add(col); }
+            u.Add(RoofUV(a, a, e)); u.Add(RoofUV(b, a, e)); u.Add(RoofUV(cc, a, e)); u.Add(RoofUV(d, a, e));
+            t.Add(s); t.Add(s + 1); t.Add(s + 2); t.Add(s); t.Add(s + 2); t.Add(s + 3);
+        }
+        /// <summary>Eğimli çatı üçgeni (kırma çatının kalkan yüzü): a→b saçak, cc tepe.</summary>
+        public void RoofTri(Vector3 a, Vector3 b, Vector3 cc, Color col)
+        {
+            int s0 = p.Count; var nn = Vector3.Cross(b - a, cc - a).normalized; var e = (b - a).normalized;
+            p.Add(a); p.Add(b); p.Add(cc);
+            for (int k = 0; k < 3; k++) { n.Add(nn); c.Add(col); }
+            u.Add(RoofUV(a, a, e)); u.Add(RoofUV(b, a, e)); u.Add(RoofUV(cc, a, e));
+            t.Add(s0); t.Add(s0 + 1); t.Add(s0 + 2);
         }
 
         public void Tri(Vector3 a, Vector3 b, Vector3 cc, Color col)

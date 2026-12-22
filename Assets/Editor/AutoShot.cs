@@ -1527,6 +1527,20 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Rig.enabled = true);
                 return;
             }
+            if (scen == "cati")
+            {
+                // eğimli çatılar: kil kiremit / arduvaz deseni (Geo.RoofQuad + CityGround); yakın, orta, uzak
+                foreach (var (n, cx, cy, cz, tx, ty, tz) in new[] {
+                    ("cati0_banliyo_yakin", -1120f, 16f, 1135f, -1095f, 7f, 1170f), ("cati1_banliyo_orta", -1150f, 40f, 1100f, -1080f, 5f, 1190f),
+                    ("cati2_brixton", -300f, 30f, 1240f, -220f, 8f, 1320f), ("cati3_uzak", -1300f, 110f, 900f, -1050f, 0f, 1250f),
+                    ("cati4_sokak", -1120f, 1.8f, 1152f, -1090f, 8f, 1175f) })
+                {
+                    Do(() => { Teleport(tx, tz - 10, 0, .3f, 9); FreeCam(cx, cy, cz, tx, ty, tz); }, 2.5f);
+                    Shot(n);
+                }
+                Do(() => Rig.enabled = true);
+                return;
+            }
             if (scen == "cikmaz")
             {
                 // çıkmaz sokaklar: tek kolu açık düğümler (ızgara kolları + cadde uçları; içinden cadde geçen düğüm bağlı sayılır).

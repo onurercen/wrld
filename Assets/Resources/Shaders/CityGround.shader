@@ -5,7 +5,7 @@
 //   _Mode 0 (zemin): yukarı bakan alçak yüzeylerde — gri/bej (kaldırım, meydan) → taş plaka ızgarası;
 //   yeşil (çim) → alacalı ton, sarı-yeşil / mavi-yeşil bölgeler, kuru lekeler, yonca kümeleri, ot dokusu,
 //   biçme şeritleri (bakış yönüne göre açık/koyu), yakında papatyalar, yatık bakışta ot uçlarının parlaması.
-//   Çatılar ve yan yüzler dokunulmaz.
+//   Yan yüzler ve düz çatılar dokunulmaz. Eğimli çatılar (uv.y ≥ 1000, Geo.RoofQuad): kil kiremit / arduvaz deseni.
 // _Holes 0: delik yok (simge yapılar); _MaxY: ayrıntının uygulandığı en yüksek zemin (blok 0,4; simge yapılar daha yüksek).
 Shader "AsfaltSehir/CityGround"
 {
@@ -72,8 +72,55 @@ Shader "AsfaltSehir/CityGround"
             float dist = distance(_WorldSpaceCameraPos, IN.worldPos);
             float near = saturate(1 - dist / 160) * _Detail;   // ince ayrıntı uzakta söner (titreşim olmasın)
             float gloss = 0;
+            float2 fwUV = fwidth(IN.uv_MainTex);   // türev dal dışında (çatı deseni kullanır)
 
-            if (_Mode > .5)
+            if (_Mode < .5 && IN.uv_MainTex.y > 999)
+            {
+                // ---- eğimli çatı (Geo.RoofQuad/RoofTri: uv = saçak boyunca m, 1000 + saçaktan yukarı m) ----
+                // sıcak renk (kırmızı/kahve) → kil kiremit: 28 cm × 32 cm sıra, yuvarlak profil; gri → arduvaz: 32 × 23 cm, düz levha.
+                // Her sıranın üst kısmı bir üst sıranın alt kenarının gölgesinde, alt kenar ışık alır; tane başına ton farkı,
+                // geniş ölçekli yosun/kir. Çok açık (beyaz) çatılar düz kalır. Uzakta desen ortalama tona döner (karıncalanmasın).
+                float mx = max(c.r, max(c.g, c.b));
+                if (mx < .85)
+                {
+                    float2 rq = float2(IN.uv_MainTex.x, IN.uv_MainTex.y - 1000);
+                    bool clay = c.r - c.b > .1;
+                    float2 sz = clay ? float2(.28, .32) : float2(.32, .23);
+                    float2 g = rq / sz, fw = fwUV / sz;
+                    float row = floor(g.y);
+                    g.x += frac(row * .5);                                      // sıralar yarım tane kayık
+                    float2 id = float2(floor(g.x), row), f = frac(g);
+                    float v1 = hash12(id + 7.3), v2 = hash12(id + 3.1);
+                    float shadow = smoothstep(.7, 1, f.y);                      // üst sıranın gölgesi
+                    float edge = 1 - smoothstep(0, .07 + fw.y, f.y);            // alt kenar ışığı
+                    float joint = 1 - smoothstep(0, .045 + fw.x, min(f.x, 1 - f.x));
+                    fixed3 t;
+                    if (clay)
+                    {
+                        float prof = sin(f.x * 3.14159);
+                        t = c * (.8 + .28 * v1) * (.84 + .22 * prof);
+                        t *= lerp(1, fixed3(1.08, .96, .86), step(.86, v2));      // ara ara daha açık/turuncu kiremit
+                        t *= 1 - .38 * shadow;
+                        t = lerp(t, t * 1.14, edge * .6);
+                        t *= 1 - .3 * joint;
+                    }
+                    else
+                    {
+                        t = c * (.85 + .22 * v1) * lerp(1, fixed3(.95, .98, 1.06), step(.7, v2));
+                        t *= 1 - .3 * shadow;
+                        t = lerp(t, t * 1.1, edge * .5);
+                        t *= 1 - .5 * joint;
+                        gloss = .3;
+                    }
+                    float moss = smoothstep(.58, .8, fbm(IN.worldPos.xz * .35 + rq * .15));
+                    t = lerp(t, t * fixed3(.84, .95, .72), moss * (clay ? .35 : .2));
+                    float soot = fbm(float2(rq.x * .6, rq.y * .08) + 11);       // yağmur izi: eğim boyunca uzamış
+                    t *= .92 + .1 * soot;
+                    float far_ = saturate(max(fw.x, fw.y) * 1.6 - .5);
+                    c = lerp(t, c * (clay ? .8 : .83) * (.92 + .1 * soot), far_);
+                }
+            }
+            else if (_Mode > .5)
             {
                 // ---- asfalt ----
                 float lum = dot(tx.rgb, float3(.3, .59, .11));
