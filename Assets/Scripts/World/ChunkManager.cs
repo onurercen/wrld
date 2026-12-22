@@ -247,7 +247,15 @@ namespace AsfaltSehir
             {
                 var sg = info.ave.Keys.ToList();
                 lamps = lamps.Where(p => sg.All(g => Net.SegDist(p.x, p.z, g) > RW + .8f) && (!info.shore || WetD(p.x, p.z) > 1.5f)).ToList();
+                aveKeep = null;
                 if (!InCommon(i, j)) lamps.AddRange(AveBlock(x, info.d, info.ave, info.shore));   // Clapham Common: CommonBlock
+                if (aveKeep != null)
+                {   // kesilen sivri uçlarda / atılan adacıklarda kalan lambalar gider; iç içe ikiz lambalar teke iner
+                    var keep = new List<Vector3>();
+                    foreach (var p in lamps)
+                        if (OnKeep(p.x, p.z, .4f) && keep.All(q => Hypot(q.x - p.x, q.z - p.z) > 3)) keep.Add(p);
+                    lamps = keep; aveKeep = null;
+                }
             }
             if (info.kind == BlockKind.Rb)
             {
@@ -376,7 +384,7 @@ namespace AsfaltSehir
             }
             var Mk = x.S; var placed = new List<Col>(); var pal = Pal(d);
             if (shore || segs.Any(g => Net.AVE[g.k].curvy)) x.S.SlabPred(x0, z0, x0 + w, z0 + w, 0, .25f, cWalk, (px, pz) => WetD(px, pz) >= 0 && MinSegD(segs, px, pz) >= RW);
-            else foreach (var p in pcs) x.S.Slab(p, 0, .25f, cWalk);
+            else { pcs = TidyPieces(pcs); aveKeep = pcs; foreach (var p in pcs) x.S.Slab(p, 0, .25f, cWalk); }
             bool Clear(float px, float pz, float m) => MinSegD(segs, px, pz) > m && WetD(px, pz) > 10.5f;
             bool InA(float px, float pz) => px >= ax - .01f && px <= ax + A + .01f && pz >= az - .01f && pz <= az + A + .01f;
             bool TryB(float cx, float cz, float bw, float bd, float a, float h)
@@ -468,8 +476,71 @@ namespace AsfaltSehir
                     if (px > x0 + 1.6f && px < x0 + w - 1.6f && pz > z0 + 1.6f && pz < z0 + w - 1.6f) Mk.OBox(px, pz, 3, .22f, ang, .005f, .035f, cMark);
                 }
             }
+            if (aveKeep != null) tr.RemoveAll(p => !OnKeep(p.x, p.z, .6f));
             Trees(x, tr);
             return lamps;
+        }
+
+        // ---------- çapraz cadde kaldırımlarının toparlanması (Unity'ye özel) ----------
+        // Blok karesi caddenin iki kenarından kırpılınca ızgara yolu ile cadde arasında dar açılı kamalar ve kavşağın içine düşen
+        // küçük üçgenler kalıyordu (kavşak asfaltında 1–30 m²'lik kaldırım adacıkları, sivri uçta iki lamba).
+        // Parçalar dışbükey (kare ∩ yarım düzlemler): dar köşe genişliğin WMIN'e indiği yerden kesilir, sonra küçük/ince parça atılır.
+        // Kalan parçalar aveKeep'te: lamba ve ağaçlar bunların dışındaysa kurulmaz.
+        static List<List<Vector2>> aveKeep;
+        const float WMIN = 2.4f, SHARP = 50 * Mathf.Deg2Rad, PMIN_A = 12, PMIN_T = 1.1f;
+
+        static List<List<Vector2>> TidyPieces(List<List<Vector2>> pcs)
+        {
+            var res = new List<List<Vector2>>();
+            foreach (var p0 in pcs)
+            {
+                var p = Dedup(p0);
+                for (int it = 0; it < 6 && p.Count > 2; it++)
+                {
+                    bool cut = false; int n = p.Count;
+                    for (int k = 0; k < n && !cut; k++)
+                    {
+                        Vector2 v = p[k], a = (p[(k + n - 1) % n] - v).normalized, b = (p[(k + 1) % n] - v).normalized;
+                        float ang = Mathf.Acos(Mathf.Clamp(Vector2.Dot(a, b), -1, 1));
+                        if (ang >= SHARP || ang < 1e-4f) continue;
+                        // açıortay boyunca uçtan dd uzakta genişlik WMIN: oradan dik kes, uç tarafı at
+                        Vector2 bis = (a + b).normalized; float dd = WMIN / (2 * Mathf.Tan(ang / 2));
+                        p = Dedup(Geo.ClipHalf(p, bis.x, bis.y, Vector2.Dot(v, bis) + dd, 1));
+                        cut = true;
+                    }
+                    if (!cut) break;
+                }
+                if (p.Count < 3) continue;
+                float A = Mathf.Abs(Geo.PolyArea(p)), P = 0;
+                for (int k = 0; k < p.Count; k++) P += (p[(k + 1) % p.Count] - p[k]).magnitude;
+                if (A < PMIN_A || 2 * A / P < PMIN_T) continue;
+                res.Add(p);
+            }
+            return res;
+        }
+
+        static List<Vector2> Dedup(List<Vector2> p)
+        {
+            var o = new List<Vector2>(p.Count);
+            foreach (var q in p) if (o.Count == 0 || (q - o[o.Count - 1]).sqrMagnitude > 1e-4f) o.Add(q);
+            while (o.Count > 1 && (o[0] - o[o.Count - 1]).sqrMagnitude < 1e-4f) o.RemoveAt(o.Count - 1);
+            return o;
+        }
+
+        /// <summary>(px, pz) kalan kaldırım parçalarından birinin içinde mi (kenarlardan en az m içeride).</summary>
+        static bool OnKeep(float px, float pz, float m)
+        {
+            foreach (var p in aveKeep)
+            {
+                float sgn = Geo.PolyArea(p) >= 0 ? 1 : -1; bool inside = true;
+                for (int k = 0; k < p.Count && inside; k++)
+                {
+                    Vector2 a = p[k], b = p[(k + 1) % p.Count], e = b - a; float l = e.magnitude; if (l < 1e-4f) continue;
+                    if (sgn * (e.x * (pz - a.y) - e.y * (px - a.x)) / l < m) inside = false;
+                }
+                if (inside) return true;
+            }
+            return false;
         }
 
         // ---------- göbekli kavşak blokları (JS: rbBlock) ----------

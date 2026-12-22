@@ -1558,6 +1558,45 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Rig.enabled = true);
                 return;
             }
+            if (scen == "kaldirim")
+            {
+                // çapraz cadde bloklarında kesilen kaldırım parçaları: küçük/ince olanları listele, en küçüklerine yukarıdan bak
+                var small = new List<(float a, float th, Vector2 c, int i, int j)>(); int all = 0;
+                for (int i = City.XI0; i < City.XI1; i++) for (int j = City.ZJ0; j < City.ZJ1; j++)
+                    {
+                        var m = Net.AveIn(i, j); if (m == null || ChunkManager.InCommon(i, j)) continue;
+                        if (m.Keys.Any(g => Net.AVE[g.k].curvy)) continue;
+                        float x0 = i * City.B + City.RW, z0 = j * City.B + City.RW, w = City.B - 2 * City.RW;
+                        var pcs = new List<List<Vector2>> { new List<Vector2> { new Vector2(x0, z0), new Vector2(x0 + w, z0), new Vector2(x0 + w, z0 + w), new Vector2(x0, z0 + w) } };
+                        foreach (var g in m.Keys.Where(g => m[g] < City.RW))
+                        {
+                            float c = g.ax * g.nx + g.az * g.nz; var np = new List<List<Vector2>>();
+                            foreach (var p in pcs) foreach (float sg in new[] { 1f, -1f })
+                                { var q = Geo.ClipHalf(p, g.nx, g.nz, c + sg * City.RW, sg); if (q.Count > 2 && Mathf.Abs(Geo.PolyArea(q)) > .3f) np.Add(q); }
+                            pcs = np;
+                        }
+                        foreach (var p in pcs)
+                        {
+                            all++; float A = Mathf.Abs(Geo.PolyArea(p)), P = 0; var cen = Vector2.zero;
+                            for (int k = 0; k < p.Count; k++) { P += (p[(k + 1) % p.Count] - p[k]).magnitude; cen += p[k]; }
+                            cen /= p.Count; float th = 2 * A / P;
+                            if (A < 40 || th < 1.5f) small.Add((A, th, cen, i, j));
+                        }
+                    }
+                small.Sort((p, q) => p.a.CompareTo(q.a));
+                Debug.Log($"[AsfaltSehir] kaldirim: {all} parça, {small.Count} küçük/ince");
+                foreach (var s in small) Debug.Log($"[AsfaltSehir] kaldirim parça blok {s.i},{s.j} alan {s.a:F1} kalınlık {s.th:F2} merkez {s.c.x:F0},{s.c.y:F0}");
+                int nShot = 0; var seenA = new HashSet<int>();
+                foreach (var s in small)
+                {
+                    if (nShot >= 8) break; if (!seenA.Add(Mathf.RoundToInt(s.a))) continue;   // her boydan bir örnek
+                    var cc = s.c; int k2 = nShot++;
+                    Do(() => { Teleport(cc.x, cc.y, 0, .3f, 9); FreeCam(cc.x - 6, 22, cc.y - 14, cc.x, 0, cc.y); }, 2.5f);
+                    Shot($"kal{k2}_{s.i}_{s.j}");
+                }
+                Do(() => Rig.enabled = true);
+                return;
+            }
             if (scen == "sokak")
             {
                 // sokak ayrıntıları (ChunkManager.Street.cs): bordür, hissedilir zemin, eşya, rögar/ızgara; göz hizası, yukarıdan, orta, banliyö
