@@ -1513,6 +1513,20 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Log($"şerit işaretleri: {ChunkManager.MarkN} blok, ortalama {ChunkManager.MarkTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Mathf.Max(1, ChunkManager.MarkN):F3} ms/blok"));
                 return;
             }
+            if (scen == "cephe")
+            {
+                // bina cepheleri: 1024 px pencere dokusu (CityAssets.MakeWinTex) + tuğla örgüsü (CityWall); yakın, orta, uzak (karıncalanma)
+                foreach (var (n, cx, cy, cz, tx, ty, tz) in new[] {
+                    ("cephe0_yakin", -256f, 2.5f, 1300f, -226f, 7f, 1318f), ("cephe1_sokak", -256f, 1.8f, 1270f, -248f, 6f, 1340f),
+                    ("cephe2_orta", -300f, 22f, 1240f, -200f, 4f, 1330f), ("cephe3_uzak", -500f, 90f, 1000f, -200f, 0f, 1350f),
+                    ("cephe4_banliyo", -1120f, 3f, 1140f, -1080f, 5f, 1175f), ("cephe5_merkez", 8.5f, 2f, 32f, 60f, 12f, 80f) })
+                {
+                    Do(() => { Teleport(tx, tz - 10, 0, .3f, 9); FreeCam(cx, cy, cz, tx, ty, tz); }, 2.5f);
+                    Shot(n);
+                }
+                Do(() => Rig.enabled = true);
+                return;
+            }
             if (scen == "cikmaz")
             {
                 // çıkmaz sokaklar: tek kolu açık düğümler (ızgara kolları + cadde uçları; içinden cadde geçen düğüm bağlı sayılır).

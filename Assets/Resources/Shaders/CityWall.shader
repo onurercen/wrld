@@ -69,6 +69,35 @@ Shader "AsfaltSehir/CityWall"
             grime *= lerp(.72, 1, saturate(hgt / 1.6));            // zemine yakın koyu şerit
             float3 wall = tx.rgb * IN.color.rgb * _Color.rgb * grime;
 
+            // ---- tuğla (kırmızı/kahve tonlu binalar) ----
+            // Hücre = 3 m × 3,4 m: 13 tuğla (23 cm) × 45 sıra (7,6 cm), şaşırtmalı örgü; derz ~1 cm. Yalnız düz duvarda
+            // (pencere, denizlik, lento, kat silmesi dışı: doku yerleşimi CityAssets.MakeWinTex). Uzakta (sıra piksel altına
+            // inince) desen, derzli ortalama tona yumuşakça döner: karıncalanmaz.
+            float3 bc = IN.color.rgb;
+            float brickness = smoothstep(.27, .33, bc.r - bc.b);
+            float2 bq = float2(IN.uv_MainTex.x * 8 * 13, IN.uv_MainTex.y * 8 * 45);
+            float2 fw = fwidth(bq);                                         // türev dal dışında
+            if (brickness > 0)
+            {
+                float2 f = frac(IN.uv_MainTex * 8);
+                float win = step(.105, f.x) * step(f.x, .895) * step(.085, f.y) * step(f.y, .92);
+                float plain = (1 - win) * step(f.y, .925);
+                float row = floor(bq.y);
+                bq.x += frac(row * .5);                                     // şaşırtma: tek sıralar yarım tuğla kayık
+                float2 bid = float2(floor(bq.x), row), bf = frac(bq);
+                // derz: yatay ~%13, dikey ~%4,5 (aa: piksel genişliği kadar yumuşak kenar)
+                float mh = 1 - smoothstep(.13 - fw.y, .13 + fw.y, bf.y);
+                float mv = 1 - smoothstep(.045 - fw.x, .045 + fw.x, bf.x);
+                float mortar = max(mh, mv);
+                float var_ = hash12(bid + seed * 3.7);
+                float3 brick = wall * (.84 + .3 * var_) * lerp(1, float3(1.04, .97, .93), step(.8, hash12(bid + 11)));
+                float3 mcol = lerp(wall, float3(.62, .59, .55) * grime, .75);
+                float3 patt = lerp(brick, mcol, mortar);
+                float3 avg = lerp(wall, mcol, .17);                       // uzaktaki ortalama (derz payı)
+                float far_ = saturate(max(fw.x * 3, fw.y) * 1.6 - .5);   // sıra ~1 pikselden ince → ortalama
+                wall = lerp(wall, lerp(patt, avg, far_), brickness * plain);
+            }
+
             // ---- cam ----
             float3 inside = float3(.05, .06, .075) * (.6 + .9 * hw);
             if (hw > .78) inside = lerp(float3(.55, .5, .42), float3(.75, .72, .66), hash12(cell + 7)) * .55;        // perde

@@ -87,38 +87,67 @@ namespace AsfaltSehir
         }
 
         /// <summary>Cephe dokusu: 8×8 hücre, hücre = 3 m × 3,4 m (bir kat, bir pencere). JS'deki 256 px düz pencere
-        /// dokusunun Unity'ye özel ayrıntılı hali (512 px): sıva tanesi, kat silmesi, lento gölgesi, denizlik, çerçeve,
-        /// orta kayıt ve vasistas. Alfa = cam maskesi (CityWall shader'ı camı yansıtır). Satır 0 = hücrenin altı.
-        /// Çerçeve/denizlik sıvadan açık olduğundan köşe rengiyle çarpıldığında binanın tonunda kalır.</summary>
+        /// dokusunun Unity'ye özel ayrıntılı hali: 1024 px (pencere başına 128 px, ~4 cm/px). Sıva tanesi ve lekesi, profilli kat
+        /// silmesi, lento taşı, eğimli denizlik, pervaz girintisi (ışık üstten-soldan: üst/sol kenar gölge, alt/sağ kenar ışık),
+        /// kabartmalı çerçeve, kanatlarda kayıt çıtaları (2×2 cam), vasistas. Alfa = cam maskesi (CityWall shader'ı camı yansıtır;
+        /// çıtalar alfa 0 → yansımaz). Satır 0 = hücrenin altı. Çerçeve/denizlik sıvadan açık olduğundan köşe rengiyle
+        /// çarpıldığında binanın tonunda kalır. Shader hücre içindeki konuma (frac(uv·8)) bakar, piksel ölçüsüne değil.</summary>
         static Texture2D MakeWinTex()
         {
-            const int N = 512, S = 64;
+            const int N = 1024, S = 128;
             var g = new Canvas(N, N); var rnd = new System.Random(2);
-            for (int k = 0; k < g.px.Length; k++)
-            {
-                int v = 226 + rnd.Next(14) - 7;   // sıva tanesi
-                g.px[k] = new Color32((byte)v, (byte)(v - 4), (byte)(v - 12), 0);
-            }
-            var frame = new Color32(248, 246, 240, 0); var sill = new Color32(240, 236, 226, 0);
-            var shade = new Color32(150, 146, 138, 0); var dark = new Color32(120, 116, 110, 0);
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    // sıva: ince tane + birkaç piksellik yumuşak leke (değer gürültüsü) → yakında düz renk değil
+                    float blot = Mathf.PerlinNoise(x * .045f + 3.1f, y * .045f + 7.7f) * 10 - 5;
+                    int v = Mathf.RoundToInt(226 + rnd.Next(12) - 6 + blot);
+                    g.px[y * N + x] = new Color32((byte)v, (byte)(v - 4), (byte)(v - 12), 0);
+                }
+            Color32 C(int r, int gg, int b, int a = 0) => new Color32((byte)r, (byte)gg, (byte)b, (byte)a);
+            var frame = C(250, 248, 243); var frameHi = C(255, 254, 250); var frameLo = C(214, 210, 202);
+            var sill = C(242, 238, 228); var sillLo = C(196, 191, 181); var stone = C(236, 230, 216); var stoneLo = C(204, 198, 186);
+            var shade = C(146, 142, 134); var dark = C(112, 108, 102); var deep = C(92, 89, 84);
             for (int i = 0; i < 8; i++) for (int j = 0; j < 8; j++)
                 {
                     int x = i * S, y = j * S;
-                    // kat silmesi (üstte açık bant, altında ince gölge)
-                    g.Fill(x, y + 61, S, 3, sill); g.Fill(x, y + 60, S, 1, shade);
-                    // denizlik ve altındaki gölge
-                    g.Fill(x + 8, y + 10, 48, 3, sill); g.Fill(x + 9, y + 8, 46, 2, dark);
-                    // pencere boşluğu: lento gölgesi + yan pervaz gölgesi
-                    g.Fill(x + 10, y + 13, 44, 43, shade);
-                    // çerçeve
-                    g.Fill(x + 11, y + 13, 42, 41, frame);
-                    // cam: iki kanat + üst vasistas (alfa 255); kanat/hücreye göre hafif ton
-                    int t = 44 + rnd.Next(18);
-                    var gl = new Color32((byte)t, (byte)(t + 10), (byte)(t + 22), 255);
-                    g.Fill(x + 13, y + 15, 18, 26, gl); g.Fill(x + 33, y + 15, 18, 26, gl);
-                    g.Fill(x + 13, y + 43, 38, 9, gl);
-                    // camın üst kenarında iç gölge (girinti hissi)
-                    g.Fill(x + 13, y + 51, 38, 1, new Color32((byte)(t * .6f), (byte)(t * .6f + 6), (byte)(t * .6f + 12), 255));
+                    // kat silmesi: üstte açık profil, ortada gölge çizgisi, altında damlalık gölgesi
+                    g.Fill(x, y + 122, S, 6, sill); g.Fill(x, y + 124, S, 1, sillLo); g.Fill(x, y + 121, S, 1, shade); g.Fill(x, y + 119, S, 2, C(176, 172, 164));
+                    // denizlik: eğimli üst yüz (açık), ön yüz, altında gölge; pencereden biraz geniş
+                    g.Fill(x + 14, y + 22, 100, 2, frameHi); g.Fill(x + 14, y + 19, 100, 3, sill); g.Fill(x + 14, y + 18, 100, 1, sillLo);
+                    g.Fill(x + 16, y + 14, 96, 4, dark); g.Fill(x + 18, y + 12, 92, 2, shade);
+                    // lento taşı (anahtar taşlı) ve altında gölge
+                    g.Fill(x + 16, y + 110, 96, 7, stone); g.Fill(x + 16, y + 110, 96, 1, stoneLo); g.Fill(x + 59, y + 108, 10, 11, stone);
+                    g.Fill(x + 59, y + 108, 1, 11, stoneLo); g.Fill(x + 68, y + 108, 1, 11, stoneLo);
+                    // pervaz girintisi: üst ve sol iç kenar derin gölge, alt/sağ daha açık
+                    g.Fill(x + 20, y + 24, 88, 86, shade);
+                    g.Fill(x + 20, y + 104, 88, 6, deep); g.Fill(x + 20, y + 24, 4, 86, dark);
+                    // çerçeve (kabartma: üst/sol açık, alt/sağ koyu kenar)
+                    g.Fill(x + 24, y + 26, 82, 78, frame);
+                    g.Fill(x + 24, y + 102, 82, 2, frameHi); g.Fill(x + 24, y + 26, 2, 78, frameHi);
+                    g.Fill(x + 24, y + 26, 82, 2, frameLo); g.Fill(x + 104, y + 26, 2, 78, frameLo);
+                    // cam: iki kanat (her biri 2×2 göz, kayıt çıtalı) + üst vasistas; kanat başına hafif ton farkı
+                    for (int s = 0; s < 2; s++)
+                    {
+                        int t = 44 + rnd.Next(18), gx = x + 29 + s * 37;
+                        var gl = C(t, t + 10, t + 22, 255);
+                        g.Fill(gx, y + 31, 34, 50, gl);
+                        // camın üst ve sol kenarında iç gölge (girinti), alt kenarda ince ışık
+                        var gIn = C((int)(t * .55f), (int)(t * .55f + 6), (int)(t * .55f + 12), 255);
+                        g.Fill(gx, y + 79, 34, 2, gIn); g.Fill(gx, y + 31, 2, 50, gIn);
+                        g.Fill(gx + 2, y + 31, 32, 1, C(t + 26, t + 34, t + 44, 255));
+                        // kayıt çıtaları (alfa 0: çerçeve rengi, yansımaz)
+                        g.Fill(gx + 16, y + 31, 2, 50, frame); g.Fill(gx, y + 55, 34, 2, frame);
+                        g.Fill(gx + 18, y + 31, 1, 50, frameLo); g.Fill(gx, y + 54, 34, 1, frameLo);
+                    }
+                    // orta kayıt (kanatlar arası) ve vasistas altındaki yatay kayıt
+                    g.Fill(x + 63, y + 28, 3, 56, frame); g.Fill(x + 66, y + 28, 1, 56, frameLo);
+                    g.Fill(x + 26, y + 81, 78, 4, frame); g.Fill(x + 26, y + 81, 78, 1, frameLo);
+                    {
+                        int t = 48 + rnd.Next(16); var gl = C(t, t + 10, t + 22, 255);
+                        g.Fill(x + 29, y + 86, 71, 14, gl);
+                        g.Fill(x + 29, y + 98, 71, 2, C((int)(t * .55f), (int)(t * .55f + 6), (int)(t * .55f + 12), 255));
+                    }
                 }
             return g.ToTex();
         }
