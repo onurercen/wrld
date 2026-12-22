@@ -233,10 +233,12 @@ namespace AsfaltSehir
             }
             // nehre dalan köprüsüz sokak ucu: kıyıya kadar taş döşeli yaya kaldırımı
             {
-                System.Func<float, float, bool> ok = (px, pz) => !Wet(px, pz) && !Net.OnAveRoad(px, pz) && !Net.OnRbRoad(px, pz);
-                if (Net.HWP(i, j)) x.S.SlabPred(i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, 0, .25f, cPave, ok);
-                if (Net.VWP(i, j)) x.S.SlabPred(i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, 0, .25f, cPave, ok);
-                if (Net.RivN(i, j)) x.S.SlabPred(i * B - RW, j * B - RW, i * B + RW, j * B + RW, 0, .25f, cPave, ok);
+                // cadde testi komşu 3×3 bloğun cadde parçalarıyla (mkAve, RoadMarks hazırlar): Net.OnAveRoad yalnız noktanın
+                // düştüğü bloğa kayıtlı parçalara bakıyor, blok sınırında kenar sıçrayıp döşemede basamak bırakıyordu
+                System.Func<float, float, bool> ok = (px, pz) => !Wet(px, pz) && !OnAveNear(px, pz) && !Net.OnRbRoad(px, pz);
+                if (Net.HWP(i, j)) x.S.SlabPred(i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, 0, .25f, cPave, ok, 0, null, .5f);
+                if (Net.VWP(i, j)) x.S.SlabPred(i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, 0, .25f, cPave, ok, 0, null, .5f);
+                if (Net.RivN(i, j)) x.S.SlabPred(i * B - RW, j * B - RW, i * B + RW, j * B + RW, 0, .25f, cPave, ok, 0, null, .5f);   // satır ,5 m: kavisli kenar daha az köşeli
             }
             if (info.kind == BlockKind.Water) return;
             if (info.kind != BlockKind.Ave && info.kind != BlockKind.Rb) x.S.Box(x0, 0, z0, x0 + w, .25f, z0 + w, cWalk);
@@ -247,14 +249,14 @@ namespace AsfaltSehir
             {
                 var sg = info.ave.Keys.ToList();
                 lamps = lamps.Where(p => sg.All(g => Net.SegDist(p.x, p.z, g) > RW + .8f) && (!info.shore || WetD(p.x, p.z) > 1.5f)).ToList();
-                aveKeep = null;
+                aveKeep = null; aveMask = null;
                 if (!InCommon(i, j)) lamps.AddRange(AveBlock(x, info.d, info.ave, info.shore));   // Clapham Common: CommonBlock
-                if (aveKeep != null)
+                if (aveKeep != null || aveMask != null)
                 {   // kesilen sivri uçlarda / atılan adacıklarda kalan lambalar gider; iç içe ikiz lambalar teke iner
                     var keep = new List<Vector3>();
                     foreach (var p in lamps)
-                        if (OnKeep(p.x, p.z, .4f) && keep.All(q => Hypot(q.x - p.x, q.z - p.z) > 3)) keep.Add(p);
-                    lamps = keep; aveKeep = null;
+                        if (OnWalk(p.x, p.z, .4f) && keep.All(q => Hypot(q.x - p.x, q.z - p.z) > 3)) keep.Add(p);
+                    lamps = keep; aveKeep = null; aveMask = null;
                 }
             }
             if (info.kind == BlockKind.Rb)
@@ -299,6 +301,13 @@ namespace AsfaltSehir
             else if (InCommon(i, j)) { ch.park = true; CommonBlock(x, info); }   // Unity'ye özel: ChunkManager.Common.cs
             else if (info.park) { ch.park = true; Park(x, info.hp); }
             else NormalBlock(x, info.d);
+        }
+
+        /// <summary>(px, pz) araç caddesi asfaltında mı; bloğun 3×3 komşuluğundaki tüm cadde parçalarıyla (yaya caddeleri hariç).</summary>
+        static bool OnAveNear(float px, float pz)
+        {
+            foreach (var g in mkAve) if (!g.ped && Net.SegDist(px, pz, g) < RW) return true;
+            return false;
         }
 
         internal static void OutRect(int i, int j, out float a, out float b, out float c, out float e)
@@ -383,7 +392,15 @@ namespace AsfaltSehir
                 pcs = np;
             }
             var Mk = x.S; var placed = new List<Col>(); var pal = Pal(d);
-            if (shore || segs.Any(g => Net.AVE[g.k].curvy)) x.S.SlabPred(x0, z0, x0 + w, z0 + w, 0, .25f, cWalk, (px, pz) => WetD(px, pz) >= 0 && MinSegD(segs, px, pz) >= RW);
+            if (shore || segs.Any(g => Net.AVE[g.k].curvy))
+            {   // kavisli cadde / kıyı: koşul örneklenir; WalkMask dar kamaları ve adacıkları ayıklar (Unity'ye özel)
+                System.Func<float, float, bool> walk = (px, pz) => WetD(px, pz) >= 0 && MinSegD(segs, px, pz) >= RW;
+                // maske yaya caddelerini kesici saymaz: promenadın yanındaki şerit ince ama boş değil (PedAveLayer döşer)
+                var cutSegs = segs.Where(g => !g.ped).ToList();
+                var mask = new WalkMask(x0, z0, w, (px, pz) => WetD(px, pz) >= 0 && MinSegD(cutSegs, px, pz) >= RW, RoadSides(x.i, x.j)); aveMask = mask;
+                // satır aralığı ,5 m (JS 1 m): kavisli kenar daha az köşeli
+                x.S.SlabPred(x0, z0, x0 + w, z0 + w, 0, .25f, cWalk, (px, pz) => walk(px, pz) && mask.Keep(px, pz), 0, null, .5f);
+            }
             else { pcs = TidyPieces(pcs); aveKeep = pcs; foreach (var p in pcs) x.S.Slab(p, 0, .25f, cWalk); }
             bool Clear(float px, float pz, float m) => MinSegD(segs, px, pz) > m && WetD(px, pz) > 10.5f;
             bool InA(float px, float pz) => px >= ax - .01f && px <= ax + A + .01f && pz >= az - .01f && pz <= az + A + .01f;
@@ -476,7 +493,7 @@ namespace AsfaltSehir
                     if (px > x0 + 1.6f && px < x0 + w - 1.6f && pz > z0 + 1.6f && pz < z0 + w - 1.6f) Mk.OBox(px, pz, 3, .22f, ang, .005f, .035f, cMark);
                 }
             }
-            if (aveKeep != null) tr.RemoveAll(p => !OnKeep(p.x, p.z, .6f));
+            if (aveKeep != null || aveMask != null) tr.RemoveAll(p => !OnWalk(p.x, p.z, .6f));
             Trees(x, tr);
             return lamps;
         }
@@ -487,6 +504,10 @@ namespace AsfaltSehir
         // Parçalar dışbükey (kare ∩ yarım düzlemler): dar köşe genişliğin WMIN'e indiği yerden kesilir, sonra küçük/ince parça atılır.
         // Kalan parçalar aveKeep'te: lamba ve ağaçlar bunların dışındaysa kurulmaz.
         static List<List<Vector2>> aveKeep;
+        static WalkMask aveMask;   // kavisli cadde / kıyı blokları (WalkMask.cs)
+        /// <summary>Bloğun dört kenarındaki ızgara sokağı araçlara açık mı (güney H(i,j), kuzey H(i,j+1), batı V(i,j), doğu V(i+1,j)).</summary>
+        public static bool[] RoadSides(int i, int j) => new[] { !Net.HClosed(i, j), !Net.HClosed(i, j + 1), !Net.VClosed(i, j), !Net.VClosed(i + 1, j) };
+        static bool OnWalk(float px, float pz, float m) => aveMask != null ? aveMask.Keep(px, pz, m) : OnKeep(px, pz, m);
         const float WMIN = 2.4f, SHARP = 50 * Mathf.Deg2Rad, PMIN_A = 12, PMIN_T = 1.1f;
 
         static List<List<Vector2>> TidyPieces(List<List<Vector2>> pcs)

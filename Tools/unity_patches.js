@@ -75,5 +75,22 @@ module.exports = function unityPatches(src, city) {
   for (const [t, sz] of [['UNDERGROUND', 31], ['OVERGROUND', 31], ['DLR', 40]])
     rep(`g.font='800 ${sz}px Rubik,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('${t}',128,130)`,
       `jText(g,'${t}',128,129,226,${sz},.06)`, 'johnston roundel ' + t, city);
+  // ---- Queen's Walk kıyı yürüyüş yolu: kavisli cadde kenarında basamaklar ----
+  // JS'te köşelerinden biri caddeye (ya da köprüye, simge bloğuna...) değen ~3×3 m'lik döşeme dörtgeni bütünüyle atılıyordu:
+  // kıyıyı izleyen kavisli caddelerin kenarında taş şerit dörtgen dörtgen basamaklanıyordu. Şimdi tam uygun dörtgen yine tek
+  // parça; değen dörtgen 4×4 hücreye bölünür, her hücre okP sınırından kırpılır (kenarda ikiye bölmeyle kesişim noktası).
+  rep("if(!okP(m[0],m[1])||!c.every(p=>okP(p[0],p[1])))continue;Pv.quad(...c.map(p=>[p[0],.28,p[1]]),up,0,0,b===1?stc2:stc,0)",
+    "if(okP(m[0],m[1])&&c.every(p=>okP(p[0],p[1]))){Pv.quad(...c.map(p=>[p[0],.28,p[1]]),up,0,0,b===1?stc2:stc,0);continue}\n" +
+    "        {const col=b===1?stc2:stc,N=4;\n" +
+    "          for(let iu=0;iu<N;iu++)for(let iv=0;iv<N;iv++){\n" +
+    "            const fa=f0+(f1-f0)*iu/N,fb=f0+(f1-f0)*(iu+1)/N,oa=o0+(o1-o0)*iv/N,ob=o0+(o1-o0)*(iv+1)/N;\n" +
+    "            const K=[[fa,oa],[fb,oa],[fb,ob],[fa,ob]],ok=K.map(q=>{const p=L(q[0],q[1]);return okP(p[0],p[1])});\n" +
+    "            if(!ok.some(Boolean))continue;const poly=[];\n" +
+    "            for(let e=0;e<4;e++){const A=K[e],Q=K[(e+1)%4];if(ok[e])poly.push(L(A[0],A[1]));\n" +
+    "              if(ok[e]!==ok[(e+1)%4]){let lo=0,hi=1;for(let it=0;it<7;it++){const t=(lo+hi)/2,pp=L(A[0]+(Q[0]-A[0])*t,A[1]+(Q[1]-A[1])*t);if(okP(pp[0],pp[1])===ok[e])lo=t;else hi=t}\n" +
+    "                const t=(lo+hi)/2;poly.push(L(A[0]+(Q[0]-A[0])*t,A[1]+(Q[1]-A[1])*t))}}\n" +
+    "            if(poly.length<3)continue;const P3=poly.map(p=>[p[0],.28,p[1]]);\n" +
+    "            for(let s=1;s+1<P3.length;s+=2)Pv.quad(P3[0],P3[s],P3[s+1],P3[Math.min(s+2,P3.length-1)],up,0,0,col,0)}}",
+    'kıyı yürüyüş kırpma', city);
   return src;
 };

@@ -1558,6 +1558,41 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Rig.enabled = true);
                 return;
             }
+            if (scen == "kavis")
+            {
+                // kavisli cadde / kıyı bloklarında WalkMask'ın attığı dar kama ve adacıklar: liste + en büyüklerine yukarıdan bakış
+                var kvSpots = new List<(float a, Vector2 c, int i, int j)>(); int nb = 0, isl = 0; float trim = 0;
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = City.XI0; i < City.XI1; i++) for (int j = City.ZJ0; j < City.ZJ1; j++)
+                    {
+                        var m = Net.AveIn(i, j); if (m == null || ChunkManager.InCommon(i, j)) continue;
+                        float x0 = i * City.B + City.RW, z0 = j * City.B + City.RW, w = City.B - 2 * City.RW, cx = x0 + w / 2, cz = z0 + w / 2;
+                        bool curvy = m.Keys.Any(g => Net.AVE[g.k].curvy), shore = City.WetD(cx, cz) < City.B;
+                        if (!curvy && !shore) continue;
+                        var segs = m.Keys.ToList(); nb++;
+                        var cut = segs.Where(g => !g.ped).ToList();   // ChunkManager.AveBlock ile aynı koşul
+                        var mk = new WalkMask(x0, z0, w, (px, pz) => City.WetD(px, pz) >= 0 && cut.All(g => Net.SegDist(px, pz, g) >= City.RW), ChunkManager.RoadSides(i, j));
+                        isl += mk.Islands; trim += mk.Trimmed;
+                        foreach (var s in mk.Spots) kvSpots.Add((s.a, s.c, i, j));
+                    }
+                kvSpots.Sort((p, q) => q.a.CompareTo(p.a));
+                Debug.Log($"[AsfaltSehir] kavis: {nb} blok, {kvSpots.Count} atılan bölge ({isl} adacık, {trim:F0} m² kama), {sw.ElapsedMilliseconds} ms");
+                foreach (var s in kvSpots.Take(40)) Debug.Log($"[AsfaltSehir] kavis bölge blok {s.i},{s.j} alan {s.a:F1} merkez {s.c.x:F0},{s.c.y:F0}");
+                int nShot = 0;
+                foreach (var s in kvSpots)
+                {
+                    if (nShot >= 6) break; var cc = s.c; int k2 = nShot++;
+                    Do(() => { Teleport(cc.x, cc.y, 0, .3f, 9); FreeCam(cc.x - 6, 24, cc.y - 15, cc.x, 0, cc.y); }, 2.5f);
+                    Shot($"kav{k2}_{s.i}_{s.j}");
+                }
+                // sabit: nehre dalan sokak ucu döşemesi (Isle of Dogs kıyısı), eskiden basamaklı kenar
+                Do(() => { Teleport(980, 903, 0, .3f, 9); FreeCam(974, 24, 888, 980, 0, 903); }, 2.5f);
+                Shot("kav_sokakucu");
+                Do(() => { FreeCam(992, 45, 897.9f, 992, 0, 898); }, 1.5f);
+                Shot("kav_sokakucu_tepe");
+                Do(() => Rig.enabled = true);
+                return;
+            }
             if (scen == "kaldirim")
             {
                 // çapraz cadde bloklarında kesilen kaldırım parçaları: küçük/ince olanları listele, en küçüklerine yukarıdan bak

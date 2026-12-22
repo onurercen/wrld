@@ -390,7 +390,7 @@ namespace AsfaltSehir
         /// <summary>Dikdörtgen içinde pred'i sağlayan alanı kavisli kenarlı döşeme olarak üretir. uvs>0 ise üst yüz dünya UV'li. JS: slabPred.</summary>
         public void SlabPred(float x0, float z0, float x1, float z1, float y0, float y1, Color col, System.Func<float, float, bool> pred, float uvs = 0, Geo sides = null, float rowStep = 1, float colStep = .5f)
         {
-            var S = sides ?? this;
+            var S = sides ?? this; int[] ma = new int[8], mb = new int[8]; bool[] da = new bool[8], db = new bool[8]; var grp = new List<int>();
             int n = Mathf.Max(1, Mathf.CeilToInt((z1 - z0) / rowStep)); float st = (z1 - z0) / n;
             var R = new List<(float z, List<Vector2> iv)>();
             for (int k = 0; k <= n; k++) { float z = z0 + k * st; R.Add((z, Ivals(Mathf.Clamp(z, z0 + .02f, z1 - .02f), x0, x1, pred, colStep))); }
@@ -420,19 +420,92 @@ namespace AsfaltSehir
                     if (f) Side(new Vector2(qq, z), new Vector2(pp, z)); else Side(new Vector2(pp, z), new Vector2(qq, z));
                 }
             }
+            // Unity'ye özel: eşi olmayan aralığın ucu. JS'te yarım satırda düz kesiliyordu; kenar satırlara neredeyse paralelse
+            // (kavisli cadde kıyısı) her satırda bir basamak kalıyordu. Şimdi aralık boyunca ~1 m'de bir, kenarın zr'den zf'ye
+            // doğru nerede bittiği ikiye bölmeyle bulunur ve döşeme o eğriye kadar uzar.
+            void Cap(Vector2 v, float zr, float zf)
+            {
+                int m = Mathf.Max(1, Mathf.CeilToInt((v.y - v.x) / 1f));
+                var xs = new float[m + 1]; var zs = new float[m + 1];
+                for (int k2 = 0; k2 <= m; k2++)
+                {
+                    float px = Mathf.Lerp(v.x + .01f, v.y - .01f, (float)k2 / m), lo = zr, hi = zf;
+                    if (!pred(px, zr)) hi = zr;
+                    else if (pred(px, zf)) lo = hi = zf;
+                    else for (int it = 0; it < 6; it++) { float mm = (lo + hi) / 2; if (pred(px, mm)) lo = mm; else hi = mm; }
+                    xs[k2] = px; zs[k2] = (lo + hi) / 2;
+                }
+                xs[0] = v.x; xs[m] = v.y;
+                bool up = zf > zr;   // satırın üstüne (+z) mi uzanıyor
+                for (int k2 = 0; k2 < m; k2++)
+                {
+                    float xa = xs[k2], xb = xs[k2 + 1];
+                    if (up) TopQ(V(xa, y1, zs[k2]), V(xb, y1, zs[k2 + 1]), V(xb, y1, zr), V(xa, y1, zr));
+                    else TopQ(V(xa, y1, zr), V(xb, y1, zr), V(xb, y1, zs[k2 + 1]), V(xa, y1, zs[k2]));
+                    if (up) Side(new Vector2(xa, zs[k2]), new Vector2(xb, zs[k2 + 1])); else Side(new Vector2(xb, zs[k2 + 1]), new Vector2(xa, zs[k2]));
+                }
+                if (up) { Side(new Vector2(v.x, zr), new Vector2(v.x, zs[0])); Side(new Vector2(v.y, zs[m]), new Vector2(v.y, zr)); }
+                else { Side(new Vector2(v.x, zs[0]), new Vector2(v.x, zr)); Side(new Vector2(v.y, zr), new Vector2(v.y, zs[m])); }
+            }
+            // tek aralık (one, z1) ↔ öbür satırda grp'deki aralıklar (many, z2): one aradaki boşlukların ortasından parçalanır,
+            // her parça karşılığıyla yamuk olur; boşlukların altında/üstünde kalan kenar Cap ile aranır
+            void Fan(Vector2 one, float z1, List<Vector2> many, float z2)
+            {
+                for (int g = 0; g < grp.Count; g++)
+                {
+                    var mv = many[grp[g]];
+                    float s0 = g == 0 ? one.x : (many[grp[g - 1]].y + mv.x) / 2, s1 = g == grp.Count - 1 ? one.y : (mv.y + many[grp[g + 1]].x) / 2;
+                    var sub = new Vector2(s0, s1);
+                    if (z1 < z2) Trap(z1, sub, z2, mv); else Trap(z2, mv, z1, sub);
+                    if (g < grp.Count - 1) Cap(new Vector2(mv.y, many[grp[g + 1]].x), z1, z2);
+                }
+            }
             foreach (var v in R[0].iv) SideX(v.x, v.y, z0, true);
             foreach (var v in R[n].iv) SideX(v.x, v.y, z1, false);
             for (int k = 0; k < n; k++)
             {
                 var (za, A) = R[k]; var (zb, Bv) = R[k + 1];
-                bool match = A.Count == Bv.Count;
-                if (match) for (int q = 0; q < A.Count; q++) if (!(A[q].x < Bv[q].y && Bv[q].x < A[q].y)) { match = false; break; }
-                if (match) for (int q = 0; q < A.Count; q++) Trap(za, A[q], zb, Bv[q]);
-                else
+                // Unity'ye özel: aralıklar tek tek eşlenir. JS'te iki satırın aralık sayısı tutmazsa (bir şerit bitince, ikiye
+                // bölününce) satırdaki TÜM aralıklar yarım satırlık dikdörtgen oluyordu → kavisli kenarlarda basamaklar.
+                // Şimdi birebir örtüşen çift yamuk olur; bölünme/birleşmede tek aralık boşluk ortalarından parçalanıp eşlerine bağlanır (Fan),
+                // hiç eşi olmayan aralığın ucu satır arasında ikiye bölmeyle bulunup kapatılır (Cap); karışık artık yarım satır dikdörtgen kalır.
+                int na = A.Count, nb = Bv.Count;
+                if (ma.Length < na) ma = new int[na * 2]; if (mb.Length < nb) mb = new int[nb * 2];
+                for (int q = 0; q < na; q++) ma[q] = -1; for (int q = 0; q < nb; q++) mb[q] = -1;
+                for (int qa = 0; qa < na; qa++) for (int qb = 0; qb < nb; qb++)
+                        if (A[qa].x < Bv[qb].y && Bv[qb].x < A[qa].y) { ma[qa] = ma[qa] == -1 ? qb : -2; mb[qb] = mb[qb] == -1 ? qa : -2; }
+                float zm = (za + zb) / 2;
+                if (da.Length < na) da = new bool[na * 2]; if (db.Length < nb) db = new bool[nb * 2];
+                for (int q = 0; q < na; q++) da[q] = false; for (int q = 0; q < nb; q++) db[q] = false;
+                // birebir
+                for (int q = 0; q < na; q++) if (ma[q] >= 0 && mb[ma[q]] == q) { Trap(za, A[q], zb, Bv[ma[q]]); da[q] = db[ma[q]] = true; }
+                // bölünme (A'daki bir aralık B'de birkaç aralığa) ve birleşme (tersi): yalnız o aralıklara örtüşüyorlarsa
+                for (int q = 0; q < na; q++)
                 {
-                    float zm = (za + zb) / 2;
-                    foreach (var v in A) { Trap(za, v, zm, v); Side(new Vector2(v.x, zm), new Vector2(v.y, zm)); }
-                    foreach (var v in Bv) { Trap(zm, v, zb, v); Side(new Vector2(v.y, zm), new Vector2(v.x, zm)); }
+                    if (ma[q] != -2) continue; grp.Clear(); bool clean = true;
+                    for (int qb = 0; qb < nb; qb++) if (A[q].x < Bv[qb].y && Bv[qb].x < A[q].y) { grp.Add(qb); if (mb[qb] != q) clean = false; }
+                    if (!clean) continue;
+                    Fan(A[q], za, Bv, zb); da[q] = true; foreach (int qb in grp) db[qb] = true;
+                }
+                for (int q = 0; q < nb; q++)
+                {
+                    if (mb[q] != -2 || db[q]) continue; grp.Clear(); bool clean = true;
+                    for (int qa = 0; qa < na; qa++) if (A[qa].x < Bv[q].y && Bv[q].x < A[qa].y) { grp.Add(qa); if (ma[qa] != q) clean = false; }
+                    if (!clean) continue;
+                    Fan(Bv[q], zb, A, za); db[q] = true; foreach (int qa in grp) da[qa] = true;
+                }
+                // kalanlar: hiç örtüşmeyen → kenar aranır; karışık örtüşme → JS'teki gibi yarım satır
+                for (int q = 0; q < na; q++)
+                {
+                    if (da[q]) continue;
+                    if (ma[q] == -1) Cap(A[q], za, zb);
+                    else { var v = A[q]; Trap(za, v, zm, v); Side(new Vector2(v.x, zm), new Vector2(v.y, zm)); }
+                }
+                for (int q = 0; q < nb; q++)
+                {
+                    if (db[q]) continue;
+                    if (mb[q] == -1) Cap(Bv[q], zb, za);
+                    else { var v = Bv[q]; Trap(zm, v, zb, v); Side(new Vector2(v.y, zm), new Vector2(v.x, zm)); }
                 }
             }
         }
