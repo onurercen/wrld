@@ -1558,6 +1558,20 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Rig.enabled = true);
                 return;
             }
+            if (scen == "sokak")
+            {
+                // sokak ayrıntıları (ChunkManager.Street.cs): bordür, hissedilir zemin, eşya, rögar/ızgara; göz hizası, yukarıdan, orta, banliyö
+                foreach (var (n, cx, cy, cz, tx, ty, tz) in new[] {
+                    ("sok0_goz", 80f, 1.8f, 2f, 100f, 1f, 9f), ("sok1_goz2", 126f, 1.8f, 80f, 133f, .8f, 100f),
+                    ("sok2_ust", 96f, 9f, -6f, 104f, 0f, 6f), ("sok3_orta", 180f, 16f, 120f, 230f, 0f, 175f),
+                    ("sok4_banliyo", -1100f, 1.8f, 1150f, -1080f, 1f, 1158f), ("sok5_kavsak", 120f, 7f, 120f, 131f, 0f, 131f) })
+                {
+                    Do(() => { Teleport(tx, tz, 0, .3f, 9); FreeCam(cx, cy, cz, tx, ty, tz); }, 2.5f);
+                    Shot(n);
+                }
+                Do(() => Rig.enabled = true);
+                return;
+            }
             if (scen == "duzcati")
             {
                 // düz çatılar: parapet, çakıl (Geo.GravelQuad + CityGround), ekipman (ChunkManager.Roof.cs); merkez, orta yoğunluk, yakın

@@ -158,6 +158,7 @@ namespace AsfaltSehir
             RoadLayer(x);
             long tm0 = sw.ElapsedTicks;
             RoadMarks(x);   // Unity'ye özel: yol ağına göre şerit işaretleri (ChunkManager.Marks.cs); Rng tüketmez
+            RoadDetail(x);  // Unity'ye özel: rögar, yağmur ızgarası, altyapı kapakları (ChunkManager.Street.cs); Rng tüketmez
             MarkTicks += sw.ElapsedTicks - tm0; MarkN++;
             long t1 = sw.ElapsedMilliseconds;
             Geo.Cuts = Metro.CutsAt(i, j);   // istasyon binası / Overground merdiveni alanı (JS: CUTS)
@@ -257,6 +258,8 @@ namespace AsfaltSehir
             if (info.lm != null && System.Text.RegularExpressions.Regex.IsMatch(info.lm, "^[crgv]park$")) lamps.Clear();
             if (Net.CAMB.Contains((i, j))) { var cm = Net.CAM; lamps.RemoveAll(p => p.x > cm.xMin - 2 && p.x < cm.xMax + 2 && p.z > cm.yMin - 2 && p.z < cm.yMax + 2); }
             Lamps(x, lamps);
+            if ((info.kind == BlockKind.Normal || info.kind == BlockKind.Park || info.kind == BlockKind.Home) && !InCommon(i, j))
+                SidewalkDetail(x);   // Unity'ye özel: bordür, hissedilir zemin, sokak eşyası (ChunkManager.Street.cs); Rng tüketmez
 
             Streets(x);
             WaterlooTerminal(x);   // Unity'ye özel: Waterloo tren holü ve Victory Arch (ChunkManager.Waterloo.cs)

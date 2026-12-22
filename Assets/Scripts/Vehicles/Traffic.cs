@@ -373,6 +373,21 @@ namespace AsfaltSehir
             return busLanes.Contains((alongX, I, J, side));
         }
 
+        static Vector2[] stopPts;
+        /// <summary>Otobüs duraklarının yol ve sundurma noktaları (sokak eşyası bunlardan uzak durur). Veri yüklenmeden de çalışır:
+        /// bloklar Traffic.Start'tan önce kurulabiliyor.</summary>
+        public static Vector2[] StopPts()
+        {
+            if (stopPts == null)
+            {
+                var data = JsonUtility.FromJson<BusData>(Resources.Load<TextAsset>("Landmarks/BusData").text);
+                var l = new List<Vector2>();
+                foreach (var s in data.stops) { l.Add(new Vector2(s.x, s.z)); l.Add(new Vector2(s.px, s.pz)); }
+                stopPts = l.ToArray();
+            }
+            return stopPts;
+        }
+
         void LoadBuses()
         {
             var data = JsonUtility.FromJson<BusData>(Resources.Load<TextAsset>("Landmarks/BusData").text);
