@@ -4,7 +4,9 @@
 // Çıktı: Landmarks.bytes (geometri), LandmarkInfo.json (çarpışma kutuları, etiketler, köprüler), tex_N.png (dokular), diag_N.png (hat şemaları)
 const fs = require('fs'), path = require('path');
 const THREE = require('three');
-const { createCanvas } = require('@napi-rs/canvas');
+const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
+// TfL tabelaları için Johnston benzeri açık lisanslı yazı tipi (SIL OFL, Tools/fonts/OFL.txt; unity_patches.js 'johnston')
+if (!GlobalFonts.registerFromPath(path.join(__dirname, 'fonts', 'HammersmithOne-Regular.ttf'), 'Hammersmith One')) throw new Error('Hammersmith One yüklenemedi');
 
 const html = fs.readFileSync(process.argv[2], 'utf8').split(/\r?\n/);
 const outDir = process.argv[3]; fs.mkdirSync(outDir, { recursive: true });

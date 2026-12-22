@@ -69,7 +69,7 @@ namespace AsfaltSehir
             void reg(string kind, float u0, float u1, float w0, float w1, System.Func<float, float> f, float belt = 0, bool lf = false, int lane = 0) =>
                 H.R.Add(new Reg { kind = kind, u0 = u0, u1 = u1, v0 = w0, v1 = w1, f = f, belt = belt, lift = lf, lane = lane });
             void sign(string text, string bg, string fg, float u, float v, float y, float w, float h, float nu, float nv)
-            { var p = F.ToW(u, v); Sign.Make(gt, text, C(bg), C(fg), p.x, y, p.y, Mathf.Atan2(D.x * nu + S.x * nv, D.y * nu + S.y * nv), w, h, Metro.UL); }
+            { var p = F.ToW(u, v); Sign.Make(gt, text, C(bg), C(fg), p.x, y, p.y, Mathf.Atan2(D.x * nu + S.x * nv, D.y * nu + S.y * nv), w, h, Metro.UL, true); }   // TfL tabelası: Johnston benzeri yazı
             long s0 = (long)a * 9301 + 49297; float rnd() { s0 = (s0 * 9301 + 49297) % 233280; return s0 / 233280f; }
             float H1 = Mathf.Max(v0 + 7, E0 + 4.2f);
             const string WALL = "#ece4cf", TILE = "#aaa397", CEIL = "#e6dfcf", LAMP = "#fff3d6";

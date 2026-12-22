@@ -1527,6 +1527,37 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Rig.enabled = true);
                 return;
             }
+            if (scen == "tfl")
+            {
+                // TfL tabelaları (Johnston benzeri Hammersmith One): istasyon binası cephesi, UNDERGROUND bandı, roundel, hol tabelaları
+                Metro.Acc B = null;
+                foreach (var A in Metro.ACC) if (A.bld && Metro.STN[A.st].name == "Embankment") { B = A; break; }
+                if (B == null) foreach (var A in Metro.ACC) if (A.bld) { B = A; break; }
+                Do(() =>
+                {
+                    Teleport(B.kx - B.sv.x * 12, B.kz - B.sv.z * 12, 0, .3f, 8);
+                    FreeCam(B.kx - B.sv.x * 11 + B.sv.z * 1.5f, 2f, B.kz - B.sv.z * 11 - B.sv.x * 1.5f, B.kx + B.sv.x * 2, 3.8f, B.kz + B.sv.z * 2);
+                    Log($"istasyon binası: {Metro.STN[B.st].name} ({B.kx:F0},{B.kz:F0})");
+                }, 2.5f);
+                Shot("tfl0_cephe");
+                Do(() => FreeCam(B.kx - B.sv.x * 5, 1.8f, B.kz - B.sv.z * 5, B.kx + B.sv.x * 2, 3.4f, B.kz + B.sv.z * 2), 1.5f);
+                Shot("tfl1_yakin");
+                Do(() => FreeCam(B.kx - B.sv.x * 8 - B.sv.z * 7, 2.5f, B.kz - B.sv.z * 8 + B.sv.x * 7, B.kx + B.sv.x * 2, 3.5f, B.kz + B.sv.z * 2), 1.5f);
+                Shot("tfl2_yan");
+                // hol tabelaları (yeraltı katında): aynı yazı tipi, fontta olmayan oklar yedek fonttan
+                Do(() =>
+                {
+                    var r = new GameObject("tfl test").transform;
+                    float x0 = B.kx - B.sv.x * 9, z0 = B.kz - B.sv.z * 9, ry = Mathf.Atan2(B.sv.x, B.sv.z);
+                    Sign.Make(r, "Way out ↑ Street", Ct.Hex(0xffd300), Ct.Hex(0x111111), x0, 3.2f, z0, ry, 3.2f, .55f, 0, true);
+                    Sign.Make(r, "Escalators ↓ to platforms", Ct.Hex(0x0019a8), Color.white, x0, 2.5f, z0, ry, 3.6f, .5f, 0, true);
+                    Sign.Make(r, "Northern line · Morden  →", Ct.Hex(0x111111), Color.white, x0, 1.8f, z0, ry, 3.6f, .5f, 0, true);
+                    FreeCam(x0 + B.sv.x * 4, 2.5f, z0 + B.sv.z * 4, x0, 2.5f, z0);
+                }, 1.5f);
+                Shot("tfl3_oklar");
+                Do(() => Rig.enabled = true);
+                return;
+            }
             if (scen == "cati")
             {
                 // eğimli çatılar: kil kiremit / arduvaz deseni (Geo.RoofQuad + CityGround); yakın, orta, uzak

@@ -60,5 +60,20 @@ module.exports = function unityPatches(src, city) {
   // ayrıntılı hallerini kurar. Tabelalar, armalar, Wembley kemeri, horoz vb. süslemeler pişmeye devam eder.
   rep("const stadium=(cx,cz,r,sz,outer,seat,roof)=>{", "const stadium=(cx,cz,r,sz,outer,seat,roof)=>{return;", 'kase stad', city);
   rep("const rectStad=(cx,cz,o)=>{const{lx,lz,dx,dz,H,T,seat,seat2,wall,roof,cwall}=o;", "const rectStad=(cx,cz,o)=>{return;const{lx,lz,dx,dz,H,T,seat,seat2,wall,roof,cwall}=o;", 'dikdörtgen stad', city);
+  // ---- TfL tabelaları: Johnston benzeri yazı tipi ----
+  // Gerçek istasyon tabelalarındaki Johnston (TfL'nin tescilli yazı tipi) yerine ondan esinlenen açık lisanslı Hammersmith One
+  // (SIL OFL, Tools/fonts; bake_landmarks.js kaydeder). Normal kalınlık, geniş harf aralığı (harf harf çizilir: canvas
+  // letterSpacing'e güvenilmez). Yalnız metro: istasyon cephe yazısı (… STATION), UNDERGROUND bandı, roundel bantları.
+  rep("function label(text,bg,fg,w=512,h=96,size=54){",
+    "const JF='\"Hammersmith One\",Arial,sans-serif';\n" +
+    "function jText(g,t,cx,cy,maxW,sz,tr){let w=0;const m=()=>{g.font=`400 ${sz}px ${JF}`;w=0;for(const ch of t)w+=g.measureText(ch).width;w+=sz*tr*(t.length-1)};m();while(w>maxW&&sz>10){sz-=1;m()}g.textAlign='left';g.textBaseline='middle';let x=cx-w/2;for(const ch of t){g.fillText(ch,x,cy);x+=g.measureText(ch).width+sz*tr}}\n" +
+    "function jlabel(text,bg,fg,w,h,size){return tex(cvs(w,h,g=>{g.fillStyle=bg;g.fillRect(0,0,w,h);g.fillStyle=fg;jText(g,text,w/2,h/2+2,w-40,size,.1)}))}\n" +
+    "function label(text,bg,fg,w=512,h=96,size=54){", 'johnston yazı', city);
+  rep("const SGM={},sgMat=", "const SGMJ={},sgMatJ=(t,bg,fg,w,h,sz)=>SGMJ[t+bg+fg]||(SGMJ[t+bg+fg]=new THREE.MeshBasicMaterial({map:jlabel(t,bg,fg,w,h,sz)}));const SGM={},sgMat=", 'johnston tabela', city);
+  rep("sgMat(st.name.toUpperCase()+' STATION'", "sgMatJ(st.name.toUpperCase()+' STATION'", 'johnston cephe', city);
+  rep("sgMat('UNDERGROUND'", "sgMatJ('UNDERGROUND'", 'johnston underground', city);
+  for (const [t, sz] of [['UNDERGROUND', 31], ['OVERGROUND', 31], ['DLR', 40]])
+    rep(`g.font='800 ${sz}px Rubik,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('${t}',128,130)`,
+      `jText(g,'${t}',128,129,226,${sz},.06)`, 'johnston roundel ' + t, city);
   return src;
 };
