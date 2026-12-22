@@ -1558,6 +1558,20 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Rig.enabled = true);
                 return;
             }
+            if (scen == "duzcati")
+            {
+                // düz çatılar: parapet, çakıl (Geo.GravelQuad + CityGround), ekipman (ChunkManager.Roof.cs); merkez, orta yoğunluk, yakın
+                foreach (var (n, cx, cy, cz, tx, ty, tz) in new[] {
+                    ("duz0_merkez", 300f, 110f, 20f, 400f, 30f, -90f), ("duz1_city", 520f, 80f, -40f, 450f, 40f, -140f),
+                    ("duz2_orta", 60f, 60f, 180f, 130f, 10f, 260f), ("duz3_yakin", -372f, 30f, -92f, -345f, 12f, -62f),
+                    ("duz4_bati", -420f, 70f, -120f, -330f, 12f, -40f), ("duz5_uzak", 0f, 220f, 400f, 300f, 0f, -200f) })
+                {
+                    Do(() => { Teleport(tx, tz, 0, .3f, 9); FreeCam(cx, cy, cz, tx, ty, tz); }, 2.5f);
+                    Shot(n);
+                }
+                Do(() => Rig.enabled = true);
+                return;
+            }
             if (scen == "cati")
             {
                 // eğimli çatılar: kil kiremit / arduvaz deseni (Geo.RoofQuad + CityGround); yakın, orta, uzak

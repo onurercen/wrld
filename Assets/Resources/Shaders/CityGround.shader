@@ -5,7 +5,8 @@
 //   _Mode 0 (zemin): yukarı bakan alçak yüzeylerde — gri/bej (kaldırım, meydan) → taş plaka ızgarası;
 //   yeşil (çim) → alacalı ton, sarı-yeşil / mavi-yeşil bölgeler, kuru lekeler, yonca kümeleri, ot dokusu,
 //   biçme şeritleri (bakış yönüne göre açık/koyu), yakında papatyalar, yatık bakışta ot uçlarının parlaması.
-//   Yan yüzler ve düz çatılar dokunulmaz. Eğimli çatılar (uv.y ≥ 1000, Geo.RoofQuad): kil kiremit / arduvaz deseni.
+//   Yan yüzler dokunulmaz. Eğimli çatılar (uv.y ≥ 1000, Geo.RoofQuad): kil kiremit / arduvaz deseni;
+//   düz çatı çakılı (uv.y ≥ 2000, Geo.GravelQuad): tane, yama, su birikintisi izi.
 // _Holes 0: delik yok (simge yapılar); _MaxY: ayrıntının uygulandığı en yüksek zemin (blok 0,4; simge yapılar daha yüksek).
 Shader "AsfaltSehir/CityGround"
 {
@@ -73,8 +74,25 @@ Shader "AsfaltSehir/CityGround"
             float near = saturate(1 - dist / 160) * _Detail;   // ince ayrıntı uzakta söner (titreşim olmasın)
             float gloss = 0;
             float2 fwUV = fwidth(IN.uv_MainTex);   // türev dal dışında (çatı deseni kullanır)
+            float fwW = length(fwidth(w));          // dünya xz'nin piksel başı değişimi (çakıl)
 
-            if (_Mode < .5 && IN.uv_MainTex.y > 999)
+            if (_Mode < .5 && IN.uv_MainTex.y > 1999)
+            {
+                // ---- düz çatı çakılı (Geo.GravelQuad, ChunkManager.Roof.cs): ~11 cm ve ~5 cm iki tane katmanı, geniş ölçekli
+                // yamalar (yeni serilmiş / eski), su birikintisi izleri (koyu, hafif parlak). Tane, piksel ondan küçülünce söner.
+                float2 gq = w * 9;
+                float peb = hash12(floor(gq)), peb2 = hash12(floor(gq * 2.3 + 5.7));
+                float2 fp = frac(gq) - .5;
+                float round_ = 1 - smoothstep(.2, .5, length(fp));            // tanenin ortası açık, araları gölgeli
+                float fadeG = saturate(1.6 - fwW * 9);
+                float grain = lerp(.55, peb * .45 + peb2 * .25 + round_ * .3, fadeG);
+                float patch = fbm(w * .22 + 7);
+                float pond = smoothstep(.62, .78, fbm(w * .09 + 21));
+                c *= (.78 + .42 * grain) * (.86 + .24 * patch);
+                c = lerp(c, c * fixed3(.72, .74, .78), pond * .6);
+                gloss = .05 + pond * .35;
+            }
+            else if (_Mode < .5 && IN.uv_MainTex.y > 999)
             {
                 // ---- eğimli çatı (Geo.RoofQuad/RoofTri: uv = saçak boyunca m, 1000 + saçaktan yukarı m) ----
                 // sıcak renk (kırmızı/kahve) → kil kiremit: 28 cm × 32 cm sıra, yuvarlak profil; gri → arduvaz: 32 × 23 cm, düz levha.

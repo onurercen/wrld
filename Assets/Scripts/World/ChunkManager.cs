@@ -388,7 +388,7 @@ namespace AsfaltSehir
                 placed.Add(o); x.cols.Add(o);
                 var col = C(x.r.Pick(pal));
                 if (h < 16 && x.R() < .5f) { x.W.OBox(cx, cz, bw, bd, a, .25f, h, col); x.S.Gable(cx, cz, bw, bd, a, h, h + 2.2f, C(x.r.Pick(ROOFS)), col, true); }
-                else x.W.OBox(cx, cz, bw, bd, a, .25f, h, col, x.S, Mul(col, .5f));
+                else { x.W.OBox(cx, cz, bw, bd, a, .25f, h, col, x.S, Mul(col, .5f)); FlatRoof(x, cx, cz, bw, bd, a, h, col, Mul(col, .5f)); }
                 return true;
             }
             var lamps = new List<Vector3>(); var tr = new List<Vector4>();
@@ -501,7 +501,7 @@ namespace AsfaltSehir
                 placed.Add(o); x.cols.Add(o);
                 var col = C(x.r.Pick(pal));
                 if (h < 16 && x.R() < .5f) { x.W.OBox(cx, cz, bw, bd, a, .25f, h, col); x.S.Gable(cx, cz, bw, bd, a, h, h + 2.2f, C(x.r.Pick(ROOFS)), col, true); }
-                else x.W.OBox(cx, cz, bw, bd, a, .25f, h, col, x.S, Mul(col, .5f));
+                else { x.W.OBox(cx, cz, bw, bd, a, .25f, h, col, x.S, Mul(col, .5f)); FlatRoof(x, cx, cz, bw, bd, a, h, col, Mul(col, .5f)); }
                 return true;
             }
             {
@@ -634,6 +634,7 @@ namespace AsfaltSehir
                     float dd = District(i, j), h = JsRound((dd > .62f ? 18 : dd > .42f ? 11 : 8) / 3.2f) * 3.2f + .25f + 3.2f * Mathf.Floor(x.R() * 3);
                     var col = C(Pal(dd)[(int)(x.R() * 6)]);
                     x.W.Box(nx0 + .4f, .25f, nz0 + .4f, nx1 - .4f, h, nz1 - .4f, col, x.S, Mul(col, .5f));
+                    FlatRoof(x, i * B, j * B, nx1 - nx0 - .8f, nz1 - nz0 - .8f, 0, h, col, Mul(col, .5f));
                     x.cols.Add(Col.AABB(nx0 + .4f, nz0 + .4f, nx1 - .4f, nz1 - .4f, h));
                 }
             }
@@ -767,7 +768,7 @@ namespace AsfaltSehir
                     x.W.Box(bx0, .25f, bz0, bx1, h, bz1, col);
                     x.S.Gable((bx0 + bx1) / 2, (bz0 + bz1) / 2, hz ? bx1 - bx0 : bz1 - bz0, hz ? bz1 - bz0 : bx1 - bx0, hz ? 0 : Mathf.PI / 2, h, h + 2.2f, C(x.r.Pick(ROOFS)), col, true);
                 }
-                else x.W.Box(bx0, .25f, bz0, bx1, h, bz1, col, x.S, Mul(col, .5f));
+                else { x.W.Box(bx0, .25f, bz0, bx1, h, bz1, col, x.S, Mul(col, .5f)); FlatRoof(x, (bx0 + bx1) / 2, (bz0 + bz1) / 2, bx1 - bx0, bz1 - bz0, 0, h, col, Mul(col, .5f)); }
                 x.cols.Add(Col.AABB(bx0, bz0, bx1, bz1, h));
             }
         }
@@ -877,6 +878,7 @@ namespace AsfaltSehir
                 else
                 {
                     x.W.Box(bx, .25f, bz, bx + bw, h, bz + bd, col, x.S, roofC);
+                    FlatRoof(x, bx + bw / 2, bz + bd / 2, bw, bd - .8f, 0, h, col, roofC, parapet: false);   // ön/arka parapet aşağıda
                     x.S.Box(bx, h, bz, bx + bw, h + .7f, bz + .4f, roofC);
                     x.S.Box(bx, h, bz + bd - .4f, bx + bw, h + .7f, bz + bd, roofC);
                 }
@@ -922,7 +924,7 @@ namespace AsfaltSehir
                         x.W.OBox(cx, cz, bw, bd, a, .25f, h, col);
                         x.S.Gable(cx, cz, bw, bd, a, h, h + 1.8f + Mathf.Min(bw, bd) * .22f, C(x.r.Pick(ROOFS)), col);
                     }
-                    else x.W.OBox(cx, cz, bw, bd, a, .25f, h, col, x.S, roofC);
+                    else { x.W.OBox(cx, cz, bw, bd, a, .25f, h, col, x.S, roofC); FlatRoof(x, cx, cz, bw, bd, a, h, col, roofC); }
                     x.cols.Add(Col.OBB(cx, cz, bw / 2, bd / 2, a, h));
                 }
                 int nt = d < .5f ? 14 : 6;
@@ -954,8 +956,12 @@ namespace AsfaltSehir
                     {
                         float s = Mathf.Min(bw, bd) * .18f, h2 = h + h * (.15f + x.R() * .3f);
                         x.W.Box(bx + s, h, bz + s, bx + bw - s, h2, bz + bd - s, col, x.S, roofC);
-                        if (x.R() < .6f) x.S.Box(bx + bw / 2 - .3f, h2, bz + bd / 2 - .3f, bx + bw / 2 + .3f, h2 + 8 + x.R() * 14, bz + bd / 2 + .3f, new Color(.6f, .6f, .62f));
+                        bool mast = x.R() < .6f;
+                        if (mast) x.S.Box(bx + bw / 2 - .3f, h2, bz + bd / 2 - .3f, bx + bw / 2 + .3f, h2 + 8 + x.R() * 14, bz + bd / 2 + .3f, new Color(.6f, .6f, .62f));
+                        FlatRoof(x, bx + bw / 2, bz + bd / 2, bw, bd, 0, h, col, roofC, equip: false);   // kulenin çevresindeki halka (çakıl + parapet)
+                        FlatRoof(x, bx + bw / 2, bz + bd / 2, bw - 2 * s, bd - 2 * s, 0, h2, col, roofC, keepR: mast ? 1.2f : 0);
                     }
+                    else FlatRoof(x, bx + bw / 2, bz + bd / 2, bw, bd, 0, h, col, roofC);
                     x.cols.Add(Col.AABB(bx, bz, bx + bw, bz + bd, h));
                 }
             }

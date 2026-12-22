@@ -164,6 +164,15 @@ namespace AsfaltSehir
             u.Add(RoofUV(a, a, e)); u.Add(RoofUV(b, a, e)); u.Add(RoofUV(cc, a, e)); u.Add(RoofUV(d, a, e));
             t.Add(s); t.Add(s + 1); t.Add(s + 2); t.Add(s); t.Add(s + 2); t.Add(s + 3);
         }
+        /// <summary>Düz çatı çakıl katmanı (yukarı bakan dörtgen, sıra Box üst yüzü gibi): UV = (0, GRAVELV) — CityGround çakıl deseni.</summary>
+        public const float GRAVELV = 2000;
+        public void GravelQuad(Vector3 a, Vector3 b, Vector3 cc, Vector3 d, Color col)
+        {
+            int s = p.Count;
+            p.Add(a); p.Add(b); p.Add(cc); p.Add(d);
+            for (int k = 0; k < 4; k++) { n.Add(Vector3.up); c.Add(col); u.Add(new Vector2(0, GRAVELV)); }
+            t.Add(s); t.Add(s + 1); t.Add(s + 2); t.Add(s); t.Add(s + 2); t.Add(s + 3);
+        }
         /// <summary>Eğimli çatı üçgeni (kırma çatının kalkan yüzü): a→b saçak, cc tepe.</summary>
         public void RoofTri(Vector3 a, Vector3 b, Vector3 cc, Color col)
         {
