@@ -171,7 +171,7 @@ namespace AsfaltSehir
                     g.Fill = pave;
                     if (Net.HWP(i, j)) R(i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW);
                     if (Net.VWP(i, j)) R(i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW);
-                    if (Net.RivN(i, j)) R(i * B - RW, j * B - RW, i * B + RW, j * B + RW);
+                    if (Net.RivN(i, j) || Net.ShoreNode(i, j)) R(i * B - RW, j * B - RW, i * B + RW, j * B + RW);
                     if (f.kind == BlockKind.Water) continue;
                     bool gp = f.lm == "cpark" || f.lm == "rpark" || f.lm == "gpark" || f.lm == "vpark";
                     Color bc = f.shop != null ? H("#3a3440") : f.park || gp ? green : f.lm != null ? H("#4a4638") : f.d > .62f ? H("#21252c") : f.d > .42f ? H("#2a2e35") : H("#33373e");

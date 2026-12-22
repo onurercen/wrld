@@ -275,12 +275,51 @@ namespace AsfaltSehir
             return a && b && c && e && (HWP(I - 1, J) || HWP(I, J) || VWP(I, J - 1) || VWP(I, J));
         }
 
+        // Unity'ye özel: kıyı düğümü cebi. Kollarından biri nehre dalan döşeli sokak ucu (HWP/VWP), açık kolları ise düğüme
+        // varmadan kavisli caddeye bağlanıyorsa (cadde kolu kesiyor) düğüm RivN sayılmıyordu: caddenin nehir tarafında kalan
+        // kare asfalt cep olarak kalıyor, kıyı yürüyüş yolunu düz bir kesikle bölüyordu. Bu cep de döşenir.
+        static readonly Dictionary<(int, int), bool> shoreN = new();
+        static readonly (int di, int dj, int dx, int dz)[] ARMS = { (-1, 0, -1, 0), (0, 0, 1, 0), (0, -1, 0, -1), (0, 0, 0, 1) };
+        static bool ArmClosed(int k, int I, int J) => k < 2 ? HClosed(I + ARMS[k].di, J) : VClosed(I, J + ARMS[k].dj);
+        public static bool ShoreNode(int I, int J)
+        {
+            if (shoreN.TryGetValue((I, J), out bool r)) return r;
+            r = !RivN(I, J) && !PEDN.Contains((I, J)) && (HWP(I - 1, J) || HWP(I, J) || VWP(I, J - 1) || VWP(I, J));
+            for (int k = 0; r && k < 4; k++)
+            {
+                if (ArmClosed(k, I, J)) continue;
+                // açık kolun düğüme açılan ağzı (ilk 3 m, orta ve iki kenar çizgisi) baştan sona caddenin altında mı
+                for (float t = RW; t <= RW + 3 && r; t += 1)
+                    for (int s = -1; s <= 1 && r; s++)
+                    {
+                        float o = s * (RW - 1.5f);
+                        r = OnAveRoad(I * B + ARMS[k].dx * t + ARMS[k].dz * o, J * B + ARMS[k].dz * t + ARMS[k].dx * o);
+                    }
+            }
+            shoreN[(I, J)] = r; return r;
+        }
+        /// <summary>Kıyı düğümü karesinde nokta caddenin nehir tarafında mı: her açık kol yönünde caddeye çarpar.</summary>
+        public static bool ShorePocket(float x, float z, int I, int J)
+        {
+            if (OnAveRoad(x, z)) return false;
+            for (int k = 0; k < 4; k++)
+            {
+                if (ArmClosed(k, I, J)) continue;
+                // kol yönünde düğüm karesinden çıkmadan (en çok RW + 4 ötesine dek) caddeye çarpmalı
+                float edge = ARMS[k].dx != 0 ? ARMS[k].dx * (I * B - x) + RW : ARMS[k].dz * (J * B - z) + RW, lim = edge + 4;
+                bool hit = false;
+                for (float t = 0; t <= lim && !hit; t += .5f) hit = OnAveRoad(x + ARMS[k].dx * t, z + ARMS[k].dz * t);
+                if (!hit) return false;
+            }
+            return true;
+        }
+
         /// <summary>Kapalı sokak / meydan zemini (yükseltilmiş). JS: onPlaza.</summary>
         public static bool OnPlaza(float x, float z)
         {
             if (OnAveRoad(x, z)) return false;
             float a = Mod(x, B), b = Mod(z, B); bool nh = b < RW || b > B - RW, nv = a < RW || a > B - RW;
-            if (nh && nv) { int I = JsRound(x / B), J = JsRound(z / B); return PEDN.Contains((I, J)) || ParkNode(I, J) || DeadNode(I, J) || RivN(I, J) || RailNode(I, J); }
+            if (nh && nv) { int I = JsRound(x / B), J = JsRound(z / B); return PEDN.Contains((I, J)) || ParkNode(I, J) || DeadNode(I, J) || RivN(I, J) || RailNode(I, J) || (ShoreNode(I, J) && ShorePocket(x, z, I, J)); }
             if (nh && !nv) { int I = Mathf.FloorToInt(x / B), J = JsRound(z / B); return HRem(I, J) || HWP(I, J); }
             if (nv && !nh) { int I = JsRound(x / B), J = Mathf.FloorToInt(z / B); return VRem(I, J) || VWP(I, J); }
             return false;

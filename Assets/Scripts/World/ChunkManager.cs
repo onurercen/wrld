@@ -239,6 +239,7 @@ namespace AsfaltSehir
                 if (Net.HWP(i, j)) x.S.SlabPred(i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, 0, .25f, cPave, ok, 0, null, .5f);
                 if (Net.VWP(i, j)) x.S.SlabPred(i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, 0, .25f, cPave, ok, 0, null, .5f);
                 if (Net.RivN(i, j)) x.S.SlabPred(i * B - RW, j * B - RW, i * B + RW, j * B + RW, 0, .25f, cPave, ok, 0, null, .5f);   // satır ,5 m: kavisli kenar daha az köşeli
+                else if (Net.ShoreNode(i, j)) { int I = i, J = j; x.S.SlabPred(i * B - RW, j * B - RW, i * B + RW, j * B + RW, 0, .25f, cPave, (px, pz) => ok(px, pz) && Net.ShorePocket(px, pz, I, J), 0, null, .5f); }
             }
             if (info.kind == BlockKind.Water) return;
             if (info.kind != BlockKind.Ave && info.kind != BlockKind.Rb) x.S.Box(x0, 0, z0, x0 + w, .25f, z0 + w, cWalk);

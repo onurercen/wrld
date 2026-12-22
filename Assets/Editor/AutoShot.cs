@@ -1590,6 +1590,16 @@ namespace AsfaltSehir.EditorTools
                 Shot("kav_sokakucu");
                 Do(() => { FreeCam(992, 45, 897.9f, 992, 0, 898); }, 1.5f);
                 Shot("kav_sokakucu_tepe");
+                // kıyı düğümü cepleri (Net.ShoreNode): caddenin nehir tarafında kalan düğüm karesi döşenir
+                var sn = new List<(int, int)>();
+                for (int i = City.XI0; i <= City.XI1; i++) for (int j = City.ZJ0; j <= City.ZJ1; j++) if (Net.ShoreNode(i, j)) sn.Add((i, j));
+                Debug.Log($"[AsfaltSehir] kavis kıyı düğümü: {sn.Count} → " + string.Join(" ", sn.Select(p => $"({p.Item1},{p.Item2})")));
+                foreach (var (si, sj) in sn.Take(4))
+                {
+                    float nx = si * City.B, nz = sj * City.B;
+                    Do(() => { Teleport(nx, nz - 12, 0, .3f, 9); FreeCam(nx - 10, 22, nz - 22, nx, 0, nz); }, 2.5f);
+                    Shot($"kav_kiyidugum_{si}_{sj}");
+                }
                 Do(() => Rig.enabled = true);
                 return;
             }
