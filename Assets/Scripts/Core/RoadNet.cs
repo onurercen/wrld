@@ -121,11 +121,27 @@ namespace AsfaltSehir
             }
             LINES = d.lines; STN = d.stations;
             remH = Set(d.remH); remV = Set(d.remV); railAH = Set(d.railH); railAV = Set(d.railV);
+            remH.ExceptWith(OPENH); remV.ExceptWith(OPENV);
             railHs = new HashSet<(int, int)>(railAH); railHs.UnionWith(Set(d.railCH));
             railVs = new HashSet<(int, int)>(railAV); railVs.UnionWith(Set(d.railCV));
             foreach (var r in RBS) { r.x = r.i * B; r.z = r.j * B; RBN[(r.i, r.j)] = r; }
             foreach (var b in RXB) RBNODE.Add((JsRound(b.x / B), JsRound(b.z / B)));
         }
+
+        // ---------- çıkmaz sokak onarımı (Unity'ye özel) ----------
+        /// <summary>Kaldırılan sokak listesinden (REM) geri açılan parçalar: haritada tek kolu açık 79 çıkmaz düğüm vardı
+        /// (ör. Putney'de Rushton Street'in güney ucu). Her birinde, kaldırılmış komşu parça yol ağına bağlanacak biçimde açıldı
+        /// (düz devam tercihli); iki yanındaki blok sıradan ya da cadde bloğu (simge yapı, park, Common değil) ve simge yapı
+        /// çarpışma kutusuna değmiyor. Liste AutoShot "cikmaz" senaryosuyla üretildi; kalan 5 çıkmaz su/simge yapı kıyısında.
+        /// Mews yerine yol gelir: o parçanın mews binası kalkar, trafik/GPS/şerit işaretleri/harita kendiliğinden uyar.</summary>
+        static readonly (int, int)[] OPENH = {
+            (-28, 3), (-25, 16), (-24, -15), (-22, 34), (-21, 23), (-20, 20), (-18, 10), (-18, 18), (-18, 20), (-15, -14), (-14, -6), (-10, 22),
+            (-7, 9), (-7, 19), (-7, 27), (-4, -1), (-3, 30), (-2, 15), (-1, 22), (0, 20), (0, 27), (3, -2), (3, 14), (5, -11), (5, 17), (5, 33),
+            (6, 3), (7, -10), (7, 24), (12, 1), (14, -13), (16, 17), (19, -2), (20, 19), (20, 36), (20, 37), (21, -13), (21, 24), (21, 30), (23, 23) };
+        static readonly (int, int)[] OPENV = {
+            (-26, 31), (-25, 27), (-25, 34), (-24, 5), (-23, -5), (-21, -1), (-21, 21), (-17, -10), (-17, -3), (-16, 30), (-15, 23), (-14, 15),
+            (-12, 23), (-11, 37), (-4, -2), (-4, 20), (-2, 10), (-1, -12), (5, 36), (6, -14), (10, 31), (12, -2), (12, 25), (13, 29), (16, -1),
+            (16, 24), (17, 1), (18, 0), (20, 14), (21, 28), (21, 30) };
 
         static HashSet<(int, int)> Set(string[] keys)
         {
@@ -240,6 +256,9 @@ namespace AsfaltSehir
             if (HP(i, j) && HP(i - 1, j)) return true;
             return remV.Contains((i, j));
         }
+        /// <summary>Parça yalnız kaldırılan sokak listesi yüzünden mi kapalı (ray, yaya meydanı, park değil): açılabilir aday.</summary>
+        public static bool RemOnlyH(int i, int j) => remH.Contains((i, j)) && HRem(i, j) && !RailH(i, j) && !PEDH.Contains((i, j)) && !(HP(i, j) && HP(i, j - 1));
+        public static bool RemOnlyV(int i, int j) => remV.Contains((i, j)) && VRem(i, j) && !RailV(i, j) && !PEDV.Contains((i, j)) && !(HP(i, j) && HP(i - 1, j));
         public static bool HClosed(int i, int j) => HOut(i, j) || HW(i, j) || HRem(i, j);
         public static bool VClosed(int i, int j) => VOut(i, j) || VW(i, j) || VRem(i, j);
         public static bool MewsH(int i, int j) => remH.Contains((i, j)) && (AVS.Contains((true, i, j)) || Hash(i * 17 + 3, j * 23 - 5) > .15);

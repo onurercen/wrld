@@ -17,6 +17,8 @@ namespace AsfaltSehir.EditorTools
     public static class AutoShot
     {
         struct Step { public float wait; public Action act; public string shot; public Func<bool> until; public string what; }
+        [Serializable] class LmCol { public float x0, x1, z0, z1, h, cx, cz, r; }
+        [Serializable] class LmInfo { public LmCol[] cols; }
         static readonly List<Step> steps = new List<Step>();
         static string dir, scen = "yerler"; static double t0 = -1; static int idx = -1;
 
@@ -1509,6 +1511,101 @@ namespace AsfaltSehir.EditorTools
                     Shot($"k_{q.tag}_{q.i}_{q.j}");
                 }
                 Do(() => Log($"şerit işaretleri: {ChunkManager.MarkN} blok, ortalama {ChunkManager.MarkTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Mathf.Max(1, ChunkManager.MarkN):F3} ms/blok"));
+                return;
+            }
+            if (scen == "cikmaz")
+            {
+                // çıkmaz sokaklar: tek kolu açık düğümler (ızgara kolları + cadde uçları; içinden cadde geçen düğüm bağlı sayılır).
+                // Onarım önerisi: kaldırılan (yalnız REM listesi yüzünden kapalı) komşu parçayı aç; iki yanındaki blok sıradan/cadde
+                // bloğu olmalı (simge yapı, park, Common değil), simge yapı çarpışma kutusuna değmemeli. Sonuç C# listesi olarak yazılır.
+                CityMap M() => Object.FindAnyObjectByType<CityMap>();
+                var F = typeof(CityMap).GetField("s", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                Do(() => Teleport(8.5f, 32, 0, .3f, 9), 2);
+                Do(() =>
+                {
+                    var xH = new HashSet<(int, int)>(); var xV = new HashSet<(int, int)>();
+                    bool Ho(int i, int j) => !Net.HClosed(i, j) || xH.Contains((i, j));
+                    bool Vo(int i, int j) => !Net.VClosed(i, j) || xV.Contains((i, j));
+                    int Deg(int I, int J)
+                    {
+                        int d = (Ho(I, J) ? 1 : 0) + (Ho(I - 1, J) ? 1 : 0) + (Vo(I, J) ? 1 : 0) + (Vo(I, J - 1) ? 1 : 0);
+                        if (Net.AVN.TryGetValue((I, J), out var l)) d += l.Count; else if (Net.OnAveRoad(I * City.B, J * City.B)) d += 2;
+                        if (Net.RbAt(I, J) != null) d += 4;
+                        foreach (var L in Traffic.LINKS) if (L.I == I && L.J == J) d++;
+                        return d;
+                    }
+                    var info = JsonUtility.FromJson<LmInfo>(Resources.Load<TextAsset>("Landmarks/LandmarkInfo").text);
+                    bool BlkOk(int i, int j)
+                    {
+                        var b = City.GetBlockInfo(i, j);
+                        return (b.kind == City.BlockKind.Normal || b.kind == City.BlockKind.Ave) && !ChunkManager.InCommon(i, j) && !Net.CAMB.Contains((i, j));
+                    }
+                    bool LmHit(float x0, float z0, float x1, float z1)
+                    {
+                        foreach (var c in info.cols)
+                        {
+                            if (c.h < .6f) continue;
+                            float a0 = c.r > 0 ? c.cx - c.r : c.x0, a1 = c.r > 0 ? c.cx + c.r : c.x1, b0 = c.r > 0 ? c.cz - c.r : c.z0, b1 = c.r > 0 ? c.cz + c.r : c.z1;
+                            if (a1 > x0 && a0 < x1 && b1 > z0 && b0 < z1) return true;
+                        }
+                        return false;
+                    }
+                    bool Can(bool h, int i, int j) => h
+                        ? Net.RemOnlyH(i, j) && BlkOk(i, j) && BlkOk(i, j - 1) && !LmHit(i * City.B, j * City.B - City.RW, (i + 1) * City.B, j * City.B + City.RW)
+                        : Net.RemOnlyV(i, j) && BlkOk(i, j) && BlkOk(i - 1, j) && !LmHit(i * City.B - City.RW, j * City.B, i * City.B + City.RW, (j + 1) * City.B);
+                    List<(int, int)> Dead()
+                    {
+                        var l = new List<(int, int)>();
+                        for (int I = City.XI0; I <= City.XI1; I++) for (int J = City.ZJ0; J <= City.ZJ1; J++) if (Deg(I, J) == 1) l.Add((I, J));
+                        return l;
+                    }
+                    var d0 = Dead();
+                    Log($"çıkmaz düğüm (önce): {d0.Count}: " + string.Join(" ", d0.Select(p => $"({p.Item1},{p.Item2})")));
+                    for (int pass = 0; pass < 4; pass++)
+                    {
+                        int fixedN = 0;
+                        foreach (var (I, J) in Dead())
+                        {
+                            if (Deg(I, J) != 1) continue;
+                            // açık kol yönü (düz devam tercih edilir)
+                            int ox = Ho(I, J) ? 1 : Ho(I - 1, J) ? -1 : 0, oz = Vo(I, J) ? 1 : Vo(I, J - 1) ? -1 : 0;
+                            (bool h, int i, int j, int nI, int nJ, int dx, int dz)[] arms = {
+                                (true, I, J, I + 1, J, 1, 0), (true, I - 1, J, I - 1, J, -1, 0), (false, I, J, I, J + 1, 0, 1), (false, I, J - 1, I, J - 1, 0, -1) };
+                            float best = -1; int bk = -1;
+                            for (int k = 0; k < 4; k++)
+                            {
+                                var a = arms[k];
+                                if ((a.h ? Ho(a.i, a.j) : Vo(a.i, a.j)) || !Can(a.h, a.i, a.j)) continue;
+                                int nd = Deg(a.nI, a.nJ);
+                                float sc = (nd >= 1 ? 10 : pass >= 2 ? 1 : -1) + (a.dx == -ox && a.dz == -oz ? 2 : 0) + (nd >= 3 ? 1 : 0);
+                                if (sc > best) { best = sc; bk = k; }
+                            }
+                            if (bk < 0 || best < 0) continue;
+                            var A = arms[bk]; (A.h ? xH : xV).Add((A.i, A.j)); fixedN++;
+                        }
+                        Log($"geçiş {pass}: {fixedN} parça açıldı");
+                        if (fixedN == 0) break;
+                    }
+                    var d1 = Dead();
+                    Log($"çıkmaz düğüm (sonra): {d1.Count}: " + string.Join(" ", d1.Select(p => $"({p.Item1},{p.Item2})")));
+                    Log("OPENH " + xH.Count + ": " + string.Join(", ", xH.OrderBy(p => p.Item1).ThenBy(p => p.Item2).Select(p => $"({p.Item1}, {p.Item2})")));
+                    Log("OPENV " + xV.Count + ": " + string.Join(", ", xV.OrderBy(p => p.Item1).ThenBy(p => p.Item2).Select(p => $"({p.Item1}, {p.Item2})")));
+                }, 1);
+                // Putney / Roehampton (kullanıcının gördüğü bölge) haritada
+                Do(() => { Teleport(-1250, 1250, 0, .3f, 9); M().OpenMap(); F.SetValue(M(), (float)F.GetValue(M()) * 1.3f); }, 2);
+                Shot("cikmaz_putney");
+                Do(() => { M().CloseMap(); Teleport(-600, 1700, 0, .3f, 9); M().OpenMap(); F.SetValue(M(), (float)F.GetValue(M()) * 1.3f); }, 2);
+                Shot("cikmaz_brixton");
+                Do(() => { M().CloseMap(); Teleport(300, -500, 0, .3f, 9); M().OpenMap(); F.SetValue(M(), (float)F.GetValue(M()) * 1.3f); }, 2);
+                Shot("cikmaz_kuzey");
+                Do(() => M().CloseMap(), 1);
+                // açılan parçalardan birkaçı yukarıdan (mews binası kalktı, yol ve kaldırım düzgün mü)
+                foreach (var (n, x, z) in new[] { ("cikmaz_3d_putney", -1120f, 1152f), ("cikmaz_3d_brixton", -256f, 1312f), ("cikmaz_3d_dogu", 1376f, 1472f) })
+                {
+                    Do(() => { Teleport(x, z + 20, 0, .3f, 9); FreeCam(x, 55, z + 40, x, 0, z); }, 2);
+                    Shot(n);
+                }
+                Do(() => Rig.enabled = true);
                 return;
             }
             if (scen == "roundel")
