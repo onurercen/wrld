@@ -50,6 +50,36 @@ namespace AsfaltSehir.EditorTools
         static void Until(string what, Func<bool> c, float max) => steps.Add(new Step { until = c, wait = max, what = what });
         static Func<bool> untilFn; static double untilEnd; static string untilWhat;
 
+        // ---------- donma bekçisi ----------
+        // Adımlar gerçek saatle, oyun ise kareyle ilerler. Editör kare üretmeyi keserse (ör. pencere odağı gidince) adımlar boşa
+        // akıp anlamsız sonuç yazıyordu. Kare gelmediği sürece adım saati de durur; çok uzarsa koşu geçersiz sayılır.
+        // Çıkış kodu: 0 tamamlandı, 2 zaman aşımı, 3 geçersiz (oyun dondu).
+        const double StallMin = .5, StallMax = 20; const int MinFrames = 3;
+        static int lastFrame = -1, stepFrame, exitCode; static double lastAdv, lastTick, stalled; static bool inStall;
+
+        /// <summary>Kare ilerlemiyorsa bekleyen adımların saatini kaydırır; koşu geçersizse editörü kapatıp false döner.</summary>
+        static bool Alive(double now)
+        {
+            double dt = now - lastTick; lastTick = now;
+            if (lastFrame < 0 || Time.frameCount != lastFrame)
+            {
+                if (inStall) { Log($"DONMA bitti: {now - lastAdv:F1} sn kare gelmedi (adım {idx}, kare {Time.frameCount})"); inStall = false; }
+                lastFrame = Time.frameCount; lastAdv = now; return true;
+            }
+            if (now - lastAdv < StallMin) return true;
+            if (!inStall) { inStall = true; Log($"DONMA: kare {lastFrame} ilerlemiyor (adım {idx}, odak {UnityEditorInternal.InternalEditorUtility.isApplicationActive}, arka planda çalış {Application.runInBackground})"); }
+            stalled += dt; t0 += dt; untilEnd += dt;
+            if (now - lastAdv < StallMax) return true;
+            Log($"GEÇERSİZ: oyun {StallMax:F0} sn boyunca kare üretmedi (adım {idx}/{steps.Count}, kare {lastFrame}); sonuçlar kullanılamaz, testi yeniden çalıştır");
+            exitCode = 3; Finish(); return false;
+        }
+
+        static void Finish()
+        {
+            Log($"KOŞU BİTTİ: kod {exitCode}, {Time.frameCount} kare, donma {stalled:F1} sn");
+            GameInput.ForceMove = null; SessionState.SetBool("asfaltShotDone", true); EditorApplication.Exit(exitCode);
+        }
+
         static void Teleport(float x, float z, float yaw, float pitch, float dist)
         {
             var pl = Pl; var rig = Rig;
@@ -2238,6 +2268,7 @@ namespace AsfaltSehir.EditorTools
             {
                 // editörün kendi hataları (ör. ilk açılışta arama indeksi) "Error Pause" ile oyunu duraklatabiliyor
                 if (EditorApplication.isPaused) { Log("oyun duraklatılmıştı, devam ettiriliyor"); EditorApplication.isPaused = false; }
+                if (!Application.runInBackground) Application.runInBackground = true;   // proje ayarı kapalı: odak gidince oyun döngüsü duruyordu
                 EditorApplication.QueuePlayerLoopUpdate();
             }
             if (!EditorApplication.isPlayingOrWillChangePlaymode)
@@ -2251,18 +2282,20 @@ namespace AsfaltSehir.EditorTools
             }
             if (!EditorApplication.isPlaying) return;
             double now = EditorApplication.timeSinceStartup;
-            if (t0 < 0) { Build(); t0 = now + 3; return; }  // ilk açılışta bekle
+            if (t0 < 0) { Build(); lastTick = EditorApplication.timeSinceStartup; t0 = lastTick + 3; return; }  // ilk açılışta bekle
+            if (!Alive(now)) return;
             if (untilFn != null)
             {
                 bool ok = false; try { ok = untilFn(); } catch (Exception e) { Debug.LogException(e); ok = true; }
                 if (!ok && now < untilEnd) return;
                 Log(ok ? $"tamam: {untilWhat}" : $"ZAMAN AŞIMI: {untilWhat} — senaryo durduruldu · {(Pl ? Where() : "")}"); untilFn = null; t0 = now;
-                if (!ok) { ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "zaman_asimi.png")); idx = steps.Count - 1; t0 = now + 1; return; }
+                if (!ok) { ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "zaman_asimi.png")); exitCode = 2; idx = steps.Count - 1; t0 = now + 1; return; }
             }
             if (now < t0) return;
+            if (idx >= 0 && idx < steps.Count && steps[idx].wait > 0 && Time.frameCount - stepFrame < MinFrames) return;   // bekleme, oyunun da işlediği bir süre olsun
             idx++;
-            if (idx >= steps.Count) { GameInput.ForceMove = null; SessionState.SetBool("asfaltShotDone", true); EditorApplication.Exit(0); return; }
-            var st = steps[idx];
+            if (idx >= steps.Count) { Finish(); return; }
+            var st = steps[idx]; stepFrame = Time.frameCount;
             try { st.act?.Invoke(); } catch (Exception e) { Debug.LogException(e); }
             if (st.until != null) { untilFn = st.until; untilEnd = now + st.wait; untilWhat = st.what; t0 = now; return; }
             if (st.shot != null)

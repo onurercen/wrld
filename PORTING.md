@@ -15,6 +15,10 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
   `node Tools/bake_city.js <sehir.html> Assets/Resources/CityData.json` (sehir.html değişirse yeniden çalıştır).
 - Duman testi: `Unity.exe -projectPath . -asfaltShot <klasör> [yerler|surus]` → senaryoyu oynatır, görüntü alır, kapanır.
   Testler girdiyi `GameInput.ForceMove/ForceSprint/ForceJump` ile verir.
+  Çıkış kodu: 0 tamamlandı (günlükteki değerlere yine bakılır), 2 zaman aşımı, 3 GEÇERSİZ (oyun 20 sn kare üretmedi, yeniden çalıştır).
+  Donma: projede `runInBackground` kapalı; editör penceresi odağı kaybedince kareler durup adımlar boşa akıyordu. AutoShot artık test
+  boyunca `Application.runInBackground` açar, kare gelmezken adım saatini durdurur ve her beklemede en az 3 kare ister. Günlükte
+  `DONMA` ve `KOŞU BİTTİ: kod …, … kare, donma … sn` satırlarına bak.
 
 ## Aşamalar
 1. ✅ Çekirdek: ızgara, Thames, rıhtımlar, köprüler, blok türleri, sıra evler / kuleler, ağaçlar,
