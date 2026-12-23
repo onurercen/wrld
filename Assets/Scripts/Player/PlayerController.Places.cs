@@ -72,7 +72,7 @@ namespace AsfaltSehir
 
         // ---------- otobüs ----------
         static Vector2 BusDoorW(Car c, float dz) { float s = Mathf.Sin(c.h), k = Mathf.Cos(c.h); return new Vector2(c.x + 1.6f * k + dz * s, c.z - 1.6f * s + dz * k); }
-        Car NearBus()
+        public Car NearBus()
         {
             foreach (var c in Traffic.buses)
             {
@@ -168,6 +168,7 @@ namespace AsfaltSehir
                 var c = bus; var Ln = Traffic.BLINES[c.li]; bool open = c.dw > .3f; string here = StopName(Ln, c.cur), nx = StopName(Ln, c.si), info = open ? "Durak: " + here : "Sonraki durak: " + nx;
                 if (bseat != null) return new Act { text = $"{Ln.no} · {info} · E kalk", fn = BusStand };
                 if (deck == 0 && open && rx > .6f) return new Act { text = "E  in · " + here, fn = AlightBus };
+                if (deck == 0 && rz > 3.2f && rx < .15f) return new Act { text = $"E  direksiyona geç · {Ln.no} şoförü ol", fn = () => Shift.StartBus(this, c) };
                 if (deck == 0 && rz < -2.55f) return new Act { text = "E  merdivenden üst kata çık", fn = () => { deck = 1; rz = -2.3f; rx = -.2f; } };
                 if (deck == 1 && rz < -2.5f) return new Act { text = "E  merdivenden alt kata in", fn = () => { deck = 0; rz = -2.4f; rx = .2f; } };
                 var s = BusSeatNear(); if (s != null) return new Act { text = "E  boş koltuğa otur · " + info, fn = () => BusSit(s) };
@@ -176,7 +177,7 @@ namespace AsfaltSehir
             if (ms != "none" || inCar) return null;
             if (sit != null) return new Act { text = sit.bar + " · E kalk", fn = StandBar };
             {
-                var b = NearBus(); if (b != null) { var Ln = Traffic.BLINES[b.li]; return new Act { text = $"E  {Ln.no} otobüsüne bin · {Ln.dest} · {Fmt(BUSFARE)}", fn = () => BoardBus(b) }; }
+                var b = NearBus(); if (b != null) { var Ln = Traffic.BLINES[b.li]; return new Act { text = $"E  {Ln.no} otobüsüne bin · {Ln.dest} · {Fmt(BUSFARE)} · F şoför ol", fn = () => BoardBus(b) }; }
                 var S = NearStop(); if (S != null) return new Act { text = $"Otobüs durağı · {S.name} · {StopEta(S)}" };
             }
             var bs = Interiors.NearBarSeat(x, z); if (bs != null) return new Act { text = "E  otur · " + bs.bar, fn = () => SitBar(bs) };

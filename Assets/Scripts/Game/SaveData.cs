@@ -25,6 +25,8 @@ namespace AsfaltSehir
         // ayarlar (JS: save.set)
         public static float sens = 1;
         public static int snd = 1, shd = 1;
+        // radyo (Unity'ye özel): istasyon (0 kapalı) ve ses
+        public static int rad = 1; public static float rvol = .6f;
         // grafik (Unity'ye özel, Gfx): kalite 0–3 (2 = Yüksek), kare sınırı 0–4 (4 = VSync)
         public static int gq = 2, fps = 4;
 
@@ -58,6 +60,7 @@ namespace AsfaltSehir
             public int shirt = 0xffc928, hat, gl, hatOn, glOn;
             public List<string> props = new List<string>();
             public float sens = 1; public int snd = 1, shd = 1;
+            public int rad = 1; public float rvol = .6f;
             public int gq = 2, fps = 4;   // eski kayıtta yoksa bu varsayılanlar kalır
         }
 
@@ -74,12 +77,13 @@ namespace AsfaltSehir
             shirt = d.shirt; hat = d.hat; gl = d.gl; hatOn = d.hatOn; glOn = d.glOn;
             props.Clear(); if (d.props != null) props.AddRange(d.props);
             sens = d.sens > 0 ? d.sens : 1; snd = d.snd; shd = d.shd; gq = d.gq; fps = d.fps;
+            rad = Mathf.Clamp(d.rad, 0, Radio.Names.Length - 1); rvol = Mathf.Clamp01(d.rvol);
         }
 
         static Data Capture()
         {
             var d = new Data { m = m, n = n, sel = sel ?? "", motor = Up.motor, nitro = Up.nitro, grip = Up.grip,
-                shirt = shirt, hat = hat, gl = gl, hatOn = hatOn, glOn = glOn, sens = sens, snd = snd, shd = shd, gq = gq, fps = fps };
+                shirt = shirt, hat = hat, gl = gl, hatOn = hatOn, glOn = glOn, sens = sens, snd = snd, shd = shd, gq = gq, fps = fps, rad = rad, rvol = rvol };
             d.cars.AddRange(cars); d.props.AddRange(props);
             foreach (var kv in col) d.col.Add(new KV { k = kv.Key, v = kv.Value });
             return d;

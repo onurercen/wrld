@@ -661,7 +661,7 @@ namespace AsfaltSehir.EditorTools
                 var BF = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
                 Do(() =>
                 {
-                    System.IO.Directory.CreateDirectory(sd); Clock.tod = .4f; Teleport(8.5f, 27, 0, .35f, 8);
+                    System.IO.Directory.CreateDirectory(sd); Clock.tod = .4f; Save.rad = 0; Teleport(8.5f, 27, 0, .35f, 8);
                     int n = 0;
                     foreach (var f in typeof(Sfx).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
                     {
@@ -803,11 +803,143 @@ namespace AsfaltSehir.EditorTools
                 Do(() => { Stop($"70 m/s geçiş ({gz - 27:F0} m)"); Log($"bellek: {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB, Transform {Object.FindObjectsByType<Transform>().Length}, Renderer {Object.FindObjectsByType<MeshRenderer>().Length}, mesh {Resources.FindObjectsOfTypeAll<Mesh>().Length}, malzeme {Resources.FindObjectsOfTypeAll<Material>().Length}, ışık {Object.FindObjectsByType<Light>().Length}"); Clock.tod = 11f / 24; });
                 return;
             }
+            if (scen == "vardiyabus" || scen == "vardiyabus2" || scen == "vardiyaviraj" || scen == "vardiyatram")
+            {
+                void St(string tag) => Log($"VARDİYA {tag}: {Shift.mode} durak {(Shift.On ? Shift.GoalName : "-")} kalan {(Shift.On ? Shift.Remaining : 0):F0} m hattan {Shift.off:F1} m süre {Shift.legT:F0}/{Shift.legLim:F0} sarsıntı {Shift.bumps} yolcu {Shift.onboard} yapılan {Shift.stopsDone} para {Save.m} hız {Hud.Speed:F0} · '{(Shift.On ? Shift.Text() : "")}' · ipucu '{Pl.Interaction().text}' · mesaj '{Hud.ToastNow}' · rota {Gps.Path.Count}");
+                Do(() => Save.m = 500);
+                if (scen != "vardiyatram")
+                {
+                    Car b = null; Traffic.BusLine R = null; float maxOff = 0;
+                    // otomatik sürücü: hattın 9 m ilerisine yönel, viraj ve durakta yavaşla
+                    void Auto()
+                    {
+                        if (!Shift.BusOn) return;
+                        var p = Traffic.BusPos(R, Shift.prog + 8); float a = Mathf.Atan2(p.x - b.x, p.y - b.z), e = Mathf.Atan2(Mathf.Sin(a - b.h), Mathf.Cos(a - b.h)), d = Shift.Remaining, v = 13;
+                        var q = Traffic.BusPos(R, Shift.prog + 22) - Traffic.BusPos(R, Shift.prog + 18); float tn = Mathf.Abs(Mathf.DeltaAngle(b.h * Mathf.Rad2Deg, Mathf.Atan2(q.x, q.y) * Mathf.Rad2Deg));
+                        if (tn > 15 || Mathf.Abs(e) > .2f) v = 5; v = Mathf.Min(v, Mathf.Sqrt(2 * 4 * Mathf.Max(0, d - .5f))); if (d < 1 || d > R.L - 6) v = 0;
+                        foreach (var o in Cars.all) { if (o == b || o.ghost > 0) continue; float rx = o.x - b.x, rz = o.z - b.z, al = rx * b.dx + rz * b.dz; if (al > 0 && al < 13 && Mathf.Abs(rx * b.dz - rz * b.dx) < 2.4f) v = 0; }
+                        GameInput.ForceMove = new Vector2(Mathf.Clamp(-e * 3, -1, 1), b.v < v - .3f ? 1 : b.v > v + .3f ? -1 : 0); maxOff = Mathf.Max(maxOff, Shift.off);
+                    }
+                    if (scen == "vardiyaviraj")
+                    {   // köşe dönüşü: üç hatta, içinde viraj olan en kısa etap baştan sona sürülür
+                        foreach (int li in new[] { 0, 1, 3 })
+                        {
+                            Do(() =>
+                            {
+                                b = Traffic.buses.Find(c => c.li == li); R = Traffic.BLINES[li]; int n = R.stopS.Length, bk = 0; float bl = 1e9f; int bc = 0;
+                                for (int k = 0; k < n; k++) { float len = CityMath.Mod(R.stopS[(k + 1) % n] - R.stopS[k], R.L); int cv = 0; for (int q = 0; q < R.slow.Length; q += 2) if (CityMath.Mod(R.slow[q] - R.stopS[k], R.L) < len) cv++; if (cv > 0 && len < bl) { bl = len; bk = k; bc = cv; } }
+                                b.s = R.stopS[bk] + 1; b.si = (bk + 1) % n; b.dw = 0; b.sp = 0; var p = Traffic.BusPos(R, b.s); var q1 = Traffic.BusPos(R, b.s + 2) - p; b.x = p.x; b.z = p.y; b.h = Mathf.Atan2(q1.x, q1.y);
+                                Teleport(b.x, b.z, 0, .3f, 8); maxOff = 0; Shift.StartBus(Pl, b); Log($"hat {R.no}: etap {bl:F0} m, viraj noktası {bc}");
+                            }, .3f);
+                            Until("etap " + li, () => { Auto(); return Shift.stopsDone >= 1; }, 110); Do(() => { GameInput.ForceMove = null; St("viraj etabı"); Log($"en çok sapma {maxOff:F1} m"); Shift.End(Pl); }, .3f);
+                        }
+                        return;
+                    }
+                    Do(() => { b = Traffic.buses[0]; R = Traffic.BLINES[b.li]; b.s = CityMath.Mod(R.stopS[b.si] - 12, R.L); var p0 = Traffic.BusPos(R, b.s); b.x = p0.x; b.z = p0.y; Teleport(b.x, b.z, 0, .3f, 8); Pl.x += 6; }, .5f);
+                    Until("otobüs durakta", () => { Pl.x = b.x + 9 * Mathf.Cos(b.h); Pl.z = b.z - 9 * Mathf.Sin(b.h); return b.dw > 3; }, 60);
+                    Do(() => { float s = Mathf.Sin(b.h), k = Mathf.Cos(b.h); Pl.x = b.x + 2.6f * k + 4 * s; Pl.z = b.z - 2.6f * s + 4 * k; }, .2f);
+                    Do(() => { St("durakta"); Shift.TryStart(Pl); St("başladı"); }, .4f); Shot("vb_basla");
+                    if (scen == "vardiyabus") {
+                    Until("1. durak", () => { Auto(); return Shift.stopsDone >= 1; }, 75); Do(() => { GameInput.ForceMove = null; St("yolcu"); Log($"en çok sapma {maxOff:F1} m"); }, .9f);
+                    Shot("vb_yolcu"); Until("kalkış", () => Shift.doorT <= 0, 9);
+                    Until("yolda", () => { Auto(); return Shift.legT > 6; }, 10); Shot("vb_yolda", .1f);
+                    Until("2. durak", () => { Auto(); return Shift.stopsDone >= 2; }, 75); Do(() => St("2. durak")); Until("kalkış 2", () => Shift.doorT <= 0, 9);
+                    Do(() => Object.FindAnyObjectByType<CityMap>().OpenMap(), 1); Shot("vb_harita"); Do(() => Object.FindAnyObjectByType<CityMap>().CloseMap(), .2f);
+                    // çarpma: önündeki park etmiş arabaya
+                    Car wall = null; Do(() => { wall = Car.Make("sehir"); wall.ai = false; wall.parked = true; wall.x = b.x + b.dx * 30; wall.z = b.z + b.dz * 30; Cars.Add(wall); GameInput.ForceMove = new Vector2(0, 1); });
+                    Until("çarpma", () => Shift.bumps > 0, 10); Do(() => { GameInput.ForceMove = null; St("çarptı"); Cars.Remove(wall); });
+                    return; }
+                    // durağı kaçır: hattın üstünde durağın 30 m ötesine
+                    Do(() => { float s = R.stopS[Shift.target] + 30; var p = Traffic.BusPos(R, s); Shift.prog = CityMath.Mod(s - 5, R.L); b.x = p.x; b.z = p.y; var q = Traffic.BusPos(R, s + 2) - p; b.h = Mathf.Atan2(q.x, q.y); }, .4f);
+                    Do(() => { St("kaçırdı"); b.v = 0; }, .1f);
+                    Do(() => { Pl.Interaction().fn?.Invoke(); St("bitti"); Log($"otobüs hatta: ai {b.ai} s {b.s:F0} si {b.si} dw {b.dw:F1} oyuncu {Vector2.Distance(new Vector2(Pl.x, Pl.z), new Vector2(b.x, b.z)):F1} m ötede"); }, .6f); Shot("vb_bitti");
+                    float s1 = 0; Do(() => s1 = b.s, 6); Do(() => Log($"yapay zekâ sürüyor: {CityMath.Mod(b.s - s1 + 5, R.L) - 5:F0} m, hız {b.sp:F1}"));
+                    // hattan uzakta bırak, geri bin, yine bırak, uzaklaş
+                    Do(() => { Shift.StartBus(Pl, b); b.x += 64; b.z += 3; b.v = 0; }, .5f); Do(() => { St("hattan uzak"); Shift.End(Pl); Log($"bırakıldı: ai {b.ai} ipucu '{Pl.Interaction().text}'"); Pl.Interaction().fn?.Invoke(); St("geri bindi"); Shift.End(Pl); Teleport(8.5f, 1027, 0, .3f, 8); }, .5f);
+                    Do(() => Log($"uzaklaşınca: ai {b.ai} parked {b.parked}"));
+                    // içeriden: otobüse bin, öne yürü
+                    Do(() => { Pl.BoardBus(b); Pl.rx = 0; Pl.rz = 4.2f; }, .3f); Do(() => { Log("içeride önde: " + Pl.Interaction().text); Pl.Interaction().fn?.Invoke(); }, .4f); Do(() => { St("içeriden başladı"); Shift.bus.v = 0; Pl.ExitCar(); St("ExitCar"); Log($"görev {Mission.stage} ms {Pl.ms} arabada {Pl.inCar}"); });
+                }
+                else
+                {
+                    Tramlink T = null; Tramlink.Unit u = null; float vm = 14; bool warned = false;
+                    void Auto() { if (!Shift.TramOn) return; float d = Shift.Remaining, v = Mathf.Min(vm, Mathf.Sqrt(2 * 2.6f * Mathf.Max(0, d - .5f))); warned |= T.CurveAhead(u); if (T.CurveAhead(u) && vm < 15) v = 5; if (d < 1 || d > T.L - 4) v = 0; GameInput.ForceMove = new Vector2(0, u.sp < v - .2f ? 1 : u.sp > v + .2f ? -1 : 0); }
+                    Do(() => { T = Tramlink.I; u = T.units[0]; u.s = CityMath.Mod(T.StopLead(u.si) - 15, T.L); Teleport(u.Mid.x, u.Mid.z, 0, .3f, 9); }, .3f);
+                    Until("tramvay durakta", () => { var st = T.StopOf(u, true); if (u.dw <= 0) { Pl.x = st.p.x; Pl.z = st.p.y; } return u.dw > 3 && u.door > .9f; }, 70);
+                    Do(() => { var st = T.StopOf(u, false); Pl.x = st.p.x; Pl.z = st.p.y; St("peronda"); Shift.TryStart(Pl); St("başladı"); }, .5f); Shot("vt_basla");
+                    Until("yolda", () => { Auto(); return u.sp > 9; }, 12); Do(() => St("yolda")); Shot("vt_yolda", .1f);
+                    Until("1. durak", () => { Auto(); return Shift.stopsDone >= 1; }, 80); Do(() => { GameInput.ForceMove = null; }, 1.3f); Do(() => { St("yolcu"); Log($"kapı {u.door:F2} viraj uyarısı {warned}"); var st = T.StopOf(u, false); FreeCam(st.p.x + st.d.x * 11 + st.side.x * 1.5f, 3, st.p.y + st.d.y * 11 + st.side.y * 1.5f, u.Mid.x, 1.5f, u.Mid.z); }, .1f);
+                    Shot("vt_yolcu", .1f); Do(() => Rig.enabled = true); Until("kalkış", () => Shift.doorT <= 0, 9);
+                    Do(() => { St("kalktı"); u.s = T.StopLead(Shift.target) + 1; u.sp = 14; }, 1); Do(() => { St("kaçırdı"); vm = 15; });
+                    // virajın 25 m önüne tam hızla koy: tek savrulma cezası beklenir
+                    Do(() => { float s = u.s; u.sp = 7.5f; for (int k = 0; k < 4000 && T.CurveNear(u); k++) u.s = CityMath.Mod(u.s + 1, T.L); for (int k = 0; k < 4000 && !T.CurveNear(u); k++) u.s = CityMath.Mod(u.s + 1, T.L); u.sp = 13; Shift.bumps = 0; GameInput.ForceMove = new Vector2(0, 1); Log($"viraj önü s {s:F0} → {u.s:F0}"); }, 1);
+                    Do(() => St("viraja giriyor")); Until("savrulma", () => Shift.bumps > 0, 8); Do(() => { }, 1.5f); Do(() => { St("savruldu"); Log($"ceza sayısı {Shift.bumps} (beklenen 1)"); });
+                    Do(() => GameInput.ForceMove = new Vector2(0, -1), 5); Do(() => { GameInput.ForceMove = null; St("durdu"); Pl.Interaction().fn?.Invoke(); St("bitti"); Log($"sürücüsüz: {!u.drv} oyuncu {Vector2.Distance(new Vector2(Pl.x, Pl.z), new Vector2(u.Mid.x, u.Mid.z)):F1} m ötede ms {Pl.ms}"); }, .5f); Shot("vt_bitti");
+                    float s1 = 0; Do(() => s1 = u.s, 6); Do(() => Log($"yapay zekâ sürüyor: {CityMath.Mod(u.s - s1, T.L):F0} m, dw {u.dw:F1}"));
+                }
+                return;
+            }
+            if (scen == "gorev")
+            {   // görev türleri: simge yapıya yolculuk, kurye (teslim + gecikme), VIP (yumuşak, çarpma, inme)
+                Car C = null; float m0 = 0;
+                void Put(float x, float z) { C.x = x; C.z = z; C.v = 0; C.sp = 0; Pl.x = x; Pl.z = z; ChunkManager.I.UpdateChunks(x, z, 200); }
+                void St(string tag) => Log($"GÖREV {tag}: aşama {Mission.stage} tür {Mission.kind} ({Mission.x:F0},{Mission.z:F0}) yol {Mission.dist:F0} m süre {Mission.lim} konfor {Mission.comfort:F0} para {Save.m} · '{Mission.Text(Pl)}' · rota {Gps.Path.Count} nokta {Gps.Length:F0} m · mesaj '{Hud.ToastNow}'");
+                void Next(Mission.Kind k, string shot)
+                {
+                    Do(() => { Mission.Force = k; Mission.cool = 0; }); Until("teklif " + k, () => Mission.stage == 1, 5);
+                    Do(() => { St("teklif"); m0 = Save.m; Put(Mission.x - 3, Mission.z + 22); FreeCam(Mission.x + 8, 4, Mission.z + 8, Mission.x, 1, Mission.z); }, 1); Shot(shot);
+                    Do(() => { Rig.enabled = true; Put(Mission.x, Mission.z); }); Until("alındı " + k, () => Mission.stage == 2, 3);
+                    Do(() => { }, .5f); Do(() => St("bindi"));
+                }
+                void Drop() { Do(() => Put(Mission.x, Mission.z), .6f); Do(() => { St("bırakıldı"); Log($"kazanç {Save.m - m0}"); }); }
+                Do(() =>
+                {
+                    int bad = 0; float far = 0; var L = Mission.Places; string names = "";
+                    foreach (var (n, p) in L) { names += n + "; "; if (Gps.RoadLength(8, 32, p.x, p.y) <= 0) { bad++; Log("rota yok: " + n); } far = Mathf.Max(far, Gps.Length); }
+                    Log($"yerler: {L.Count}, rotasız {bad}: {names}");
+                    C = Cars.all.Find(c => c.taxi); Pl.EnterCar(C);
+                }, .5f);
+                Next(Mission.Kind.Place, "gorev_yer");
+                Shot("gorev_yer_rota"); Do(() => Object.FindAnyObjectByType<CityMap>().OpenMap(), 1); Shot("gorev_yer_harita"); Do(() => Object.FindAnyObjectByType<CityMap>().CloseMap(), .3f);
+                Drop(); Shot("gorev_yer_varis");
+                Next(Mission.Kind.Parcel, "gorev_kurye"); Drop();
+                Next(Mission.Kind.Parcel, "gorev_kurye2"); Do(() => Mission.t = Mission.lim + .1f, .3f); Do(() => { St("gecikti"); Log($"kazanç {Save.m - m0}"); });
+                Next(Mission.Kind.Vip, "gorev_vip"); Drop();
+                Next(Mission.Kind.Vip, "gorev_vip2");
+                Do(() => GameInput.ForceMove = new Vector2(0, 1), 1.2f); Do(() => { St("gaz"); GameInput.ForceMove = new Vector2(0, -1); }, .6f);
+                Do(() => { St("sert fren"); GameInput.ForceMove = null; Mission.OnCrash(20); St("çarpma"); }, .1f);
+                Do(() => { Mission.OnCrash(30); Mission.OnCrash(30); }, .3f); Do(() => { St("VIP indi mi"); });
+                Next(Mission.Kind.Parcel, "gorev_kurye3"); Do(() => { Pl.ExitCar(); St("arabadan inildi"); Mission.Force = null; }, .3f);
+                return;
+            }
+            if (scen == "radyo")
+            {   // her istasyondan iki şarkı WAV; oyunda istasyon değiştirme, inme/binme, şarkı sonu
+                var R = Radio.I;
+                Do(() =>
+                {
+                    for (int k = 1; k < Radio.Names.Length; k++) for (int q = 0; q < 2; q++)
+                    {
+                        var sw = System.Diagnostics.Stopwatch.StartNew(); var d = RadioSynth.Song(k, 1000 * k + q); long ms = sw.ElapsedMilliseconds;
+                        float pk = 0; double sq = 0; int nan = 0; foreach (var v in d) { if (float.IsNaN(v)) nan++; pk = Mathf.Max(pk, Mathf.Abs(v)); sq += v * v; }
+                        Log($"RADYO {Radio.Names[k]} #{q}: {d.Length / (float)RadioSynth.SR:F1} sn, {ms} ms, tepe {pk:F2}, rms {System.Math.Sqrt(sq / d.Length):F3}, NaN {nan}");
+                        Sfx.WriteWav(System.IO.Path.Combine(dir, $"radyo_{k}_{q}.wav"), d, 1, RadioSynth.SR);
+                    }
+                    R = Radio.I; Log("yaya: " + R.State()); Pl.EnterCar(Cars.all.Find(c => c.taxi));
+                }, .1f);
+                Until("çalıyor", () => R.State().Contains("çalıyor True"), 30);
+                Do(() => { }, 1.5f); Do(() => Log("arabada: " + R.State() + " · " + Radio.Label)); Shot("radyo_etiket", .1f);
+                for (int k = 0; k < 3; k++) { Do(() => Radio.Step(1), .1f); Until("istasyon", () => R.State().Contains("çalıyor True"), 30); Do(() => { }, 1); Do(() => Log("değişti: " + R.State() + " · " + Radio.Label)); }
+                Do(() => Radio.Step(1), .5f); Do(() => Log("kapalı: " + R.State() + " · " + Radio.Label)); Do(() => Radio.Step(1), 1); Do(() => Log("başa döndü (şarkı ilerlemiş olmalı): " + R.State()));
+                Do(() => Pl.ExitCar(), 3); Do(() => { Log("indi: " + R.State()); Pl.EnterCar(Cars.all.Find(c => c.taxi)); }, 1); Do(() => Log("yeniden bindi (≈+4 sn): " + R.State()));
+                Do(() => { var s = R.GetComponent<AudioSource>(); s.time = s.clip.length - .5f; }, 2.5f); Do(() => Log("şarkı bitti, yenisi: " + R.State()));
+                Do(() => PauseMenu.Show(), 1); Do(() => Log("duraklatıldı: " + R.State())); Shot("radyo_duraklat"); Do(() => PauseMenu.Hide(), 1); Do(() => Log("devam: " + R.State()));
+                return;
+            }
             if (scen == "taksi")
             {
                 Car C = null; float m0 = 0;
                 void Put(float x, float z) { C.x = x; C.z = z; C.v = 0; C.sp = 0; ChunkManager.I.UpdateChunks(x, z, 200); }
-                Do(() => { C = Cars.all.Find(c => c.taxi); m0 = Save.m; Pl.EnterCar(C); Log($"taksiye binildi: {Pl.inCar}"); }, 2.5f);
+                Do(() => { Mission.Force = Mission.Kind.Taxi; C = Cars.all.Find(c => c.taxi); m0 = Save.m; Pl.EnterCar(C); Log($"taksiye binildi: {Pl.inCar}"); }, 2.5f);
                 Do(() => Log($"görev: aşama {Mission.stage} ({Mission.x:F0},{Mission.z:F0}) · {Mission.Text(Pl)}"), .2f);
                 Do(() => { Put(Mission.x - 3, Mission.z + 22); }, 1.5f);
                 Shot("taksi_yolcu");

@@ -28,10 +28,10 @@ namespace AsfaltSehir
         CanvasScaler scaler;
         PlayerController pl; CameraRig rig; CityMap map;
 
-        Pill money, trips, buffs, mission, hint, clock, wp, prompt, speed, toast;
+        Pill money, trips, buffs, mission, hint, clock, wp, prompt, speed, radio, toast;
         RectTransform arrow, nitroBar, nitroFill, kLbl, touch, knob;
         RawImage mini; GameObject pauseBtn, overlay; Text ovTitle, ovSub, jumpLbl;
-        Image jumpIn, jumpRim, nosIn, nosRim; GameObject nosBtn;
+        Image jumpIn, jumpRim, nosIn, nosRim; GameObject nosBtn, radBtn;
         RectTransform speedRT;
         float lastMoney = float.NaN; int lastTrips = -1;
 
@@ -61,7 +61,7 @@ namespace AsfaltSehir
             var ai = arrow.gameObject.AddComponent<Image>(); ai.sprite = arrowSp; ai.raycastTarget = false;
             var le = arrow.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = 22;
             hint = MkPill(tc, 14, Ink);
-            hint.Set("Tıkla: fareyi kilitle · WASD yürü/sür · Shift koş/nitro · Space zıpla/el freni · E bin/in · C arabanı çağır · M harita");
+            hint.Set("Tıkla: fareyi kilitle · WASD yürü/sür · Shift koş/nitro · Space zıpla/el freni · E bin/in · F otobüs/tramvay sür · C arabanı çağır · R radyo · M harita");
 
             // sağ üst: mini harita, altında saat, waypoint, Duraklat
             var mr = RT("mini harita", root); Place(mr, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -14)); mr.sizeDelta = new Vector2(CityMap.MINI, CityMap.MINI);
@@ -82,6 +82,7 @@ namespace AsfaltSehir
             // alt: etkileşim ipucu; sağ alt: hız ve nitro
             prompt = MkPill(root, 14, Ink); Place((RectTransform)prompt.go.transform, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 60));
             speed = MkPill(root, 30, Ink); speedRT = (RectTransform)speed.go.transform; Place(speedRT, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-14, 16));
+            radio = MkPill(root, 14, Ink); Place((RectTransform)radio.go.transform, new Vector2(1, 0), new Vector2(1, 0), Vector2.zero);
             nitroBar = RT("nitro", root); Place(nitroBar, new Vector2(1, 0), new Vector2(1, 0), Vector2.zero); nitroBar.sizeDelta = new Vector2(140, 10);
             nitroBar.gameObject.AddComponent<Image>().color = Color.black;
             nitroFill = RT("dolu", nitroBar); nitroFill.anchorMin = Vector2.zero; nitroFill.anchorMax = new Vector2(0, 1); nitroFill.pivot = new Vector2(0, .5f); nitroFill.sizeDelta = new Vector2(140, 0);
@@ -98,6 +99,8 @@ namespace AsfaltSehir
             Btn(TouchControls.Btn.Act, "E", new Color(1, .79f, .16f, .75f), Ct.Hex(0x1d1600), out _, out _, out _);
             Btn(TouchControls.Btn.Map, "Harita", new Color(.055f, .067f, .086f, .75f), Ink, out _, out _, out _);
             nosBtn = Btn(TouchControls.Btn.Nos, "Nitro", new Color(.31f, .63f, 1, .8f), Ct.Hex(0x1d1600), out nosRim, out nosIn, out _);
+
+            radBtn = Btn(TouchControls.Btn.Radio, "Radyo", new Color(.055f, .067f, .086f, .75f), Ink, out _, out _, out _);
 
             toast = MkPill(root, 16, Ink); Place((RectTransform)toast.go.transform, new Vector2(.5f, .7f), new Vector2(.5f, 1), Vector2.zero);
             { var tc2 = toast.go.AddComponent<Canvas>(); tc2.overrideSorting = true; tc2.sortingOrder = 20; }   // pencerelerin (MenuUI, 10) üstünde
@@ -127,7 +130,7 @@ namespace AsfaltSehir
             if (overlay.activeSelf != ovOn) overlay.SetActive(ovOn);
             if (ovOn) { ovTitle.text = Hud.OverlayTitle; ovSub.text = Hud.OverlaySub; }
 
-            var mt = pl && !ovOn ? Mission.Text(pl) : null;
+            var mt = pl && !ovOn ? (Shift.On ? Shift.Text() : Mission.Text(pl)) : null;
             mission.Show(mt != null);
             if (mt != null) { mission.Set(mt); arrow.localEulerAngles = new Vector3(0, 0, -Mission.ArrowAngle(pl, rig ? rig.yaw : 0) * Mathf.Rad2Deg); }
             hint.Show(!ovOn && Cursor.lockState != CursorLockMode.Locked && Hud.Menu == null && !PauseMenu.Open && !touchOn);
@@ -143,7 +146,7 @@ namespace AsfaltSehir
             bool pb = !Hud.Busy && Cursor.lockState != CursorLockMode.Locked; if (pauseBtn.activeSelf != pb) pauseBtn.SetActive(pb);
 
             prompt.Show(!string.IsNullOrEmpty(Hud.Prompt)); if (!string.IsNullOrEmpty(Hud.Prompt)) prompt.Set(Hud.Prompt);
-            bool car = pl && pl.inCar; speed.Show(car);
+            bool car = pl && pl.Driving; speed.Show(car);
             float bot = touchOn ? 270 : 16;   // JS: .touch #drive{bottom:270px}
             if (car)
             {
@@ -152,6 +155,9 @@ namespace AsfaltSehir
                 if (nb) { nitroBar.anchoredPosition = new Vector2(-14, bot + speedRT.rect.height + 6); nitroFill.sizeDelta = new Vector2(140 * Mathf.Clamp01(Hud.Nitro), 0); }
             }
             else if (nitroBar.gameObject.activeSelf) nitroBar.gameObject.SetActive(false);
+
+            var rl = Radio.Label; radio.Show(rl != null);
+            if (rl != null) { radio.Set(rl); ((RectTransform)radio.go.transform).anchoredPosition = new Vector2(-14, bot + speedRT.rect.height + 24); }
 
             var ts = Hud.ToastNow; bool tOn = ts != null;
             toast.Show(tOn);
@@ -173,6 +179,7 @@ namespace AsfaltSehir
                 knob.anchoredPosition = TouchControls.Joy * TouchControls.KnobMax;
                 jumpLbl.text = TouchControls.OnFoot ? "Zıpla" : "Fren";
                 Press(jumpRim, jumpIn, new Color(1, .79f, .16f, .75f), TouchControls.JumpHeld);
+                if (radBtn.activeSelf != car) radBtn.SetActive(car);
                 bool ns = TouchControls.NosShown; if (nosBtn.activeSelf != ns) nosBtn.SetActive(ns);
                 if (ns) Press(nosRim, nosIn, new Color(.31f, .63f, 1, .8f), TouchControls.Nos);
             }
@@ -229,7 +236,7 @@ namespace AsfaltSehir
         GameObject Btn(TouchControls.Btn b, string label, Color fill, Color ink, out Image rim, out Image inner, out Text lbl)
         {
             float r = 0, bt = 0;   // JS CSS: right / bottom
-            switch (b) { case TouchControls.Btn.Jump: r = 26; bt = 110; break; case TouchControls.Btn.Act: r = 100; bt = 40; break; case TouchControls.Btn.Map: r = 26; bt = 190; break; case TouchControls.Btn.Nos: r = 100; bt = 120; break; }
+            switch (b) { case TouchControls.Btn.Jump: r = 26; bt = 110; break; case TouchControls.Btn.Act: r = 100; bt = 40; break; case TouchControls.Btn.Map: r = 26; bt = 190; break; case TouchControls.Btn.Nos: r = 100; bt = 120; break; case TouchControls.Btn.Radio: r = 100; bt = 194; break; }
             var rt = RT(label, touch); Place(rt, new Vector2(1, 0), new Vector2(.5f, .5f), new Vector2(-(r + TouchControls.BtnR), bt + TouchControls.BtnR));
             rt.sizeDelta = new Vector2(64, 64);
             rim = Disc(rt, 64, new Color(1, 1, 1, .3f)); inner = Disc(rt, 60, fill);

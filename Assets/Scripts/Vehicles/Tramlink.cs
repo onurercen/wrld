@@ -26,7 +26,7 @@ namespace AsfaltSehir
         const float TURNPEN = 4 * B;
 
         public class Stop { public string name, dest; public float s; public Vector2 p, d, side; public bool term; }
-        public class Unit { public Car[] cars = new Car[3]; public float s, sp, dw, wait, ghost, door, dwT; public int si, cur; public readonly List<(Transform m, int k, int sd, float dz, int lf)> leaves = new List<(Transform, int, int, float, int)>(); public Car Lead => cars[0]; public Car Mid => cars[1]; }
+        public class Unit { public Car[] cars = new Car[3]; public bool drv; public float s, sp, dw, wait, ghost, door, dwT; public int si, cur; public readonly List<(Transform m, int k, int sd, float dz, int lf)> leaves = new List<(Transform, int, int, float, int)>(); public Car Lead => cars[0]; public Car Mid => cars[1]; }
 
         public readonly List<Vector2> P = new List<Vector2>();      // şerit ekseni, kapalı
         float[] cum; public float L;
@@ -423,6 +423,7 @@ namespace AsfaltSehir
 
         void Step(Unit T, float dt)
         {
+            if (T.drv) { Drive(T, dt); Place(T); Doors(T, dt); return; }
             bool me = pl && pl.ms == "tram" && pl.tram == T; int ns = stops.Count;
             if (T.dw > 0)
             {
@@ -455,6 +456,33 @@ namespace AsfaltSehir
             }
             Place(T);
             Doors(T, dt);
+        }
+
+        // ---------- oyuncu vatmanken (Game/Shift.cs) ----------
+        const float CURVEMAX = 7;
+        /// <summary>Tramvay virajda mı (gövdelerden biri yayda) ya da gap metre içinde viraj var mı.</summary>
+        bool InCurve(Unit T, float gap) { foreach (var (sq, _) in slow) { float dq = Mod(sq - T.s, L); if (dq > L - 2 * SEC || dq < gap) return true; } return false; }
+        /// <summary>Bu hızla girilirse savrulacak viraj yaklaşıyor.</summary>
+        public bool CurveAhead(Unit T) => T.sp > CURVEMAX && InCurve(T, 10 + (T.sp * T.sp - CURVEMAX * CURVEMAX) / 5);
+        /// <summary>40 m içinde ya da altında viraj var (gösterge: hız sınırı).</summary>
+        public bool CurveNear(Unit T) => InCurve(T, 40);
+        float skidT;   // aynı virajda tek ceza
+        /// <summary>Gaz/fren; geri gitmez. Öndeki araca otomatik imdat freni (4 sn takılınca hayalet geçiş). Virajda 25 km/h üstü sarsar.</summary>
+        void Drive(Unit T, float dt)
+        {
+            float iy = GameInput.Move(out _).y;
+            if (Shift.doorT > 0) { T.dw = Mathf.Max(.01f, T.dw - dt); T.sp = 0; }   // kalkışı Shift.Depart verir
+            else
+            {
+                T.dw = 0; var lead = T.Lead; bool bl = false;
+                foreach (var o in Cars.all) if (o != T.cars[0] && o != T.cars[1] && o != T.cars[2] && Ahead(lead, o.x, o.z, 8.5f + T.sp * T.sp / 16)) { bl = true; break; }
+                if (T.ghost > 0) { T.ghost -= dt; bl = false; } else if (bl && T.sp < .1f && iy > 0) { if ((T.wait += dt) > 4) { T.ghost = 2.5f; T.wait = 0; } } else T.wait = 0;
+                float a = bl ? -9 : GameInput.Jump ? -6 : iy > .1f ? 2 * iy : iy < -.1f ? 3.5f * iy : -.25f;
+                T.sp = Clamp(T.sp + a * dt, 0, 15); T.s = Mod(T.s + T.sp * dt, L);
+                bool inC = InCurve(T, 0); if (!inC) skidT = Mathf.Max(0, skidT - dt);
+                if (inC && T.sp > CURVEMAX + .5f && skidT <= 0) { skidT = 1.5f; pl.shake = .4f; Shift.Bump("Viraj! Yolcular savruldu"); }
+            }
+            Hud.Speed = T.sp * 3.6f; Hud.Nitro = -1;
         }
 
         /// <summary>Kapılar: durduktan .6 sn sonra peron yanındakiler açılır, kalkıştan 1.6 sn önce kapanır.</summary>

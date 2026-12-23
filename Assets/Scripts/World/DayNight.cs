@@ -136,10 +136,10 @@ namespace AsfaltSehir
         /// <summary>Unity'ye özel: oyuncu kendi arabasındayken gece far ışığı.</summary>
         void CarLight()
         {
-            var c = pl && pl.inCar ? pl.pcar : null;
+            var c = pl && pl.inCar ? pl.pcar : Shift.TramOn ? Shift.tram.Lead : null;
             if (c == null || Night < .05f) { carLight.enabled = false; return; }
-            float fx = Mathf.Sin(c.h), fz = Mathf.Cos(c.h);
-            carLight.transform.position = Ct.W(c.x + fx * 2.4f, 1, c.z + fz * 2.4f);
+            float fx = Mathf.Sin(c.h), fz = Mathf.Cos(c.h), nose = c.bl ? 5.7f : 2.4f;
+            carLight.transform.position = Ct.W(c.x + fx * nose, c.bl ? 1.4f : 1, c.z + fz * nose);
             carLight.transform.rotation = Quaternion.LookRotation(Ct.W(fx, -.2f, fz));
             carLight.intensity = 4f * Night; carLight.enabled = true;
         }

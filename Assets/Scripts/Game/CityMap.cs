@@ -134,6 +134,8 @@ namespace AsfaltSehir
         internal void ClickAt(float px, float py, float w, float h) => Waypoint.Set(cx + (px - w / 2) / s, cz + (py - h / 2) / s, 16 / s, PX, PZ);
 
         static readonly Regex WaterLab = new Regex("^(Thames|North Dock|South Dock|Regent's Canal)$");
+        /// <summary>Etiket bir semt ya da su mu (binası/kapısı olan bir yer değil).</summary>
+        public static bool IsArea(string n) => WaterLab.IsMatch(n) || AreaLab.IsMatch(n) || n == "Roehampton" || n == "Wimbledon";
         static readonly Regex AreaLab = new Regex("^(Chelsea|Battersea|Fulham|Putney|Barnes|Lambeth|Isle of Dogs|Greenwich|Rotherhithe|Limehouse|Greenwich Peninsula|Brixton|Stockwell|Clapham|Croydon|Streatham|Thornton Heath|Brentford|Norwood|Selhurst|Norbury|Beckenham|Wandsworth|Camberwell|Peckham|Dulwich|Lewisham|Brockley)$");
         static readonly Color OL = new Color(0, 0, 0, .72f);
         static readonly Dictionary<string, Color> HC = new Dictionary<string, Color>();
@@ -250,12 +252,12 @@ namespace AsfaltSehir
             }
 
             // GPS rotası (pembe; koyu kenarlı): oyuncudan waypoint'e en kısa yol
-            if (Waypoint.Has && Gps.Path.Count > 1)
+            if (Gps.Path.Count > 1)   // görev rotası yeşil
             {
                 float lw = Mathf.Max(3.2f * dpr, RW * 1.1f * s);
                 g.Round = true;
-                g.Stroke = H("#6b0f45"); g.LineWidth = lw + 2 * dpr; StrokePoly(Gps.Path, RW);
-                g.Stroke = H("#ff4fb0"); g.LineWidth = lw; StrokePoly(Gps.Path, RW);
+                g.Stroke = H(Gps.ForMission ? "#0d5a2c" : "#6b0f45"); g.LineWidth = lw + 2 * dpr; StrokePoly(Gps.Path, RW);
+                g.Stroke = H(Gps.ForMission ? "#3ee07a" : "#ff4fb0"); g.LineWidth = lw; StrokePoly(Gps.Path, RW);
             }
 
             // simge yapı ve semt etiketleri
@@ -316,18 +318,18 @@ namespace AsfaltSehir
                 g.BeginPath(); g.MoveTo(q.x, q.y - u6); g.LineTo(q.x + u6, q.y); g.LineTo(q.x, q.y + u6); g.LineTo(q.x - u6, q.y); g.ClosePath(); g.FillPath(); g.StrokePath();
                 if (big) Lab("Araban", q.x + 9, q.y, H("#bfeaff"));
             }
-            if (Mission.stage != 0)
+            if (Mission.stage != 0 || Shift.On)
             {   // görev: yolcu (sarı) / varış (yeşil); mini haritada kenara, büyükte tuvale yapışır
-                var q = Q(Mission.x, Mission.z);
+                var q = Shift.On ? Q(Shift.Goal.x, Shift.Goal.y) : Q(Mission.x, Mission.z);
                 if (!big)
                 {
                     float ddx = q.x - (ox + W / 2), ddz = q.y - (oy + Hh / 2), l = Mathf.Sqrt(ddx * ddx + ddz * ddz), lim = W / 2 - 8 * dpr;
                     if (l > lim) q = new Vector2(ox + W / 2 + ddx / l * lim, oy + Hh / 2 + ddz / l * lim);
                 }
                 else q = new Vector2(Clamp(q.x, ox + 10, ox + W - 10), Clamp(q.y, oy + 10, oy + Hh - 10));
-                g.Fill = Mission.stage == 1 ? H("#ffc928") : H("#3ee07a"); g.Stroke = Color.black; g.LineWidth = dpr;
+                g.Fill = Mission.stage == 1 && !Shift.On ? H("#ffc928") : H("#3ee07a"); g.Stroke = Color.black; g.LineWidth = dpr;
                 g.BeginPath(); g.Arc(q.x, q.y, 7 * dpr, 0, 7); g.FillPath(); g.StrokePath();
-                if (big) Lab(Mission.stage == 1 ? "Yolcu" : "Varış", q.x + 10, q.y, Color.white);
+                if (big) Lab(Shift.On ? Shift.GoalName : Mission.MapLabel, q.x + 10, q.y, Color.white);
             }
             var pp = Q(PX, PZ);
             if (Waypoint.Has)

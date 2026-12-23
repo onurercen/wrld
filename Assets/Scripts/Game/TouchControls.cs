@@ -34,19 +34,19 @@ namespace AsfaltSehir
         // ---------- yerleşim (GUI koordinatı: sol üst köşe 0, y aşağı) ----------
         public static Vector2 JoyCenter => new Vector2((24 + 60) * S, Screen.height - (40 + 60) * S);
         public const float JoyR = 60, KnobMax = 45, BtnR = 32;
-        public enum Btn { None, Jump, Act, Map, Nos }
+        public enum Btn { None, Jump, Act, Map, Nos, Radio }
         /// <summary>Düğme merkezi (JS: right/bottom CSS değerleri, 64 px daire).</summary>
         public static Vector2 BtnCenter(Btn b)
         {
             float r = 0, bt = 0;
-            switch (b) { case Btn.Jump: r = 26; bt = 110; break; case Btn.Act: r = 100; bt = 40; break; case Btn.Map: r = 26; bt = 190; break; case Btn.Nos: r = 100; bt = 120; break; }
+            switch (b) { case Btn.Jump: r = 26; bt = 110; break; case Btn.Act: r = 100; bt = 40; break; case Btn.Map: r = 26; bt = 190; break; case Btn.Nos: r = 100; bt = 120; break; case Btn.Radio: r = 100; bt = 194; break; }
             return new Vector2(Screen.width - (r + BtnR) * S, Screen.height - (bt + BtnR) * S);
         }
-        public static bool NosShown => !OnFoot && Save.Up.nitro > 0;
+        public static bool NosShown => !OnFoot && !Shift.On && Save.Up.nitro > 0;
         static Btn HitBtn(Vector2 p)
         {
-            foreach (var b in new[] { Btn.Jump, Btn.Act, Btn.Map, Btn.Nos })
-                if ((b != Btn.Nos || NosShown) && (p - BtnCenter(b)).magnitude <= BtnR * S) return b;
+            foreach (var b in new[] { Btn.Jump, Btn.Act, Btn.Map, Btn.Nos, Btn.Radio })
+                if ((b != Btn.Nos || NosShown) && (b != Btn.Radio || !OnFoot) && (p - BtnCenter(b)).magnitude <= BtnR * S) return b;
             return Btn.None;
         }
 
@@ -93,7 +93,7 @@ namespace AsfaltSehir
         {
             look = Vector2.zero;
             if (!pl) pl = FindAnyObjectByType<PlayerController>();
-            OnFoot = !(pl && pl.inCar);
+            OnFoot = !(pl && pl.Driving);
             var ts = Touches();
             if (ts.Count > 0 && !seen) { seen = true; Input.multiTouchEnabled = true; }
             // dokunmadan klavye/fare kullanılırsa masaüstü düzenine dön (dokunuşun taklit ettiği fare tıkı sayılmaz)
@@ -152,6 +152,7 @@ namespace AsfaltSehir
             if (b == Btn.Jump) JumpHeld = false;
             else if (b == Btn.Nos) Nos = false;
             else if (click && b == Btn.Act && pl) { var it = pl.Interaction(); it.fn?.Invoke(); }
+            else if (click && b == Btn.Radio) global::AsfaltSehir.Radio.Step(1);
             else if (click && b == Btn.Map) { if (!map) map = FindAnyObjectByType<CityMap>(); if (map && !Hud.Busy) map.OpenMap(); }
         }
 

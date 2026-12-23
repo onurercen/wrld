@@ -155,6 +155,17 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
      Yankı: dinleyicide AudioReverbFilter (yer altı StoneCorridor, ev Livingroom, sinema Auditorium, dışarı/araba kapalı).
      Duraklatınca AudioListener.pause (zil kaynağı hariç); menü/harita açıkken döngüler susar. Ayar: Save.snd.
      Test: -asfaltShot <klasör> ses → klipleri WAV'a döker, dinleyici çıktısını kayit.wav'a kaydeder (SfxRec), tepe/kırpma günlükte.
+   - ✅ Görev türleri (Game/Mission.cs, Unity'ye özel): sade taksinin yanında simge yapıya yolculuk (Place), süreli kurye (Parcel; süre
+     dolarsa ücret yok) ve VIP (konfor yüzdesi: çarpma, basılı tutulan fren, sert viraj, 90 km/h üstü düşürür; bahşiş konfora bağlı, %20
+     altında yolcu iner). İlk iş hep sade taksi; özel türler art arda gelmez. Ücret/süre yol uzunluğuyla (Gps.RoadLength). Bırakma
+     aşamasında haritalarda yeşil GPS rotası (waypoint konmuşsa o öncelikli). Test: -asfaltShot <klasör> gorev.
+   - ✅ Otobüs/tramvay şoförlüğü (Game/Shift.cs, Unity'ye özel): duraktaki araçta F; otobüsün içinde önde ya da giden tramvayda E. Otobüs serbest
+     sürülür (PlayerController.Drive.cs), tramvay rayda gaz/fren (Tramlink.Drive; virajda 25 km/h üstü ceza). Durakta durunca yolcular iner/biner;
+     durak ücreti 30 + 8/binen, tarifeye uyunca +30, sarsıntı −15, kaçırılan durak −40, tam tur durak başına +40. Haritada hat güzergahı yeşil.
+     Vardiya bitince araç hattına döner. Test: -asfaltShot <klasör> vardiyabus | vardiyabus2 | vardiyaviraj | vardiyatram (otomatik sürücü gerçekten sürer).
+   - ✅ Araba radyosu (Game/Radio.cs, Unity'ye özel): 4 istasyon (pop, oryantal, lo-fi, garage), müzik dosyası yok. RadioSynth her şarkıyı
+     tohumdan besteler (arka planda, tek iş), biten şarkının yerine yenisi gelir. R / dokunmatik "Radyo" / duraklatma menüsü; Save.rad, Save.rvol.
+     Test: -asfaltShot <klasör> radyo → şarkıları WAV'a döker.
    - ✅ Performans (ölçüm: -asfaltShot <klasör> perf [-deney]; Game/Perf.cs "AS.*" profiler işaretleri, Profiler penceresinde de görünür):
      · Simge yapılar: sis bitiminin (≈251 m) ötesindeki alçak (< 45 m) parçalar çizilmez (Landmarks.FarCull, 0,25 sn'de bir;
        JS'de gök düz sis rengiydi, oralar zaten görünmezdi). Yüksek silüetler (Shard vb.) gradyanlı gökte kalır.

@@ -18,7 +18,7 @@ namespace AsfaltSehir
             foreach (var c in Object.FindObjectsByType<Camera>()) Object.Destroy(c.gameObject);
             foreach (var l in Object.FindObjectsByType<Light>()) Object.Destroy(l.gameObject);
 
-            Save.Load(); Economy.Reset();   // oyuncu kaydı (PlayerController.Start sahip olunan arabayı buna göre koyar)
+            Save.Load(); Economy.Reset(); Mission.Reset(); Shift.Reset();   // oyuncu kaydı (PlayerController.Start sahip olunan arabayı buna göre koyar)
             new GameObject("Kayit").AddComponent<SaveKeeper>();
 
             var sky = Ct.Hex(0x9cc4e4);
@@ -70,6 +70,7 @@ namespace AsfaltSehir
             var pc = player.AddComponent<PlayerController>();
             new GameObject("HUD").AddComponent<Hud>();
             new GameObject("Ses").AddComponent<Sfx>();   // sentezlenmiş sesler (JS: yalnız chime)
+            new GameObject("Radyo").AddComponent<Radio>();   // araba radyosu (koddan bestelenen müzik)
             new GameObject("Harita").AddComponent<CityMap>();
             new GameObject("Dokunmatik").AddComponent<TouchControls>();   // joystick + düğmeler (dokunmatik ekranda)
             BuildShot.Install();   // yalnız -asfaltBuildShot ile (build duman testi)

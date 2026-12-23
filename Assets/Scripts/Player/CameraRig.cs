@@ -76,10 +76,11 @@ namespace AsfaltSehir
             float dt = Time.deltaTime, tx, ty, tz, dd; float? auto = null;
             if (pl.inCar)
             {
-                var c = pl.pcar; tx = c.x; ty = 1.4f + Net.GY(c.x, c.z); tz = c.z; dd = dist + 3;
+                var c = pl.pcar; tx = c.x; ty = 1.4f + Net.GY(c.x, c.z); tz = c.z; dd = dist + 3; if (Shift.BusOn) { ty += 1.8f; dd += 6; }
                 if (Mathf.Abs(c.v) > 1) auto = c.h + Mathf.PI;
             }
             else { tx = pl.x; ty = pl.y + 1.6f; tz = pl.z; dd = ms == "none" ? dist : ms == "cable" ? dist + 8 : ms == "tram" ? dist + 10 : Mathf.Min(dist, ms == "home" ? 5 : ms == "cine" ? 6 : 7); }
+            if (Shift.TramOn) { var c = pl.tram.Lead; tx = c.x; tz = c.z; ty += .8f; if (pl.tram.sp > 1) auto = c.h + Mathf.PI; }
             if (auto.HasValue && Time.time - lastLook > 1.6f) yaw += Mathf.Atan2(Mathf.Sin(auto.Value - yaw), Mathf.Cos(auto.Value - yaw)) * Mathf.Min(1, dt * 2.5f);
             float cp = Mathf.Cos(pitch), dx = Mathf.Sin(yaw) * cp, dy = Mathf.Sin(pitch), dz = Mathf.Cos(yaw) * cp;
             float L = dd;
@@ -94,6 +95,7 @@ namespace AsfaltSehir
                 if (!hit && ms == "none" && y < 4.9f)
                     foreach (var b in Traffic.buses)
                     {
+                        if (b == pl.pcar) continue;
                         float bs = Mathf.Sin(b.h), bk = Mathf.Cos(b.h), ex = x - b.x, ez = z - b.z;
                         if (Mathf.Abs(ex * bs + ez * bk) < 5.9f && Mathf.Abs(ex * bk - ez * bs) < 1.7f) { hit = true; break; }
                     }

@@ -70,6 +70,9 @@ namespace AsfaltSehir
             UiKit.Slide(p, "Fare hassasiyeti", .3f, 2.5f, Save.sens, v => v.ToString("0.0"), v => Save.sens = Mathf.Round(v * 10) / 10);   // JS: step 0.1
             UiKit.Check(p, "Sesler", Save.snd != 0, on => { Save.snd = on ? 1 : 0; Apply(); if (on) Hud.Chime(); });
 
+            UiKit.Stepper(p, "Radyo", Radio.Names[Save.rad], true, true, Re(() => Radio.Step(-1)), Re(() => Radio.Step(1)));
+            UiKit.Slide(p, "Radyo sesi", 0, 1, Save.rvol, v => "%" + Mathf.RoundToInt(v * 100), v => Save.rvol = v);
+
             UiKit.Gap(p, 6); UiKit.Txt(p, "GÖRÜNTÜ", 12, UiKit.Sec);
             UiKit.Choice(p, "Kalite", Gfx.QNames, Gfx.Q, Re(i => { Save.gq = i; Apply(); }));
             UiKit.Check(p, "Gölgeler (kapatmak oyunu hızlandırır)", Save.shd != 0, on => { Save.shd = on ? 1 : 0; Apply(); });
@@ -83,7 +86,7 @@ namespace AsfaltSehir
 
             UiKit.Gap(p, 6); UiKit.Txt(p, "KONTROLLER", 12, UiKit.Sec);
             string[] ctl = { "<b>W A S D</b>  yürü / sür", "<b>Shift</b>  koş / nitro", "<b>Boşluk</b>  zıpla / el freni", "<b>E</b>  bin, in, dükkana gir",
-                             "<b>M</b>  büyük harita", "<b>C</b>  arabanı çağır", "<b>Esc / P</b>  duraklat", "<b>Tekerlek</b>  kamera uzaklığı", "<b>H</b>  korna", "" };
+                             "<b>M</b>  büyük harita", "<b>C</b>  arabanı çağır", "<b>Esc / P</b>  duraklat", "<b>Tekerlek</b>  kamera uzaklığı", "<b>H</b>  korna", "<b>R</b>  radyo istasyonu (arabada)", "<b>F</b>  durakta otobüs / tramvay şoförü ol", "" };
             for (int k = 0; k < ctl.Length; k += 2)
             {
                 var row = UiKit.Box(p, false, 8, TextAnchor.MiddleLeft); row.childForceExpandWidth = true;
@@ -101,8 +104,8 @@ namespace AsfaltSehir
         /// <summary>JS: #reset — ayarlar korunur, geri kalan her şey varsayılana döner; sahip olunan araba kaldırılır.</summary>
         public static void ResetProgress()
         {
-            float sens = Save.sens; int snd = Save.snd, shd = Save.shd, gq = Save.gq, fps = Save.fps;
-            Save.Reset(); Save.sens = sens; Save.snd = snd; Save.shd = shd; Save.gq = gq; Save.fps = fps;
+            float sens = Save.sens; int snd = Save.snd, shd = Save.shd, gq = Save.gq, fps = Save.fps, rad = Save.rad; float rvol = Save.rvol;
+            Save.Reset(); Save.sens = sens; Save.snd = snd; Save.shd = shd; Save.gq = gq; Save.fps = fps; Save.rad = rad; Save.rvol = rvol;
             var pl = FindAnyObjectByType<PlayerController>();
             if (pl)
             {

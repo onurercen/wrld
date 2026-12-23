@@ -454,7 +454,7 @@ namespace AsfaltSehir
         }
 
         /// <summary>Güzergah üzerinde s'deki nokta. JS: busPos.</summary>
-        static Vector2 BusPos(BusLine R, float s)
+        public static Vector2 BusPos(BusLine R, float s)
         {
             s = Mod(s, R.L); int lo = 0, hi = R.cum.Length - 1;
             while (lo < hi) { int mid = (lo + hi + 1) >> 1; if (R.cum[mid] <= s) lo = mid; else hi = mid - 1; }

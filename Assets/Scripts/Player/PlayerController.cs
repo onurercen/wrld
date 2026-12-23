@@ -40,14 +40,16 @@ namespace AsfaltSehir
             Clock.Tick(dt);
             ChunkManager.I.UpdateChunks(x, z, ChunkManager.I.budgetPerFrame);
             if (Input.GetKeyDown(KeyCode.E)) { var it = Interaction(); it.fn?.Invoke(); }
-            if (Input.GetKeyDown(KeyCode.C) && ms == "none") CallCar();
+            if (Input.GetKeyDown(KeyCode.F)) Shift.TryStart(this);   // otobüs/tramvay şoförlüğü
+            if (Input.GetKeyDown(KeyCode.C) && ms == "none" && !Shift.On) CallCar();
             if (ms == "hall") UpdateHall(dt);
             else if (ms == "ride") UpdateRide(dt);
             else if (ms == "bus") UpdateBusRide(dt);
             else if (ms == "cable") { }   // kabin taşır (CableCar.Ride)
             else if (ms == "tram") UpdateTramRide();
-            else if (inCar) UpdateCar(dt); else UpdateFoot(dt);
+            else if (Shift.BusOn) UpdateBusDrive(dt); else if (inCar) UpdateCar(dt); else UpdateFoot(dt);
             if (ms == "cine") Cinema.Update(dt, this);
+            Shift.Tick(this, dt);
             Mission.Update(this, dt);
             Economy.Tick(dt);   // tokluk/kafein, dakikalık kira (JS: updBuffs, rentT)
             var cur = Interaction(); Hud.Prompt = cur.text;
@@ -59,6 +61,8 @@ namespace AsfaltSehir
         /// <summary>E tuşunun o an ne yapacağı (JS: interaction — şimdilik yalnızca arabalar).</summary>
         public Act Interaction()
         {
+            if (Shift.On) return Shift.Interaction(this);
+            if (ms == "none" && !inCar && sit == null && Shift.Parked(this) is Car pb) return new Act { text = "E  direksiyona geç · hat şoförü", fn = () => Shift.StartBus(this, pb) };
             var ca = CableInteraction(); if (ca.HasValue) return ca.Value;
             var ta = TramInteraction(); if (ta.HasValue) return ta.Value;
             var pi = PlaceInteraction(); if (pi.HasValue) return pi.Value;
@@ -90,6 +94,7 @@ namespace AsfaltSehir
 
         public void ExitCar()
         {
+            if (Shift.On) { Shift.End(this); return; }
             var c = pcar; float rx = -Mathf.Cos(c.h), rz = Mathf.Sin(c.h);
             x = c.x + rx * 2.4f; z = c.z + rz * 2.4f;
             foreach (var col in ChunkManager.I.NearCols(x, z)) col.PushOut(ref x, ref z, .45f);
@@ -236,7 +241,7 @@ namespace AsfaltSehir
                 float dx = c.x - o.x, dz = c.z - o.z, d = Hypot(dx, dz);
                 if (d < 2.3f && d > 1e-4f) { c.x = o.x + dx / d * 2.3f; c.z = o.z + dz / d * 2.3f; hit = true; }
             }
-            if (hit && Mathf.Abs(c.v) > 6) { Sfx.Crash(Mathf.Abs(c.v)); c.v *= c.kind == "dag" ? .3f : -.25f; shake = .4f; }
+            if (hit && Mathf.Abs(c.v) > 6) { Sfx.Crash(Mathf.Abs(c.v)); Mission.OnCrash(Mathf.Abs(c.v)); c.v *= c.kind == "dag" ? .3f : -.25f; shake = .4f; }
             else if (hit) c.v *= .6f;
             x = c.x; z = c.z; y = GY(c.x, c.z);
             Hud.Speed = Mathf.Abs(c.v) * 3.6f; Hud.Nitro = Save.Up.nitro > 0 ? nitro : -1;

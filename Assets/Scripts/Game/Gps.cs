@@ -23,6 +23,8 @@ namespace AsfaltSehir
         public static float Length;
         /// <summary>Rota her değiştiğinde artar (büyük harita yeniden çizilsin diye).</summary>
         public static int Version;
+        /// <summary>Rota waypoint'e değil görevin varış noktasına mı (waypoint önceliklidir).</summary>
+        public static bool ForMission;
 
         // ---------- graf ----------
         class Edge { public int a, b; public float len; public Vector2[] poly; public Vector2 d0, d1; }   // d0: a'dan çıkış yönü, d1: b'ye varış yönü
@@ -267,11 +269,17 @@ namespace AsfaltSehir
         /// <summary>Her kare (CityMap.Update): waypoint değişince ya da rotadan sapınca yeniden hesapla, geçilen kısmı at.</summary>
         public static void Tick(PlayerController pl)
         {
-            if (!Waypoint.Has || !pl) { if (Path.Count > 0) { Path.Clear(); Length = 0; Version++; } lastGoal.x = float.NaN; return; }
+            if (!Waypoint.Has && Shift.On)
+            {   // vardiya: hat güzergahı boyunca durağa
+                if (Shift.RoutePath(Path, !ForMission || Path.Count == 0)) { Length = Shift.Remaining; prog = 0; Version++; }
+                ForMission = true; lastGoal.x = float.NaN; return;
+            }
+            ForMission = !Waypoint.Has && Mission.stage == 2;
+            if ((!Waypoint.Has && !ForMission) || !pl) { if (Path.Count > 0) { Path.Clear(); Length = 0; Version++; } lastGoal.x = float.NaN; return; }
             bool car = pl.inCar && pl.pcar != null;
             var me = car ? new Vector2(pl.pcar.x, pl.pcar.z) : new Vector2(pl.x, pl.z);
             var head = car ? new Vector2(Mathf.Sin(pl.pcar.h), Mathf.Cos(pl.pcar.h)) : Vector2.zero;
-            var goal = new Vector2(Waypoint.X, Waypoint.Z);
+            var goal = ForMission ? new Vector2(Mission.x, Mission.z) : new Vector2(Waypoint.X, Waypoint.Z);
             float now = Time.unscaledTime;
             if (goal != lastGoal) { lastGoal = goal; lastCompute = now; Compute(me, head, goal); return; }
             if ((checkT += Time.unscaledDeltaTime) < .2f || Path.Count < 2) return;
@@ -291,6 +299,13 @@ namespace AsfaltSehir
                 Length = 0; for (int q = 0; q + 1 < Path.Count; q++) Length += (Path[q + 1] - Path[q]).magnitude;
                 Version++;
             }
+        }
+
+        /// <summary>İki nokta arası yol uzunluğu (yoksa 0). Çizilen rota sonraki Tick'te yeniden hesaplanır.</summary>
+        public static float RoadLength(float sx, float sz, float gx, float gz)
+        {
+            Compute(new Vector2(sx, sz), Vector2.zero, new Vector2(gx, gz)); float l = Length;
+            Path.Clear(); Length = 0; lastGoal.x = float.NaN; return l;
         }
 
         /// <summary>Test için: (sx,sz) → (gx,gz) rotası (Path/Length'e yazar).</summary>

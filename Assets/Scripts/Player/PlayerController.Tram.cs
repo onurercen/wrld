@@ -20,12 +20,12 @@ namespace AsfaltSehir
                 if (tram == null) return null;
                 bool open = tram.dw > 0 && tram.door > .6f; var here = T.StopOf(tram, false); var nx = T.StopOf(tram, true);
                 if (open) return new Act { text = $"E  in · {here.name}", fn = AlightTram };
-                return new Act { text = $"Tramlink · {nx.dest} yönü · Sonraki durak: {nx.name}" };
+                return new Act { text = $"E  vatman ol, tramvayı sür · {nx.dest} yönü · Sonraki durak: {nx.name}", fn = () => Shift.StartTram(this, tram) };
             }
             if (ms != "none" || inCar || sit != null) return null;
             var st = T.StopAt(x, z); if (st == null) return null;
             var u = T.BoardableAt(st);
-            if (u != null) return new Act { text = $"E  tramvaya bin · {T.StopOf(u, false).dest} yönü · {Fmt(BUSFARE)}", fn = () => BoardTram(u) };
+            if (u != null) return new Act { text = $"E  tramvaya bin · {T.StopOf(u, false).dest} yönü · {Fmt(BUSFARE)} · F vatman ol", fn = () => BoardTram(u) };
             return new Act { text = $"Tramvay durağı · {st.name} · {st.dest} yönü · {T.Eta(st)}" };
         }
 
