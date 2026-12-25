@@ -1565,6 +1565,104 @@ namespace AsfaltSehir.EditorTools
                 }
                 return;
             }
+            if (scen == "ek2yol")
+            {
+                // ikinci tur simge yapılar: çarpışma/görünen geometri uyumu, yürüme ve sürüş. Oyunun UpdateFoot/UpdateCar kodu sabit 1/60 sn adımla çalıştırılır.
+                var BF = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var foot = (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), Pl, typeof(PlayerController).GetMethod("UpdateFoot", BF));
+                var drive = (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), Pl, typeof(PlayerController).GetMethod("UpdateCar", BF));
+                const float DT = 1 / 60f; int totBad = 0;
+                var tour = new Dictionary<string, Vector2[]> {   // yerel (u, v) güzergâhları: girilebilmesi gereken yerler
+                    { "xhampton", new[] { new Vector2(0, 23.5f), new Vector2(0, -2.5f), new Vector2(8, -6) } }, { "xbbc", new[] { new Vector2(2, 23.5f), new Vector2(2, .3f) } },
+                    { "xpeckham", new[] { new Vector2(4.7f, 23.5f), new Vector2(4.7f, -2.5f) } }, { "xeltham", new[] { new Vector2(0, 23.5f), new Vector2(0, 10) } },
+                    { "xbarbican", new[] { new Vector2(11.2f, 23.5f), new Vector2(11.2f, -6) } }, { "xwalthamstow", new[] { new Vector2(21.5f, 23.5f), new Vector2(21.5f, -8), new Vector2(0, -8) } } };
+                foreach (var e in ChunkManager.EXTRAS)
+                {
+                    if (e.alt == null || e.alt.Length > 0) continue;
+                    var E = e; float cx = E.i * City.B + City.B / 2, cz = E.j * City.B + City.B / 2; var (fx, fz) = ChunkManager.LandmarkFront(E.i, E.j);
+                    Vector2 P(float u, float v) => new Vector2(cx + u * fz + v * fx, cz - u * fx + v * fz);
+                    Vector2 L(float x, float z) => new Vector2((x - cx) * fz - (z - cz) * fx, (x - cx) * fx + (z - cz) * fz);
+                    bool InCol(float x, float z, float m) { foreach (var c in ChunkManager.I.NearCols(x, z)) if (c.Contains(x, z, m)) return true; return false; }
+                    Do(() => Teleport(P(0, 24).x, P(0, 24).y, 0, .35f, 8), .3f);
+                    Do(() =>
+                    {   // 1) ızgara: oyuncunun durabildiği noktada gövde hizasında geometri (içinden geçilen duvar) / boş yerde çarpışma (görünmez engel)
+                        var mcs = new List<MeshCollider>();
+                        foreach (var mf in ChunkManager.I.GetComponentsInChildren<MeshFilter>())
+                            if ((mf.name == "zemin+cati" || mf.name == "duvar") && mf.sharedMesh && Mathf.Abs(mf.GetComponent<Renderer>().bounds.center.x - Ct.W(cx, 0, cz).x) < 20 && Mathf.Abs(mf.GetComponent<Renderer>().bounds.center.z - Ct.W(cx, 0, cz).z) < 20)
+                            { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; mcs.Add(mc); }
+                        Physics.SyncTransforms(); var pass = new List<string>(); var ghost = new List<string>(); int n = 0;
+                        for (float u = -21.75f; u < 22; u += .5f) for (float v = -21.75f; v < 22; v += .5f)
+                        {
+                            var p = P(u, v); n++;
+                            if (!InCol(p.x, p.y, .45f)) { if (Physics.CheckCapsule(Ct.W(p.x, .95f, p.y), Ct.W(p.x, 1.6f, p.y), .2f)) pass.Add($"({u:0.#},{v:0.#})"); }
+                            else if (InCol(p.x, p.y, -.4f) && Physics.Raycast(Ct.W(p.x, 200, p.y), Vector3.down, out var h, 300) && h.point.y < .45f) ghost.Add($"({u:0.#},{v:0.#})");
+                        }
+                        foreach (var mc in mcs) Object.DestroyImmediate(mc);
+                        totBad += pass.Count; Log($"YOL {E.key} ızgara: mesh {mcs.Count}, {n} nokta, içinden geçilen {pass.Count} {string.Join(" ", pass.Take(14))} · görünmez engel {ghost.Count} {string.Join(" ", ghost.Take(14))}");
+                    });
+                    Do(() =>
+                    {   // 2) yürüme: çevreden 48 yönde merkeze koşu, sonra güzergâh
+                        Pl.enabled = false; int bad = 0, reach = 0; float maxStep = 0, maxY = 0; GameInput.ForceMove = new Vector2(0, 1); GameInput.ForceSprint = true;
+                        void Go(Vector2 t) { Rig.yaw = Mathf.Atan2(-(t.x - Pl.x), -(t.y - Pl.z)); float ox = Pl.x, oz = Pl.z; foot(DT); maxStep = Mathf.Max(maxStep, CityMath.Hypot(Pl.x - ox, Pl.z - oz)); maxY = Mathf.Max(maxY, Pl.y); if (InCol(Pl.x, Pl.z, .2f)) bad++; }
+                        for (int k = 0; k < 48; k++)
+                        {
+                            float q = (k % 12) * 4 - 22, r = 23.6f; var s = k < 12 ? P(q, r) : k < 24 ? P(r, q) : k < 36 ? P(q, -r) : P(-r, q);
+                            if (InCol(s.x, s.y, .45f)) continue;
+                            Pl.x = s.x; Pl.z = s.y; Pl.y = Net.GY(s.x, s.y); for (int f = 0; f < 240; f++) Go(new Vector2(cx, cz)); if (CityMath.Hypot(Pl.x - cx, Pl.z - cz) < 1) reach++;
+                        }
+                        string tr = "-";
+                        if (tour.TryGetValue(E.key, out var T))
+                        {
+                            var s = P(T[0].x, T[0].y); Pl.x = s.x; Pl.z = s.y; Pl.y = Net.GY(s.x, s.y); tr = "tamam"; GameInput.ForceSprint = false;
+                            for (int k = 1; k < T.Length; k++) { var t = P(T[k].x, T[k].y); int f = 0; while (f++ < 600 && CityMath.Hypot(Pl.x - t.x, Pl.z - t.y) > .3f) Go(t); if (f >= 600) { var l = L(Pl.x, Pl.z); tr = $"TAKILDI nokta {k}, ({l.x:0.0},{l.y:0.0})"; totBad++; break; } }
+                        }
+                        // kaldırımda tam tur (köşeler), takılırsa yeri
+                        string lap = "tamam"; { var s = P(23.6f, 23.6f); Pl.x = s.x; Pl.z = s.y; }
+                        foreach (var (u, v) in new[] { (-23.6f, 23.6f), (-23.6f, -23.6f), (23.6f, -23.6f), (23.6f, 23.6f) }) { var t = P(u, v); int f = 0; while (f++ < 900 && CityMath.Hypot(Pl.x - t.x, Pl.z - t.y) > .6f) Go(t); if (f >= 900) { var l = L(Pl.x, Pl.z); lap = $"takıldı ({l.x:0.0},{l.y:0.0})"; break; } }
+                        GameInput.ForceMove = null; GameInput.ForceSprint = false; Pl.enabled = true; totBad += bad;
+                        Log($"YOL {E.key} yürüme: bina içinde {bad} kare, en büyük adım {maxStep:F2} m, en yüksek zemin {maxY:F2}, merkeze varan {reach}/48, güzergâh {tr}, kaldırım turu {lap}");
+                    });
+                    Do(() =>
+                    {   // 3) sürüş: dört yandan üç hızla yapıya çarpma, sonra geri vites
+                        var car = Cars.Add(Car.Make()); Pl.EnterCar(car); Pl.enabled = false; int runs = 0, bad = 0, stuck = 0, through = 0; string where = "";
+                        for (int side = 0; side < 4; side++) foreach (float v0 in new[] { 12f, 28f, 45f }) for (float q = -18; q <= 18; q += 4.5f)
+                        {
+                            var s = side == 0 ? P(q, 30) : side == 1 ? P(30, q) : side == 2 ? P(q, -30) : P(-30, q); var d = side == 0 ? P(q, 0) : side == 1 ? P(0, q) : side == 2 ? P(q, 0) : P(0, q);
+                            if (InCol(s.x, s.y, 1.3f)) continue; runs++;
+                            car.x = s.x; car.z = s.y; car.h = Mathf.Atan2(d.x - s.x, d.y - s.y); car.v = v0; GameInput.ForceMove = new Vector2(0, 1); bool inside = false;
+                            for (int f = 0; f < 150; f++) { drive(DT); if (InCol(car.x, car.z, .3f)) { bad++; inside = true; } }
+                            if (inside && where.Length < 120) { var l = L(car.x, car.z); where += $" yan{side} q{q} v{v0}→({l.x:0.0},{l.y:0.0})"; }
+                            var o = new Vector2(car.x, car.z); car.v = 0; GameInput.ForceMove = new Vector2(0, -1); for (int f = 0; f < 120; f++) drive(DT);
+                            if (CityMath.Hypot(car.x - o.x, car.z - o.y) < .5f) { GameInput.ForceMove = new Vector2(0, 1); for (int f = 0; f < 120; f++) drive(DT); if (CityMath.Hypot(car.x - o.x, car.z - o.y) < .5f) { stuck++; var l = L(car.x, car.z); where += $" SIKIŞTI yan{side} q{q}→({l.x:0.0},{l.y:0.0})"; } }
+                        }
+                        GameInput.ForceMove = null; Pl.enabled = true; Pl.ExitCar(); Cars.all.Remove(car); Object.Destroy(car.g); totBad += bad + stuck;
+                        Log($"YOL {E.key} sürüş: {runs} çarpma denemesi, bina içinde {bad} kare, sıkışan {stuck}{where}");
+                    });
+                }
+                Do(() => Log($"YOL TOPLAM sorun: {totBad}"));
+                return;
+            }
+            if (scen == "ek2perf")
+            {
+                // simge yapıların önünde duruş ve önünden gerçek zamanlı sürüş: kare süresi, çizim, üçgen; blok kurulum süresi
+                var rc = new List<(string n, Unity.Profiling.ProfilerRecorder r)>(); Car car = null; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
+                void Go() { void R(Unity.Profiling.ProfilerCategory c, string n) => rc.Add((n, Unity.Profiling.ProfilerRecorder.StartNew(c, n, 2000)));
+                    R(Unity.Profiling.ProfilerCategory.Internal, "PlayerLoop"); R(Unity.Profiling.ProfilerCategory.Render, "Camera.Render"); R(Unity.Profiling.ProfilerCategory.Render, "Batches Count"); R(Unity.Profiling.ProfilerCategory.Render, "Triangles Count"); }
+                void End(string tag) { var sb = new System.Text.StringBuilder($"PF {tag}");
+                    foreach (var (n, r) in rc) { var a = new List<double>(); for (int i = 0; i < r.Count; i++) a.Add(r.GetSample(i).Value); a.Sort(); if (a.Count == 0) a.Add(0); bool t = !n.EndsWith("Count"); double k = t ? 1e6 : 1; sb.Append($" | {n.Replace(" Count", "")} {(a[a.Count / 2] / k).ToString(t ? "F2" : "F0")}"); if (n == "PlayerLoop") sb.Append($" p99 {a[(int)((a.Count - 1) * .99)] / k:F1} max {a[a.Count - 1] / k:F1} n {a.Count}"); r.Dispose(); }
+                    rc.Clear(); Log(sb.ToString()); }
+                foreach (var e in ChunkManager.EXTRAS)
+                {
+                    if (e.alt == null || e.alt.Length > 0) continue;
+                    var E = e; float cx = E.i * City.B + City.B / 2, cz = E.j * City.B + City.B / 2; var (fx, fz) = ChunkManager.LandmarkFront(E.i, E.j);
+                    Do(() => { Clock.tod = 11f / 24; Teleport(cx + 34 * fx, cz + 34 * fz, 0, .3f, 8); FreeCam(cx + 38 * fx, 9, cz + 38 * fz, cx, 8, cz); }, .8f);
+                    Do(Go, 1.2f); Do(() => End(E.key + " duruş"));
+                    Do(() => { var sw = System.Diagnostics.Stopwatch.StartNew(); double b = 1e9; string h = ""; for (int k = 0; k < 3; k++) { sw.Restart(); h = ChunkManager.I.RebuildHash(E.i, E.j); b = Math.Min(b, sw.Elapsed.TotalMilliseconds); } Log($"PF {E.key} blok | kurulum+özet {b:F1} ms | {h}"); });
+                    Do(() => { Rig.enabled = true; car = Cars.Add(Car.Make()); Pl.EnterCar(car); car.x = cx + 30.25f * fx - 60 * fz; car.z = cz + 30.25f * fz + 60 * fx; car.h = Mathf.Atan2(fz, -fx); car.v = 20; Rig.yaw = car.h + Mathf.PI; GameInput.ForceMove = new Vector2(0, 1); Go(); }, 2.4f);
+                    Do(() => { GameInput.ForceMove = null; End($"{E.key} sürüş | yol {Mathf.Abs((car.x - cx) * fz - (car.z - cz) * fx + 60):F0} m, hız {car.v * 3.6f:F0}"); Pl.ExitCar(); Cars.all.Remove(car); Object.Destroy(car.g); });
+                }
+                return;
+            }
             if (scen == "ek")
             {
                 foreach (var e in ChunkManager.EXTRAS)

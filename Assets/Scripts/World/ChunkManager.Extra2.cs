@@ -73,6 +73,7 @@ namespace AsfaltSehir
             }
             R.Box(x.S, u - hw - .3f, yt, v0, u + hw + .3f, yt + 1.3f, v1 + .3f, c);
             R.Pediment(x.S, u, (v0 + v1) / 2, v1 - v0, 2 * hw + .2f, yt + 1.3f, yt + 1.3f + hw * .42f, c, c);
+            R.Col(x, u - hw - .4f, v0, u + hw + .4f, v1 + st * .5f, yt);   // basamaklar dahil (üstüne çıkılmaz)
         }
 
         // ---------- Barbican: üç brütalist kule, teras blokları, göl ----------
@@ -120,7 +121,7 @@ namespace AsfaltSehir
             for (int k = 0; k < 12; k++) { float a = k * Mathf.PI / 6; R.Cyl(S, Mathf.Cos(a) * 4.7f, 16.7f, -10 + Mathf.Sin(a) * 4.7f, .32f, 6.6f, stone, 8); }
             R.Cyl(S, 0, 23.3f, -10, 5.2f, .8f, stone, 20); Dome(R, S, 0, 24.1f, -10, 4.6f, 7, copper);
             R.Cyl(S, 0, 30.8f, -10, .8f, 2, stone, 8); R.Cyl(S, 0, 32.8f, -10, .95f, 1.3f, copper, 8, .1f);
-            R.Col(x, -21.5f, -17, 21.5f, -3.5f, 16); R.Col(x, -7.4f, -4.6f, 7.4f, .1f, 16);
+            R.Col(x, -21.3f, -16.3f, 21.3f, -4.8f, 16); foreach (int s in new[] { -1, 1 }) R.Col(x, s * 18 - 3.6f, -17, s * 18 + 3.6f, -3.5f, 14);
             // 15 inçlik iki top: kaide, kundak, öne doğru hafif kalkık namlu
             R.Box(S, -5.5f, .3f, 7, 5.5f, 1.1f, 14, stone);
             foreach (int s in new[] { -1, 1 })
@@ -155,7 +156,7 @@ namespace AsfaltSehir
             R.Box(S, -3, .3f, -4, 3, 3.6f, -3.8f, C("#22323a")); R.Sign(x, "PECKHAM LIBRARY", turq2, Color.white, 0, 4.5f, -3.75f, 9, 1.1f);
             R.Col(x, -14, -14, 14, -4, 24);
             foreach (float u in new[] { -17f, -6, 6, 17 }) R.Tree(x, u, 18, 1);
-            foreach (float u in new[] { -11f, 0, 11 }) R.Box(S, u - 1.5f, .34f, 13, u + 1.5f, .8f, 13.7f, C("#6b4a2e"));
+            foreach (float u in new[] { -11f, 0, 11 }) { R.Box(S, u - 1.5f, .34f, 13, u + 1.5f, .8f, 13.7f, C("#6b4a2e")); R.Col(x, u - 1.5f, 13, u + 1.5f, 13.7f, .8f); }
         }
 
         // ---------- Horniman Museum: saat kulesi, tonozlu salon, kış bahçesi ----------
@@ -196,7 +197,7 @@ namespace AsfaltSehir
             var S = x.S; Color stone = C("#cbbd9f"), brick = C("#a5634a"), tile = C("#7a4a38"), lead = C("#6f7d80"), dark = C("#2f3a44");
             foreach (var (a, b, c, d) in new[] { (-22f, 15f, -3f, 20f), (3f, 15f, 22f, 20f) })   // hendek (köprünün iki yanı)
             { R.Box(S, a, .3f, b - .4f, c, .8f, d + .4f, stone); R.Box(S, a + .3f, .5f, b, c - .3f, .86f, d, cWater); R.Col(x, a, b - .4f, c, d + .4f, 1); }
-            R.Box(S, -3, .3f, 10, 3, .36f, 22, C("#b7ab93")); foreach (int s in new[] { -1, 1 }) R.Box(S, s * 2.7f - .25f, .3f, 14, s * 2.7f + .25f, 1.4f, 21, stone);
+            R.Box(S, -3, .3f, 10, 3, .36f, 22, C("#b7ab93")); foreach (int s in new[] { -1, 1 }) { R.Box(S, s * 2.7f - .25f, .3f, 14, s * 2.7f + .25f, 1.4f, 21, stone); R.Col(x, s * 2.7f - .25f, 14, s * 2.7f + .25f, 21, 1.4f); }
             // büyük salon
             R.Box(S, -21, .3f, -14, 2, 10, -3, stone); RidgeU(R, S, -9.5f, -8.5f, 23, 11, 10, 18, tile, stone);
             for (int k = 0; k < 7; k++)
@@ -234,10 +235,10 @@ namespace AsfaltSehir
                 R.Box(S, s * 6 - .8f, 13, -14, s * 6 + .8f, 18, -12, cream); R.Col(x, s * 15.2f - 6.3f, -16.2f, s * 15.2f + 6.3f, -8.2f, 7);
             }
             Portico(x, R, 0, 5.5f, -8, -4, 1.15f, 10.6f, 4, white, C("#d8d0bc")); R.Box(S, -1.1f, 1.15f, -8, 1.1f, 5, -7.9f, glass);
-            R.Col(x, -9.3f, -18.3f, 9.3f, -7.8f, 16); R.Col(x, -5.9f, -8, 5.9f, -3.9f, 14);
+            R.Col(x, -9.3f, -18.3f, 9.3f, -7.8f, 16);
             R.Sign(x, "KENWOOD HOUSE", white, C("#2b2b2b"), 0, 11.25f, -3.65f, 8, .8f);
             R.Box(S, -21, .3f, -2, 21, .33f, .5f, C("#d6cbb2")); R.Box(S, -1.2f, .3f, 0, 1.2f, .33f, 8, C("#d6cbb2"));
-            { var p = R.P(0, 14.5f); bool t = R.fx != 0; S.Cyl(p.x, .25f, p.y, t ? 5.6f : 15, .12f, t ? 15 : 5.6f, C("#8d8a78"), 32); S.Cyl(p.x, .26f, p.y, t ? 5 : 14.4f, .16f, t ? 14.4f : 5, cWater, 32); R.Col(x, -11, 10.7f, 11, 18.3f, .6f); }
+            { var p = R.P(0, 14.5f); bool t = R.fx != 0; S.Cyl(p.x, .25f, p.y, t ? 5.6f : 15, .12f, t ? 15 : 5.6f, C("#8d8a78"), 32); S.Cyl(p.x, .26f, p.y, t ? 5 : 14.4f, .16f, t ? 14.4f : 5, cWater, 32); for (float u = -13; u < 13; u += 2) { float d = 5 * Mathf.Sqrt(1 - (u + 1) * (u + 1) / (14.4f * 14.4f)); R.Col(x, u, 14.5f - d, u + 2, 14.5f + d, .6f); } }
             foreach (var (u, v) in new[] { (-19f, 6f), (-18f, 20f), (19f, 5f), (18.5f, 20f), (-12f, 5f), (12f, 5f) }) R.Tree(x, u, v, 1.4f);
         }
 
@@ -248,7 +249,7 @@ namespace AsfaltSehir
             void Oval(float hu, float r, float y, Color c) { R.Box(S, -hu, .28f, -8 - r, hu, y, -8 + r, c); foreach (int s in new[] { -1, 1 }) R.Cyl(S, s * hu, .28f, -8, r, y - .28f, c, 28); }
             Oval(9.5f, 12, .36f, sand); Oval(9.5f, 7.6f, .4f, cGrass);
             for (float u = -9; u <= 9; u += 3) foreach (float o in new[] { -7.6f, 12f, -12f, 7.6f }) R.Box(S, u - .06f, .3f, -8 + o - .06f, u + .06f, 1.3f, -8 + o + .06f, white);
-            foreach (float o in new[] { -12f, 7.6f, -7.6f, 12f }) R.Box(S, -9.5f, 1.2f, -8 + o - .06f, 9.5f, 1.32f, -8 + o + .06f, white);
+            foreach (float o in new[] { -12f, 7.6f, -7.6f, 12f }) { R.Box(S, -9.5f, 1.2f, -8 + o - .06f, 9.5f, 1.32f, -8 + o + .06f, white); R.Col(x, -9.5f, -8 + o - .06f, 9.5f, -8 + o + .06f, 1.3f); }   // pist korkuluğu: virajlar açık
             // cephe: basamaklı beyaz duvar, siyah şeritler, neon kenarlar
             R.Box(S, -20, .3f, 9, 20, 8, 14, white); R.Box(S, -13, 8, 9, 13, 11.5f, 14, white); R.Box(S, -7, 11.5f, 9, 7, 15, 14, white);
             foreach (var (hw, y) in new[] { (20f, 8f), (13f, 11.5f), (7f, 15f) }) R.Box(x.bulb, -hw, y - .12f, 14, hw, y + .12f, 14.18f, hw == 13 ? blue : red);
@@ -276,7 +277,7 @@ namespace AsfaltSehir
             R.Box(S, -4.2f, 20.5f, -14.6f, 4.2f, 21, -6.4f, st2); R.Cyl(S, 0, 21, -10.5f, .12f, 7, steel, 6); R.Box(S, .1f, 26.2f, -10.55f, 2.2f, 27.6f, -10.45f, red);
             for (int k = 0; k < 4; k++) R.Box(S, -5.4f + k * 3.2f, .3f, -4.5f, -4.2f + k * 3.2f, 8, -4, st2);
             R.Box(S, -1.6f, .3f, -4.5f, 1.6f, 4, -4.4f, C("#2e2a26"));
-            R.Sign(x, "CROYDON AIRPORT", st2, C("#1f3f6e"), 0, 10.4f, -4.4f, 13, 1.5f); R.Col(x, -21, -19, 21, -4, 13);
+            R.Sign(x, "CROYDON AIRPORT", st2, C("#1f3f6e"), 0, 10.4f, -4.4f, 13, 1.5f); R.Col(x, -21.3f, -18.3f, 21.3f, -5.7f, 10); R.Col(x, -8.3f, -19.3f, 8.3f, -4, 13);
             // de Havilland Heron: dört motorlu, burnu sola, dört ayak üstünde
             float y = 6, v0 = 9;
             foreach (var (u, v) in new[] { (-3f, 6f), (-3f, 12f), (3f, 9f) }) { R.Cyl(S, u, .3f, v, .25f, y - .6f, steel, 8); R.Col(x, u - .3f, v - .3f, u + .3f, v + .3f, 5); }
@@ -338,7 +339,7 @@ namespace AsfaltSehir
             R.Box(S, -1, 4, -.5f, 1, 8, -.4f, dark);
             R.Cyl(S, 0, 12.8f, -10, 6, 3.6f, stone, 8); R.Cyl(S, 0, 16.4f, -10, 6.4f, .6f, st2, 8);
             for (int k = 0; k < 4; k++) R.Cyl(S, 0, 17 + k * .35f, -10, 5.9f - k * .45f, .35f, lead, 8); Dome(R, S, 0, 18.4f, -10, 4.3f, 2.8f, lead, 8);
-            R.Col(x, -10.5f, -20, 10.5f, 0, 17); R.Col(x, -5.9f, -.5f, 5.9f, 7, 14);
+            R.Col(x, -10.5f, -20, 10.5f, 0, 17);
             R.Box(S, -2, .3f, 6, 2, .33f, 22, gravel); R.Box(S, -21, .3f, 8, 21, .33f, 10.5f, gravel);
             foreach (int s in new[] { -1, 1 })
             {
@@ -359,7 +360,7 @@ namespace AsfaltSehir
             foreach (int s in new[] { -1, 1 })
             {
                 R.Box(S, s * 8 - .08f, .37f, -12.4f, s * 8 + .08f, .385f, 12.4f, white);
-                foreach (int a in new[] { -1, 1 }) R.Box(S, a * 1.4f - .09f, .3f, s * 11 - .09f, a * 1.4f + .09f, 7, s * 11 + .09f, white);   // H kale
+                foreach (int a in new[] { -1, 1 }) R.Box(S, a * 1.4f - .09f, .3f, s * 11 - .09f, a * 1.4f + .09f, 7, s * 11 + .09f, white); R.Col(x, -1.5f, s * 11 - .1f, 1.5f, s * 11 + .1f, 7);   // H kale
                 R.Box(S, -1.4f, 2.6f, s * 11 - .08f, 1.4f, 2.78f, s * 11 + .08f, white);
                 for (int k = 0; k < 10; k++)
                 {   // iki kat tribün: basamak basamak yükselen sıralar
@@ -390,7 +391,7 @@ namespace AsfaltSehir
             R.Box(S, -14, .3f, -21, 14, 12, -12, brick); Crenel(R, S, -14, -21, 14, -12, 12, stone); RidgeU(R, S, 0, -16.5f, 26, 7.6f, 12, 18, lead, brick); R.Col(x, -14, -21, 14, -12, 17);
             for (int k = 0; k < 6; k++) { float u = -11.5f + k * 4.6f; R.Box(S, u - 1, 5, -12, u + 1, 10.4f, -11.9f, dark); foreach (float o in new[] { -1.05f, 0, 1.05f }) R.Box(S, u + o - .1f, 5, -11.95f, u + o + .1f, 10.6f, -11.82f, stone); }
             // büyük kapı kulesi: kemerli geçit açık, köşelerde sekizgen kuleler
-            foreach (int s in new[] { -1, 1 }) { R.Box(S, s > 0 ? 1.9f : -5, .3f, -.5f, s > 0 ? 5 : -1.9f, 16, 8, brick); R.Col(x, s > 0 ? 1.9f : -6.2f, -1.5f, s > 0 ? 6.2f : -1.9f, 9.2f, 18); }
+            foreach (int s in new[] { -1, 1 }) { R.Box(S, s > 0 ? 1.9f : -5, .3f, -.5f, s > 0 ? 5 : -1.9f, 16, 8, brick); R.Col(x, s > 0 ? 1.9f : -5, -.5f, s > 0 ? 5 : -1.9f, 8, 18); foreach (float v in new[] { -.3f, 7.9f }) { var p = R.P(s * 5, v); x.cols.Add(AsfaltSehir.Col.Circle(p.x, p.y, 1.35f, 18)); } }
             R.Box(S, -1.9f, 5, -.5f, 1.9f, 16, 8, brick); R.Box(S, -2.3f, 4.4f, 7.8f, 2.3f, 5.1f, 8.15f, stone);
             foreach (int s in new[] { -1, 1 }) R.Box(S, s > 0 ? 1.9f : -2.3f, .3f, 7.9f, s > 0 ? 2.3f : -1.9f, 5, 8.15f, stone);
             R.Box(S, -1.7f, 7.4f, 8, 1.7f, 13.4f, 8.9f, stone); for (int k = 0; k < 3; k++) { R.Box(S, -1.45f + k, 8, 8.9f, -.55f + k, 10, 8.96f, dark); R.Box(S, -1.45f + k, 10.8f, 8.9f, -.55f + k, 12.8f, 8.96f, dark); }
