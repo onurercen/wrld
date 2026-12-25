@@ -150,7 +150,7 @@ namespace AsfaltSehir
         static float KindPitch(CarKind K) => K.bus ? .55f : K.id == "dag" ? .78f : K.sp ? 1.18f : 1;
 
         /// <summary>Oyuncu sokakta, taş zemin yüksekliğinde mi (merdiven, peron, tribün, iç mekân hariç).</summary>
-        bool OnPave() => pl.ms == "none" && Mathf.Abs(pl.y - .25f) < .06f && ChunkManager.OnPavement(pl.x, pl.z);
+        bool OnPave() => pl.ms == "none" && (Mathf.Abs(pl.y - .25f) < .06f && ChunkManager.OnPavement(pl.x, pl.z) || ChunkManager.StepFloor(pl.x, pl.z, pl.y, out float sy) && Mathf.Abs(pl.y - sy) < .06f);   // taş basamaklar da
 
         void Step(float v)
         {

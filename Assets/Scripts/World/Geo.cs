@@ -596,6 +596,13 @@ namespace AsfaltSehir
         /// <summary>Daire çarpışması (JS: {cx,cz,r}).</summary>
         public static Col Circle(float cx, float cz, float r, float h) => new Col { cx = cx, cz = cz, hw = r, hd = r, h = h, round = true };
         public bool round;
+        /// <summary>Üstüne çıkılabilen yüzey (merdiven basamağı, sahanlık), üstü h'de. Yayaya, ayağından en çok CLIMB yüksekse zemin, değilse duvar;
+        /// araba ve kamera için her zaman katı. Unity'ye özel.</summary>
+        public bool step;
+        public const float CLIMB = .5f;
+        public static Col Step(float x0, float z0, float x1, float z1, float h) { var c = AABB(x0, z0, x1, z1, h); c.step = true; return c; }
+        /// <summary>Ayağı y'de olan yayaya engel mi.</summary>
+        public bool Blocks(float y) => !step || h - y > CLIMB;
 
         /// <summary>İki yönlü kutu çakışıyor mu (ayırıcı eksen testi), m pay. JS: obbHit.</summary>
         public static bool ObbHit(Col A, Col Q, float m)

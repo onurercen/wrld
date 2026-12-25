@@ -55,6 +55,8 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
    - Ek 2 (Unity'ye özel): ChunkManager.Extra2.cs — boş bloklara 12 simge yapı: Barbican, Imperial War Museum, Peckham Library, Horniman Museum, Eltham Palace, Kenwood House,
      Walthamstow Stadium, Croydon Airport, BBC Television Centre, Chiswick House, Twickenham, Hampton Court. EXTRAS'ta STAY: blok uygun değilse taşınmaz, atlanır. Ön cephe açık sokağa döner (LandmarkFront). Test: ek2 (gündüz, önden ve tepeden), ek2yol (çarpışma/geometri uyumu, yürüme, sürüş), ek2perf.
      Ağaç çarpışması: bloklardaki ağaçlar SolidTree ile dikilir (gövdede ±0,4 m kutu; istasyon kesiğinde dikilmez). Test: agaccarp (bütün şehirdeki gövdeler + simge bloklarında yürüme/çarpma).
+     Merdivenler: Col.step = üstüne çıkılabilen yüzey (yaya için ≤ 0,5 m basamak zemin, daha yükseği duvar; araba/kamera için hep katı); ChunkManager.StepFloor zemini verir, R4.Step çizer + kaydeder.
+     Portico (IWM, Kenwood, Chiswick), UCL, Senate House, Queen's Tower, Neasden (pişirilmiş kaide çarpışması atlanır, NeasdenSteps kurar). Test: merdiven.
    - Ek (Unity'ye özel): ChunkManager.Extra.cs — boş kenar bölgelerde 5 yeni simge yapı (Abbey Mills, Olympia, Hoover Building, Wimbledon Windmill, Shooters Hill Water Tower). Test: -asfaltShot <klasör> ek.
 7. ✅ Ekonomi ve arayüz: taksi görevleri, para, galeri/atölye/butik/emlak, HUD, mini harita, M haritası, duraklatma menüsü, kayıt.
    - ✅ Duraklatma ve ayarlar (Game/PauseMenu.cs; JS: #pause, openPause/closePause, applySettings, #reset): Esc/P — önce açık dükkan

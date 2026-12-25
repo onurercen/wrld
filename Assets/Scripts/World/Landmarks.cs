@@ -45,6 +45,7 @@ namespace AsfaltSehir
             var lab = new List<Label>(info.labels); lab.AddRange(ChunkManager.ExtraLabels); Labels = lab.ToArray(); Bridges = info.bridges;
             foreach (var c in info.cols)
             {
+                if (ChunkManager.NeasdenBase(c.x0, c.z1)) continue;   // merdivenli kaide: blokla kurulur
                 var col = c.r > 0 ? Col.Circle(c.cx, c.cz, c.r, c.h) : Col.AABB(c.x0, c.z0, c.x1, c.z1, c.h);
                 // JS nearCols kutu merkezine bakar: |merkez - p| < 110
                 float mx = (c.x0 + c.x1) / 2, mz = (c.z0 + c.z1) / 2;

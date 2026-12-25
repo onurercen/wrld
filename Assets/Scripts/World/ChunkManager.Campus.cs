@@ -50,6 +50,11 @@ namespace AsfaltSehir
                 Vector2 a = P(u0, v0), b = P(u1, v1);
                 x.cols.Add(AsfaltSehir.Col.AABB(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y), h));
             }
+            /// <summary>Üstüne çıkılabilen dolu kutu: çizim + basamak çarpışması.</summary>
+            public void Step(Ctx x, float u0, float v0, float u1, float v1, float y, Color c) { Box(x.S, u0, .25f, v0, u1, y, v1, c); StepCol(x, u0, v0, u1, v1, y); }
+            public void StepCol(Ctx x, float u0, float v0, float u1, float v1, float y) { Col(x, u0, v0, u1, v1, y); x.cols[x.cols.Count - 1].step = true; }
+            /// <summary>Sütun gövdesi çarpışması.</summary>
+            public void Post(Ctx x, float u, float v, float r, float h) { var p = P(u, v); x.cols.Add(AsfaltSehir.Col.Circle(p.x, p.y, r, h)); }
             public void Cyl(Geo g, float u, float y0, float v, float r, float h, Color c, int seg = 12, float rTop = -1)
             { var p = P(u, v); g.Cyl(p.x, y0, p.y, r, h, r, c, seg, rTop); }
             public void Tree(Ctx x, float u, float v, float s) { var p = P(u, v); SolidTree(x, p.x, .3f, p.y, s); }
@@ -84,7 +89,7 @@ namespace AsfaltSehir
             var S = x.S; var W = x.W;
             // ön avlu çimenleri ve basamaklar
             foreach (int sd in new[] { -1, 1 }) R.Box(S, sd * 7, .26f, 13.5f, sd * 20, .32f, 21, cUniLawn);
-            for (int s = 0; s < 3; s++) R.Box(S, -5, .25f, 12 + s * .6f, 5, .25f + (3 - s) * .18f, 12.6f + s * .6f, cPortland2);
+            for (int s = 0; s < 3; s++) R.Step(x, -5, 12 + s * .6f, 5, 12.6f + s * .6f, .25f + (3 - s) * .18f, cPortland2);
             // alçak kanatlar: ön ve arka sıra, yan kanatlar (iki iç avlu)
             R.Box(W, -20, .25f, 4, 20, 13, 12, cPortland, S, cSlate);
             R.Box(W, -20, .25f, -20, 20, 13, -12, cPortland, S, cSlate);
@@ -134,9 +139,9 @@ namespace AsfaltSehir
             R.Box(W, 12, .25f, -6, 20, 13, 18, st, S, cSlate);
             foreach (int sd in new[] { -1, 1 }) R.Box(S, sd > 0 ? 12 : -20, 12.6f, 17.9f, sd > 0 ? 20 : -12, 13.6f, 18.3f, cPortland2);
             // portik: podyum, basamaklar, 10 sütun, saçaklık, alınlık
-            R.Box(S, -9, .25f, -6, 9, 2.6f, -1, st);
-            for (int s = 0; s < 4; s++) R.Box(S, -7, .25f, -1 + s * .5f, 7, 2.6f - (s + 1) * .55f, -.5f + s * .5f, cPortland2);
-            for (int c = 0; c < 10; c++) R.Cyl(S, -8.1f + c * 1.8f, 2.6f, -1.8f, .48f, 9, st, 10);
+            R.Step(x, -9, -6, 9, -1, 2.6f, st);
+            for (int s = 0; s < 7; s++) R.Step(x, -7, -1 + s * .5f, 7, -.5f + s * .5f, 2.6f - (s + 1) * .294f, cPortland2);
+            for (int c = 0; c < 10; c++) { R.Cyl(S, -8.1f + c * 1.8f, 2.6f, -1.8f, .43f, 9, st, 10); R.Post(x, -8.1f + c * 1.8f, -1.8f, .43f, 11.6f); }   // aralarından geçilebilsin
             R.Box(S, -9, 11.6f, -6, 9, 12.9f, -1.2f, st);
             R.Pediment(S, 0, -3.6f, 5, 18.4f, 12.9f, 16.2f, cLead, st);
             R.Box(S, -3, 2.6f, -6.05f, 3, 8, -5.95f, cDarkDoor);
@@ -154,7 +159,7 @@ namespace AsfaltSehir
             }
             R.Cyl(S, 0, y - .4f, dv, 1, 2.6f, st, 8); R.Cyl(S, 0, y + 2.2f, dv, 1.2f, .7f, cLead, 8, .2f);
             // çarpışma
-            R.Col(x, -20, -20, 20, -6, 15); R.Col(x, -20, -6, -12, 18, 13); R.Col(x, 12, -6, 20, 18, 13); R.Col(x, -9, -6, 9, -1, 2.6f);
+            R.Col(x, -20, -20, 20, -6, 15); R.Col(x, -20, -6, -12, 18, 13); R.Col(x, 12, -6, 20, 18, 13);
         }
 
         // ---------- SOAS ve Birkbeck: tuğla arka blok, taş ön bina, ağaçlı avlu ----------

@@ -116,6 +116,15 @@ namespace AsfaltSehir
             return res.Count > 0 ? res : empty;
         }
 
+        /// <summary>(x, z)'de, y'den çıkılabilen en yüksek basamağın üstü (Col.step). Basamaklar kendi bloğuna kayıtlıdır.</summary>
+        public static bool StepFloor(float x, float z, float y, out float g)
+        {
+            g = 0; if (!I || !I.chunks.TryGetValue((Mathf.FloorToInt(x / B), Mathf.FloorToInt(z / B)), out var ch)) return false;
+            bool any = false;
+            foreach (var c in ch.cols) if (c.step && c.h > g && !c.Blocks(y) && c.Contains(x, z, 0)) { g = c.h; any = true; }
+            return any;
+        }
+
         // =====================================================================
         //  blok kurulumu
         // =====================================================================
@@ -162,7 +171,7 @@ namespace AsfaltSehir
             MarkTicks += sw.ElapsedTicks - tm0; MarkN++;
             long t1 = sw.ElapsedMilliseconds;
             Geo.Cuts = Metro.CutsAt(i, j);   // istasyon binası / Overground merdiveni alanı (JS: CUTS)
-            try { BuildBlock(x, info, ch); PedAveLayer(x); if (Geo.Cuts != null) ClipCols(ch.cols); }   // PedAveLayer: Unity'ye özel yaya caddeleri
+            try { BuildBlock(x, info, ch); if ((i, j) == NEASDEN) NeasdenSteps(x); PedAveLayer(x); if (Geo.Cuts != null) ClipCols(ch.cols); }   // PedAveLayer: Unity'ye özel yaya caddeleri
             finally { Geo.Cuts = null; }
             long t2 = sw.ElapsedMilliseconds;
             if (LogSlow && t2 > 15) Debug.Log($"[AsfaltSehir] yavaş blok {i},{j} {info.kind}{(info.shore ? "/kıyı" : "")}: bilgi {t0} ms, yol {t1 - t0} ms, içerik {t2 - t1} ms");
@@ -328,7 +337,7 @@ namespace AsfaltSehir
                 if (!Geo.CutHit(X0, Z0, X1, Z1, out _)) continue;
                 if (o.round || o.s != 0) { cols.RemoveAt(k); continue; }
                 if (!Geo.ClipRect(ref X0, ref Z0, ref X1, ref Z1)) cols.RemoveAt(k);
-                else cols[k] = Col.AABB(X0, Z0, X1, Z1, o.h);
+                else { cols[k] = Col.AABB(X0, Z0, X1, Z1, o.h); cols[k].step = o.step; }
             }
         }
 

@@ -1434,7 +1434,7 @@ namespace AsfaltSehir.EditorTools
                     float cx = bi * City.B + City.B / 2, cz = bj * City.B + City.B / 2; string K = k;
                     // dikdörtgen: güney tüneli (z+); kase: doğu kapısı (x+)
                     Vector2 outP = bowl ? new Vector2(cx + 25, cz + .7f) : new Vector2(cx + .7f, cz + 24), inP = bowl ? new Vector2(cx + 16, cz) : new Vector2(cx, cz + 15),
-                        side = bowl ? new Vector2(cx + 16, cz + 4) : new Vector2(cx + 4, cz + 15), stand = bowl ? new Vector2(cx, cz - 13.5f) : new Vector2(cx + 4, cz - 13.5f);
+                        side = bowl ? new Vector2(cx + 16, cz + 4) : new Vector2(cx + 4, cz + 15), stand = new Vector2(cx + 4, cz - 13.5f);   // x=0 kasede kuzey tüneline denk gelir
                     Do(() => { Teleport(outP.x, outP.y, 0, .35f, 7); ap = ap ?? Pl.gameObject.AddComponent<Autopilot>(); ap.reach = .5f; }, 2);
                     Do(() => ap.pts.Enqueue(() => inP));
                     Until(K + " tünele", () => ap.Done, 12);
@@ -1447,7 +1447,7 @@ namespace AsfaltSehir.EditorTools
                     Do(() => Log($"{K}: sahada ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}"));
                     Do(() => ap.pts.Enqueue(() => stand));
                     Until(K + " tribüne", () => ap.Done, 15);
-                    Do(() => Log($"{K}: tribünde ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}"), .5f);
+                    Do(() => Log($"{K}: tribünde ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}{(Pl.y > 1 ? "" : " SORUN: sıralara çıkılmadı")}"), .5f);
                     Shot(K + "_tribun", .3f);
                 }
                 return;
@@ -1624,6 +1624,68 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Log($"AGAC TOPLAM: {seen.Count} ağaç, çarpışmasız {miss}; simge bloklarında {lmN} ağaç, {walks} yürüme (sorun {walkBad}, yolu başka engelle kesilen {walkOther}), {drives} araba çarpması (sorun {driveBad})"));
                 return;
             }
+            if (scen == "merdiven")
+            {
+                // basamaklı girişler: aşağıdan yukarı ve geri yürüme (60 ve 20 kare/sn, yürüme ve koşu), görünen basamakla uyum, yandan çıkılamama, arabaya engel
+                var BF = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var foot = (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), Pl, typeof(PlayerController).GetMethod("UpdateFoot", BF));
+                var drive = (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), Pl, typeof(PlayerController).GetMethod("UpdateCar", BF)); int tot = 0;
+                Vector2 V(float u, float v) => new Vector2(u, v);
+                var list = new List<(string n, string key, float top, Vector2[] path, Vector2 side0, Vector2 side1)> {
+                    ("iwm", "xiwm", 1.75f, new[] { V(0, 5), V(0, -4) }, V(10, -2), V(0, -2)), ("kenwood", "xkenwood", 1.15f, new[] { V(0, 3), V(0, -7.2f) }, V(8.5f, -6), V(0, -6)),
+                    ("chiswick", "xchiswick", 4, new[] { V(0, 13), V(0, .3f) }, V(8, 7), V(0, 7)), ("chiswick_sag", "xchiswick", 4, new[] { V(13, 2), V(0, 1.5f) }, V(7, 6.5f), V(7, 0)),
+                    ("chiswick_sol", "xchiswick", 4, new[] { V(-13, 2), V(0, 1.5f) }, V(-7, 6.5f), V(-7, 0)), ("ucl", "xuol_ucl", 2.6f, new[] { V(0, 6), V(0, -5.4f) }, V(10.5f, -3), V(0, -3)),
+                    ("senate", "xuol_senate", .79f, new[] { V(0, 17), V(0, 12.5f) }, default, default), ("imperial", "ximperial", 1.15f, new[] { V(-10, 10), V(-10, 6.1f) }, default, default),
+                    ("neasden", "neasden", 2.5f, new[] { V(1, 23), V(1, 10.6f) }, V(23, 0), V(0, 0)) };
+                foreach (var e in list)
+                {
+                    var E = e; var b = City.LM.First(k => k.Value == E.key).Key; float cx = (b.Item1 + .5f) * City.B, cz = (b.Item2 + .5f) * City.B;
+                    var ca = Array.Find(ChunkManager.CAMPUS, c => c.key == E.key); var (fx, fz) = ca.key != null ? (ca.fx, ca.fz) : E.key == "ximperial" || E.key == "neasden" ? (0, 1) : ChunkManager.LandmarkFront(b.Item1, b.Item2);
+                    Vector2 P(Vector2 p) => new Vector2(cx + p.x * fz + p.y * fx, cz - p.x * fx + p.y * fz);
+                    Do(() => Teleport(P(E.path[0]).x, P(E.path[0]).y, 0, .35f, 8), .2f);
+                    Do(() =>
+                    {
+                        var mcs = new List<MeshCollider>(); foreach (var mf in ChunkManager.I.GetComponentsInChildren<MeshFilter>())
+                            if ((mf.name == "zemin+cati" || mf.name == "duvar") && mf.sharedMesh && (mf.GetComponent<Renderer>().bounds.center - Ct.W(cx, 0, cz)).magnitude < 70) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; mcs.Add(mc); }
+                        Physics.SyncTransforms(); Pl.enabled = false; GameInput.ForceMove = new Vector2(0, 1); var err = new List<string>(); float worst = 0; int onStep = 0, onPave = 0; bool baked = E.key == "neasden";
+                        void Put(Vector2 p) { var w = P(p); Pl.x = w.x; Pl.z = w.y; Pl.y = Net.GY(w.x, w.y); }
+                        bool Go(Vector2 p, float dt, bool vis)
+                        {
+                            var t = P(p); float lim = 8;
+                            for (float s = 0; s < lim; s += dt)
+                            {
+                                if (CityMath.Hypot(Pl.x - t.x, Pl.z - t.y) < .4f) return true;
+                                Rig.yaw = Mathf.Atan2(-(t.x - Pl.x), -(t.y - Pl.z)); float oy = Pl.y; foot(dt); if (Pl.y - oy > .51f) err.Add($"sıçrama {Pl.y - oy:F2}");
+                                if (vis && Pl.y > .4f && Pl.ground) { onStep++; if (Sfx.I.State().EndsWith("adım kaldırım")) onPave++; }
+                                if (vis && !baked)
+                                {   // basamak kenarında ışın iki yana da düşebilir: ±3 cm'deki en yakın sonuç
+                                    float bd = 9; foreach (var (a, c) in new[] { (0f, 0f), (.03f, 0f), (-.03f, 0f), (0f, .03f), (0f, -.03f) }) if (Physics.Raycast(Ct.W(Pl.x + a, Pl.y + 1.2f, Pl.z + c), Vector3.down, out var h, 6)) bd = Mathf.Min(bd, Mathf.Abs(h.point.y - Pl.y));
+                                    if (bd > worst) { worst = bd; if (bd > .12f) err.Add($"fark {bd:F2} y={Pl.y:F2} ({(Pl.x - cx) * fz - (Pl.z - cz) * fx:F2},{(Pl.x - cx) * fx + (Pl.z - cz) * fz:F2})"); }
+                                }
+                            }
+                            return false;
+                        }
+                        foreach (float dt in new[] { 1 / 60f, 1 / 20f }) foreach (bool run in new[] { false, true })
+                        {
+                            GameInput.ForceSprint = run; string tag = $"{1 / dt:F0}kare{(run ? " koşu" : "")}"; Put(E.path[0]);
+                            if (!Go(E.path[1], dt, true)) err.Add($"{tag}: yukarı varamadı y={Pl.y:F2} kalan {CityMath.Hypot(Pl.x - P(E.path[1]).x, Pl.z - P(E.path[1]).y):F1}"); else { for (float s = 0; s < .3f; s += dt) foot(dt); }   // kapıya dayanana kadar
+                            if (Mathf.Abs(Pl.y - E.top) > .03f) err.Add($"{tag}: tepe {Pl.y:F2}, beklenen {E.top}");
+                            if (!Go(E.path[0], dt, false)) err.Add($"{tag}: aşağı inemedi"); for (int f = 0; f < 5; f++) foot(dt); if (Pl.y > .3f) err.Add($"{tag}: inişte y={Pl.y:F2}");
+                            if (E.side0 != default) { Put(E.side0); float my = 0; var t = P(E.side1); for (float s = 0; s < 2; s += dt) { Rig.yaw = Mathf.Atan2(-(t.x - Pl.x), -(t.y - Pl.z)); foot(dt); my = Mathf.Max(my, Pl.y); } if (my > .5f) err.Add($"{tag}: yandan çıkıldı y={my:F2}"); }
+                        }
+                        if (onStep == 0 || onPave < onStep) err.Add($"basamakta taş sesi {onPave}/{onStep} kare");
+                        GameInput.ForceSprint = false; foreach (var mc in mcs) Object.DestroyImmediate(mc);
+                        var car = Cars.Add(Car.Make()); Pl.EnterCar(car); Pl.enabled = false; { var s = P(E.path[0]); var t = P(E.path[1]); car.x = s.x; car.z = s.y; car.h = Mathf.Atan2(t.x - s.x, t.y - s.y); car.v = 25; int inside = 0; for (int f = 0; f < 90; f++) { drive(1 / 60f); foreach (var c in ChunkManager.I.NearCols(car.x, car.z)) if (c.Contains(car.x, car.z, .3f)) { inside++; break; } } if (inside > 0) err.Add($"araba basamağa girdi {inside} kare"); }
+                        GameInput.ForceMove = null; Pl.enabled = true; Pl.ExitCar(); Cars.all.Remove(car); Object.Destroy(car.g); tot += err.Count;
+                        Log($"MERDIVEN {E.n}: tepe {E.top}, görünenle en büyük fark {(baked ? "ölçülmedi" : worst.ToString("F2"))}, taş sesi {onPave}/{onStep} kare, sorun {err.Count} {string.Join(" · ", err.Take(6))}");
+                        var top = P(E.path[1]); Pl.x = top.x; Pl.z = top.y; Pl.y = E.top; Clock.tod = .3f; var o = P(E.path[0] + (E.path[0] - E.path[1]).normalized * 5 + V(3, 0));
+                        FreeCam(o.x, E.top + 3.5f, o.y, top.x, E.top + .5f, top.y);
+                    }, .8f);
+                    Shot("merdiven_" + E.n); Do(() => Rig.enabled = true);
+                }
+                Do(() => Log($"MERDIVEN TOPLAM sorun: {tot}"));
+                return;
+            }
             if (scen == "ek2yol")
             {
                 // ikinci tur simge yapılar: çarpışma/görünen geometri uyumu, yürüme ve sürüş. Oyunun UpdateFoot/UpdateCar kodu sabit 1/60 sn adımla çalıştırılır.
@@ -1662,7 +1724,7 @@ namespace AsfaltSehir.EditorTools
                     Do(() =>
                     {   // 2) yürüme: çevreden 48 yönde merkeze koşu, sonra güzergâh
                         Pl.enabled = false; int bad = 0, reach = 0; float maxStep = 0, maxY = 0; GameInput.ForceMove = new Vector2(0, 1); GameInput.ForceSprint = true;
-                        void Go(Vector2 t) { Rig.yaw = Mathf.Atan2(-(t.x - Pl.x), -(t.y - Pl.z)); float ox = Pl.x, oz = Pl.z; foot(DT); maxStep = Mathf.Max(maxStep, CityMath.Hypot(Pl.x - ox, Pl.z - oz)); maxY = Mathf.Max(maxY, Pl.y); if (InCol(Pl.x, Pl.z, .2f)) bad++; }
+                        void Go(Vector2 t) { Rig.yaw = Mathf.Atan2(-(t.x - Pl.x), -(t.y - Pl.z)); float ox = Pl.x, oz = Pl.z; foot(DT); maxStep = Mathf.Max(maxStep, CityMath.Hypot(Pl.x - ox, Pl.z - oz)); maxY = Mathf.Max(maxY, Pl.y); float px = Pl.x, py = Pl.y, pz = Pl.z; foreach (var c in ChunkManager.I.NearCols(px, pz)) if (c.Blocks(py) && c.Contains(px, pz, .2f)) { bad++; break; } }
                         for (int k = 0; k < 48; k++)
                         {
                             float q = (k % 12) * 4 - 22, r = 23.6f; var s = k < 12 ? P(q, r) : k < 24 ? P(r, q) : k < 36 ? P(q, -r) : P(-r, q);

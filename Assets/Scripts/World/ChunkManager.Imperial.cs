@@ -52,7 +52,7 @@ namespace AsfaltSehir
             float tu = -10, tv = 1;   // kule merkezi
             void TB(float h0, float h1, float r, Color c, Geo g = null) => R.Box(g ?? S, tu - r, h0, tv - r, tu + r, h1, tv + r, c);
             TB(.25f, 2.4f, 4.6f, stone2);                                     // kaide
-            for (int s = 0; s < 3; s++) TB(.25f, .25f + (3 - s) * .3f, 5.2f + (2 - s) * .5f, stone2);   // basamaklar
+            for (int s = 0; s < 3; s++) { float r = 5.2f + s * .5f; R.Step(x, tu - r, tv - r, tu + r, tv + r, .25f + (3 - s) * .3f, stone2); }   // basamaklar (dışa doğru alçalır)
             TB(2.4f, 58, 3.4f, stone);                                         // gövde
             foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 })   // köşe payeleri
                     R.Box(S, tu + a * 3.4f - .55f, 2.4f, tv + b * 3.4f - .55f, tu + a * 3.4f + .55f, 59, tv + b * 3.4f + .55f, stone2);

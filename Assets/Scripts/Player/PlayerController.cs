@@ -165,7 +165,10 @@ namespace AsfaltSehir
             }
             else if (!home && !cine)
             {
-                foreach (var c in ChunkManager.I.NearCols(x, z)) c.PushOut(ref x, ref z, Radius);
+                // yarıçaptan kısa parçalarla ilerle: düşük kare hızında koşarken kutunun içine düşüp başka kenarından fırlamasın
+                float sx = x - ox, sz = z - oz; int parts = Mathf.Max(1, Mathf.CeilToInt(Hypot(sx, sz) / (Radius * .8f))); var near = ChunkManager.I.NearCols(x, z);
+                x = ox; z = oz;
+                for (int k = 0; k < parts; k++) { x += sx / parts; z += sz / parts; foreach (var c in near) if (c.Blocks(y)) c.PushOut(ref x, ref z, Radius); }
                 foreach (var c in Cars.all)
                 {
                     if (c.bl) { Traffic.BusPush(c, ref x, ref z, Radius); continue; }
@@ -189,10 +192,11 @@ namespace AsfaltSehir
             else if (WellAt(x, z, out var wl)) g = Hall.StairY(wl.u);
             else if (OvAt(x, z, out var ov)) g = OvRamp(ov.u, ov.y, ov.h);
             else if (ChunkManager.StadiumFloor(x, z, y, out float sg)) g = sg;
+            else if (ChunkManager.StepFloor(x, z, y, out float sp)) g = sp;   // Unity'ye özel: merdiven basamakları
             else g = GY(x, z);
             if (ground && GameInput.Jump) { vy = JumpV; ground = false; }
             vy -= Gravity * dt; y += vy * dt;
-            if (y <= g || (ground && y - g < .3f)) { y = g; vy = 0; ground = true; } else ground = false;
+            if (y <= g || (ground && y - g < Col.CLIMB)) { y = g; vy = 0; ground = true; } else ground = false;
 
             if (moving)
             {

@@ -58,23 +58,37 @@ namespace AsfaltSehir
             for (float u = u0; u <= u1 - .9f; u += 2) { R.Box(g, u, y, v0, u + 1, y + 1, v0 + .4f, c); R.Box(g, u, y, v1 - .4f, u + 1, y + 1, v1, c); }
             for (float v = v0 + 2; v <= v1 - 1.9f; v += 2) { R.Box(g, u0, y, v, u0 + .4f, y + 1, v + 1, c); R.Box(g, u1 - .4f, y, v, u1, y + 1, v + 1, c); }
         }
-        /// <summary>Basamaklı, sütunlu, alınlıklı giriş: arka yüzü v0, ön yüzü v1.</summary>
+        /// <summary>Basamaklı, sütunlu, alınlıklı giriş: arka yüzü v0, ön yüzü v1. Merdivenle sahanlığa çıkılır.</summary>
         static void Portico(Ctx x, R4 R, float u, float hw, float v0, float v1, float yb, float yt, int n, Color c, Color step)
         {
             int st = Mathf.Max(1, Mathf.RoundToInt((yb - .25f) / .3f));
-            for (int s = 0; s < st; s++) R.Box(x.S, u - hw - .4f, .25f, v1, u + hw + .4f, yb - s * .3f, v1 + .5f + s * .5f, step);
-            R.Box(x.S, u - hw - .4f, .25f, v0, u + hw + .4f, yb, v1 + .1f, step);
+            for (int s = 0; s < st; s++) R.Step(x, u - hw - .4f, v1, u + hw + .4f, v1 + .5f + s * .5f, yb - s * .3f, step);
+            R.Step(x, u - hw - .4f, v0, u + hw + .4f, v1 + .1f, yb, step);
+            float sp = (2 * hw - 1.4f) / (n - 1), cr = Mathf.Min(.6f, (sp - .94f) / 2);   // sütun aralarından geçilebilsin
             for (int k = 0; k < n; k++)
             {
-                float cu = u - hw + .7f + k * (2 * hw - 1.4f) / (n - 1);
-                R.Box(x.S, cu - .8f, yb, v1 - 1.6f, cu + .8f, yb + .4f, v1, c);
-                R.Cyl(x.S, cu, yb + .4f, v1 - .8f, .6f, yt - yb - .9f, c, 12, .86f);
-                R.Box(x.S, cu - .8f, yt - .5f, v1 - 1.6f, cu + .8f, yt, v1, c);
+                float cu = u - hw + .7f + k * sp, b = cr + .2f, cv = v1 - .8f;
+                R.Box(x.S, cu - b, yb, cv - b, cu + b, yb + .4f, cv + b, c); R.StepCol(x, cu - b, cv - b, cu + b, cv + b, yb + .4f);
+                R.Cyl(x.S, cu, yb + .4f, cv, cr, yt - yb - .9f, c, 12, .86f); R.Post(x, cu, cv, cr, yt);
+                R.Box(x.S, cu - b, yt - .5f, cv - b, cu + b, yt, cv + b, c);
             }
             R.Box(x.S, u - hw - .3f, yt, v0, u + hw + .3f, yt + 1.3f, v1 + .3f, c);
             R.Pediment(x.S, u, (v0 + v1) / 2, v1 - v0, 2 * hw + .2f, yt + 1.3f, yt + 1.3f + hw * .42f, c, c);
-            R.Col(x, u - hw - .4f, v0, u + hw + .4f, v1 + st * .5f, yt);   // basamaklar dahil (üstüne çıkılmaz)
         }
+
+        // ---------- Neasden Tapınağı'nın merdiveni ----------
+        static readonly (int, int) NEASDEN = (-17, -15);
+        /// <summary>Tapınak pişirilmiş (Landmarks); kaidesinin çarpışması orada atlanır (NeasdenBase), burada basamak olarak kurulur.
+        /// Pişirilmiş kademeler 0,55-1,1 m yüksek olduğundan aralarına ek basamaklar çizilir.</summary>
+        static void NeasdenSteps(Ctx x)
+        {
+            var R = new R4 { cx = -1056, cz = -928, fx = 0, fz = 1 }; var c = C("#e9e2d4");
+            R.StepCol(x, -20, -16, 20, 14, 2.5f); R.StepCol(x, -8, 14, 8, 18, 1.4f); R.StepCol(x, -6, 18, 6, 20, .8f);
+            for (int k = 0; k < 3; k++) R.Step(x, -6, 14, 6, 14.5f + k * .5f, 2.22f - k * .275f, c);
+            R.Step(x, -6, 18, 6, 18.5f, 1.1f, c); R.Step(x, -6, 20, 6, 20.5f, .52f, c);
+            for (int k = -6; k <= 6; k++) R.Post(x, k * 2, 11.6f, .4f, 11);
+        }
+        public static bool NeasdenBase(float x0, float z1) => Mathf.Abs(x0 + 1076) < .1f && Mathf.Abs(z1 + 914) < .1f || Mathf.Abs(x0 + 1064) < .1f && Mathf.Abs(z1 + 910) < .1f;
 
         // ---------- Barbican: üç brütalist kule, teras blokları, göl ----------
         static void Barbican(Ctx x, R4 R)
@@ -331,15 +345,14 @@ namespace AsfaltSehir
                 foreach (float v in new[] { -16f, -10, -4 }) R.Box(S, s > 0 ? 10 : -10.08f, 5.6f, v - .8f, s > 0 ? 10.08f : -10, 9.4f, v + .8f, dark);
                 for (int k = 0; k < 4; k++) R.Cyl(S, s * 9.4f, 12.8f, -17.5f + k * 5, .75f, 4.6f, stone, 4, .3f);   // dikilitaş bacalar
                 // iki yana açılan çift kollu merdiven
-                for (int k = 0; k < 10; k++) { float a = 5.2f + k * .55f; R.Box(S, s > 0 ? a : -a - .55f, .3f, 1, s > 0 ? a + .55f : -a, 4 - k * .37f, 4, st2); }
-                R.Col(x, s > 0 ? 5 : -10.7f, 1, s > 0 ? 10.7f : -5, 4, 4);
+                for (int k = 0; k < 10; k++) { float a = 5.2f + k * .55f; R.Step(x, s > 0 ? a : -a - .55f, 1, s > 0 ? a + .55f : -a, 4, 4 - k * .37f, st2); }
             }
-            R.Box(S, -5.6f, .3f, 0, 5.6f, 4, 4.4f, st2);
+            R.Step(x, -5.6f, 0, 5.6f, 4.4f, 4, st2);
             Portico(x, R, 0, 5, -.5f, 4, 4, 10.6f, 6, stone, st2);
             R.Box(S, -1, 4, -.5f, 1, 8, -.4f, dark);
             R.Cyl(S, 0, 12.8f, -10, 6, 3.6f, stone, 8); R.Cyl(S, 0, 16.4f, -10, 6.4f, .6f, st2, 8);
             for (int k = 0; k < 4; k++) R.Cyl(S, 0, 17 + k * .35f, -10, 5.9f - k * .45f, .35f, lead, 8); Dome(R, S, 0, 18.4f, -10, 4.3f, 2.8f, lead, 8);
-            R.Col(x, -10.5f, -20, 10.5f, 0, 17);
+            R.Col(x, -10.5f, -20, 10.5f, -.5f, 17); R.StepCol(x, -10.5f, -.5f, 10.5f, 0, 4);
             R.Box(S, -2, .3f, 6, 2, .33f, 22, gravel); R.Box(S, -21, .3f, 8, 21, .33f, 10.5f, gravel);
             foreach (int s in new[] { -1, 1 })
             {
