@@ -151,7 +151,7 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
      Ölçüm (gece testi): gündüz ≈3,9–4,3 ms, gece ≈5,0 ms Camera.Render (lamba ışıkları). Test: -asfaltShot <klasör> gece.
    - ✅ Ses (Game/Sfx.cs; JS'de yalnız chime vardı): bütün sesler açılışta koddan sentezlenir (~200 ms, ses dosyası yok).
      Tek seferlik: zil (JS chime birebir), kasa (Save.Spend başarılı olunca, taksi ücreti), kapı (bin/in), çarpma (|v|>6,
-     hızla), adım (Person ph her π'de; koşu daha yüksek; iniş), kuş (gündüz, dışarıda, yayayken; 3B rastgele yer), uzak siren
+     hızla), adım (Person ph her π'de; koşu daha yüksek; iniş; kaldırım/taş zeminde sert topuk-taban sesi, ChunkManager.OnPavement), kuş (gündüz, dışarıda, yayayken; 3B rastgele yer), uzak siren
      (gece, 70–160 sn'de bir). Döngüler: motor (50 Hz ateşleme darbeleri, 5 vitesli sahte devir → pitch; tür: otobüs .55,
      SUV .78, spor 1.18), rüzgâr/yol (hız), lastik (el freni ya da hızlı dönüş), nitro, korna (H; GameInput.Horn), şehir
      uğultusu (dışarıda, gece kısık, arabada yarı), yer altı vınlaması (ENV_UG), tren (binince 2B; değilse en yakın trene

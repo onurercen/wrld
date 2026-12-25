@@ -277,7 +277,7 @@ namespace AsfaltSehir
 
             if (info.kind == BlockKind.Landmark)
             {
-                bool stone = System.Text.RegularExpressions.Regex.IsMatch(info.lm, "^(trafalgar|strata|abbey|globe|cw|leicester|covent|monument|rcj|somerset|tate|stpancras|walkie|cheese|harrods|emirates|olympic|orbit|craven|stamford|spurs|brixton|selhurst|nocroydon|brentford|camden|loftus|den|cutty|ebrixton|picture|bmuseum|lloyds|wembley|abbeyrd|portobello|trellick|neasden|blib|granary|boxpark|bricklane|aquatics|lbstation|xolympia|xhoover|xabbeymills|xkx0|xkx1|xsainsburys)$") || info.lm.StartsWith("xuol");
+                bool stone = StoneLm(info.lm);
                 x.S.Box(ax, .245f, az, ax + A, .295f, az + A, stone ? cStone : cGrass);
                 bool bigPark = System.Text.RegularExpressions.Regex.IsMatch(info.lm, "^[crgv]park$");
                 if (bigPark) x.S.Box(x0, .255f, z0, x0 + w, .305f, z0 + w, cGrass);
@@ -935,6 +935,39 @@ namespace AsfaltSehir
                     F.Cyl(tx, 2.35f, tz, 1.9f, .8f, 1.9f, x.R() < .5f ? c : C("#f4ead8"), 8, 0);
                 }
             }
+        }
+
+        /// <summary>Simge yapı bloğunun iç zemini taş mı (değilse çimen).</summary>
+        static bool StoneLm(string lm) => System.Text.RegularExpressions.Regex.IsMatch(lm, "^(trafalgar|strata|abbey|globe|cw|leicester|covent|monument|rcj|somerset|tate|stpancras|walkie|cheese|harrods|emirates|olympic|orbit|craven|stamford|spurs|brixton|selhurst|nocroydon|brentford|camden|loftus|den|cutty|ebrixton|picture|bmuseum|lloyds|wembley|abbeyrd|portobello|trellick|neasden|blib|granary|boxpark|bricklane|aquatics|lbstation|xolympia|xhoover|xabbeymills|xkx0|xkx1|xsainsburys)$") || lm.StartsWith("xuol");
+
+        /// <summary>Nokta taş döşeli zeminde mi (kaldırım, meydan, yaya caddesi); park çimeni ve asfalt değil. Yer üstü, adım sesi için.</summary>
+        public static bool OnPavement(float x, float z)
+        {
+            if (Net.BrY(x, z) > .25f || Net.GY0(x, z) <= 0 || Field(x, z)) return false;
+            int i = Mathf.FloorToInt(x / B), j = Mathf.FloorToInt(z / B);
+            if (!InBlock(x, z))
+            {   // kapalı sokak parçası / düğüm (Streets ile aynı ayrım)
+                int I = JsRound(x / B), J = JsRound(z / B); float vx = Mathf.Abs(x - I * B), vz = Mathf.Abs(z - J * B);
+                if (Net.OnPedAve(x, z)) return true;
+                if (vx < RW && vz < RW) return Net.PEDN.Contains((I, J)) || !Net.ParkNode(I, J);
+                if (vz < RW)
+                {
+                    if (!Net.HRem(i, J)) return true;
+                    if (Net.RailAH(i, J)) return false;
+                    if (Net.RailH(i, J) || Net.PEDH.Contains((i, J)) || Net.MewsH(i, J)) return true;
+                    return !(HP(i, J) && HP(i, J - 1)) && vz > 3;   // Plaza: ortada 6 m çim şerit
+                }
+                if (!Net.VRem(I, j)) return true;
+                if (Net.RailAV(I, j)) return false;
+                if (Net.RailV(I, j) || Net.PEDV.Contains((I, j)) || Net.MewsV(I, j)) return true;
+                return !(HP(I, j) && HP(I - 1, j)) && vx > 3;
+            }
+            var f = GetBlockInfo(i, j);
+            if (f.lm != null && System.Text.RegularExpressions.Regex.IsMatch(f.lm, "^[crgv]park$")) return false;   // baştan başa çimen
+            float a = x - i * B, b = z - j * B;
+            if (Mathf.Min(Mathf.Min(a, B - a), Mathf.Min(b, B - b)) < RW + SW) return true;   // blok kenarındaki kaldırım
+            if (f.ave != null) foreach (var g in f.ave.Keys) if (Net.SegDist(x, z, g) < RW + SW) return true;
+            return f.lm != null ? StoneLm(f.lm) : !f.park && !InCommon(i, j);
         }
 
         static void Park(Ctx x, bool hp)

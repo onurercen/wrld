@@ -701,6 +701,7 @@ namespace AsfaltSehir.EditorTools
                     rec = Camera.main.gameObject.AddComponent<SfxRec>();
                     Log($"ses: {n} klip yazıldı · çıkış {AudioSettings.outputSampleRate} Hz {AudioSettings.speakerMode} · dinleyici ses {AudioListener.volume} duraklı {AudioListener.pause}");
                 }, 4);
+                Do(() => { foreach (var (n, px, pz) in new[] { ("kaldırım", 8.5f, 27f), ("asfalt", 2f, 27f), ("Hyde Park çimi", -9.5f * 64, -.5f * 64), ("Clapham çimi", -930f, 1650f), ("Trafalgar", -1.5f * 64, 2.5f * 64) }) Log($"zemin {n}: taş {ChunkManager.OnPavement(px, pz)}"); });
                 St("sokak, yaya"); Shot("ses0_sokak", .1f);
                 Do(() => GameInput.ForceMove = new Vector2(0, 1), 2.5f); St("yürüyüş");
                 Do(() => GameInput.ForceSprint = true, 2); St("koşu");

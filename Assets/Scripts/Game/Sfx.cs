@@ -18,14 +18,14 @@ namespace AsfaltSehir
         const float TAU = Mathf.PI * 2;
 
         public static AudioClip cChime, cCash, cCrash, cDoor, cSiren;
-        public static AudioClip[] cStep, cBird;
+        public static AudioClip[] cStep, cPave, cBird;
         public static AudioClip lEngine, lWind, lSkid, lNitro, lHorn, lCity, lHum, lTrain;
 
         AudioSource ui, fx, foot, engine, wind, skid, nitroS, horn, city, hum, train, trainNear, bird, siren;
         readonly AudioSource[] traf = new AudioSource[4]; readonly Car[] trafCar = new Car[4];
         AudioReverbFilter rev; AudioReverbPreset revNow = AudioReverbPreset.User;
         PlayerController pl; Transform lis;
-        float rpm, trafT, birdT = 4, sirenT = 60, stepK = float.NaN; bool wasGround = true;
+        float rpm, trafT, birdT = 4, sirenT = 60, stepK = float.NaN; bool wasGround = true; int lastStep = -1;
 
         // ---------- dış arayüz ----------
         public static void Chime() { if (I) I.ui.PlayOneShot(cChime, .9f); }
@@ -39,7 +39,7 @@ namespace AsfaltSehir
         {
             string F(AudioSource s) => $"{s.volume:F2}/{s.pitch:F2}";
             int n = 0; float tv = 0; for (int i = 0; i < traf.Length; i++) if (trafCar[i] != null) { n++; tv = Mathf.Max(tv, traf[i].volume); }
-            return $"motor {F(engine)} rüzgâr {F(wind)} lastik {F(skid)} nitro {F(nitroS)} korna {F(horn)} şehir {F(city)} yeraltı {F(hum)} tren {F(train)} trenYakın {F(trainNear)} trafik {n} (en çok {tv:F2}) yankı {revNow}";
+            return $"motor {F(engine)} rüzgâr {F(wind)} lastik {F(skid)} nitro {F(nitroS)} korna {F(horn)} şehir {F(city)} yeraltı {F(hum)} tren {F(train)} trenYakın {F(trainNear)} trafik {n} (en çok {tv:F2}) yankı {revNow} adım {(pl && OnPave() ? "kaldırım" : "yumuşak")}";
         }
         public void TestSiren() { sirenT = 0; }
 
@@ -149,7 +149,16 @@ namespace AsfaltSehir
 
         static float KindPitch(CarKind K) => K.bus ? .55f : K.id == "dag" ? .78f : K.sp ? 1.18f : 1;
 
-        void Step(float v) { foot.pitch = Random.Range(.9f, 1.12f); foot.PlayOneShot(cStep[Random.Range(0, cStep.Length)], v); }
+        /// <summary>Oyuncu sokakta, taş zemin yüksekliğinde mi (merdiven, peron, tribün, iç mekân hariç).</summary>
+        bool OnPave() => pl.ms == "none" && Mathf.Abs(pl.y - .25f) < .06f && ChunkManager.OnPavement(pl.x, pl.z);
+
+        void Step(float v)
+        {
+            bool pave = OnPave(); var set = pave ? cPave : cStep;
+            int k = Random.Range(0, set.Length); if (k == lastStep) k = (k + 1) % set.Length;   // aynı klip art arda çalmasın
+            lastStep = k; foot.pitch = pave ? Random.Range(.94f, 1.07f) : Random.Range(.9f, 1.12f);
+            foot.PlayOneShot(set[k], v * (pave ? Random.Range(.85f, 1.05f) : 1));
+        }
 
         void Spot(AudioSource s, AudioClip c, float v, float p)
         {
@@ -297,6 +306,24 @@ namespace AsfaltSehir
                 var s = Noise(.14f, 41u + (uint)v); LP(s, 500 + v * 140); LP(s, 1400);
                 for (int i = 0; i < s.Length; i++) { float t = i / (float)SR; s[i] = s[i] * Mathf.Exp(-t * 48) * 2.4f + Mathf.Sin(TAU * (95 + v * 12) * t) * Mathf.Exp(-t * 55) * .5f; }
                 Norm(s, .55f); cStep[v] = Clip("adim" + v, s);
+            }
+
+            // kaldırım adımı: sert topuk vuruşu, ardından daha hafif taban teması ve taş üstünde kum hışırtısı
+            cPave = new AudioClip[6]; var rp = new Rnd(131);
+            for (int v = 0; v < cPave.Length; v++)
+            {
+                const float secs = .24f; uint sd = 140u + (uint)v * 5;
+                var s = Buf(secs); var body = Noise(secs, sd); var click = Noise(secs, sd + 1); var sole = Noise(secs, sd + 2); var grit = Noise(secs, sd + 3);
+                BP(body, 780 + 130 * rp.N(), 1.6f); BP(click, 2300 + 350 * rp.N(), 1.1f); BP(sole, 1250 + 200 * rp.N(), .9f); HP(grit, 2600); LP(grit, 6500);
+                float toe = .068f + .012f * rp.N(), soft = .42f + .1f * rp.N(), scuff = .1f + .04f * rp.N(), fT = 135 + 15 * rp.N();
+                for (int i = 0; i < s.Length; i++)
+                {
+                    float t = i / (float)SR, u = t - toe, at = Mathf.Min(1, t / .0008f);
+                    s[i] = at * (body[i] * Mathf.Exp(-t * 75) * 1.7f + click[i] * Mathf.Exp(-t * 170) * 1.3f + Mathf.Sin(TAU * fT * t) * Mathf.Exp(-t * 60) * .45f);
+                    if (u > 0) s[i] += Mathf.Min(1, u / .003f) * soft * (sole[i] * Mathf.Exp(-u * 60) * 1.5f + body[i] * Mathf.Exp(-u * 70));
+                    s[i] += grit[i] * scuff * Mathf.Sin(Mathf.PI * Mathf.Clamp01((t - .015f) / .15f));
+                }
+                Norm(s, .75f); cPave[v] = Clip("kaldirim" + v, s);
             }
 
             // kuşlar: hızlı süpürülen ötüş heceleri
