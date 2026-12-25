@@ -938,7 +938,7 @@ namespace AsfaltSehir
         }
 
         /// <summary>Simge yapı bloğunun iç zemini taş mı (değilse çimen).</summary>
-        static bool StoneLm(string lm) => System.Text.RegularExpressions.Regex.IsMatch(lm, "^(trafalgar|strata|abbey|globe|cw|leicester|covent|monument|rcj|somerset|tate|stpancras|walkie|cheese|harrods|emirates|olympic|orbit|craven|stamford|spurs|brixton|selhurst|nocroydon|brentford|camden|loftus|den|cutty|ebrixton|picture|bmuseum|lloyds|wembley|abbeyrd|portobello|trellick|neasden|blib|granary|boxpark|bricklane|aquatics|lbstation|xolympia|xhoover|xabbeymills|xkx0|xkx1|xsainsburys)$") || lm.StartsWith("xuol");
+        static bool StoneLm(string lm) => System.Text.RegularExpressions.Regex.IsMatch(lm, "^(trafalgar|strata|abbey|globe|cw|leicester|covent|monument|rcj|somerset|tate|stpancras|walkie|cheese|harrods|emirates|olympic|orbit|craven|stamford|spurs|brixton|selhurst|nocroydon|brentford|camden|loftus|den|cutty|ebrixton|picture|bmuseum|lloyds|wembley|abbeyrd|portobello|trellick|neasden|blib|granary|boxpark|bricklane|aquatics|lbstation|xolympia|xhoover|xabbeymills|xkx0|xkx1|xsainsburys|xbarbican|xpeckham|xwalthamstow|xbbc|xtwickenham)$") || lm.StartsWith("xuol");
 
         /// <summary>Nokta taş döşeli zeminde mi (kaldırım, meydan, yaya caddesi); park çimeni ve asfalt değil. Yer üstü, adım sesi için.</summary>
         public static bool OnPavement(float x, float z)

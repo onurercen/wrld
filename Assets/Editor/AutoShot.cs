@@ -1545,6 +1545,26 @@ namespace AsfaltSehir.EditorTools
                     }
                 return;
             }
+            if (scen == "ek2")
+            {
+                // ikinci tur simge yapılar (ChunkManager.Extra2.cs): gündüz, önden (LandmarkFront) ve tepeden
+                foreach (var e in ChunkManager.EXTRAS)
+                {
+                    if (e.alt == null || e.alt.Length > 0) continue;
+                    var E = e; float cx = E.i * City.B + City.B / 2, cz = E.j * City.B + City.B / 2, k = E.key == "xbarbican" ? 1.6f : 1; var (fx, fz) = ChunkManager.LandmarkFront(E.i, E.j);
+                    void Cam(float u, float h, float v, float th) => FreeCam(cx + u * fz + v * fx, h, cz - u * fx + v * fz, cx, th, cz);
+                    Do(() =>
+                    {
+                        Clock.tod = 11f / 24; Teleport(cx + 30 * fx, cz + 30 * fz, 0, .3f, 8); Cam(6, 9, 38, 8 * k * k);
+                        int pier = 0; foreach (var l in Metro.PIERS.Values) foreach (var p in l) if (Mathf.Abs(p.x - cx) < 23 && Mathf.Abs(p.y - cz) < 23) pier++;
+                        Log($"{E.name}: blok {City.GetBlockInfo(E.i, E.j).lm}, cephe {(fx, fz)}, viyadük ayağı {pier}");
+                    }, 1);
+                    Shot("ek_" + E.key, .3f);
+                    Do(() => Cam(24, 62 * k, 44 * k, 3), .3f);
+                    Shot("ek_" + E.key + "_ust", .3f);
+                }
+                return;
+            }
             if (scen == "ek")
             {
                 foreach (var e in ChunkManager.EXTRAS)
@@ -1554,8 +1574,9 @@ namespace AsfaltSehir.EditorTools
                     {
                         Teleport(cx - 40, cz - 40, 0, .3f, 8); FreeCam(cx - 45, 22, cz - 50, cx, 8, cz);
                         var inf = City.GetBlockInfo(E.i, E.j);
-                        Log($"{E.name}: blok {inf.kind} {inf.lm}, çevre çarpışma {ChunkManager.I.NearCols(cx, cz).Count}");
-                    }, 2.5f);
+                        int pier = 0; foreach (var l in Metro.PIERS.Values) foreach (var p in l) if (Mathf.Abs(p.x - cx) < 23 && Mathf.Abs(p.y - cz) < 23) pier++;
+                        Log($"{E.name}: blok {inf.kind} {inf.lm}, çevre çarpışma {ChunkManager.I.NearCols(cx, cz).Count}, viyadük ayağı {pier}");
+                    }, 1);
                     Shot("ek_" + E.key);
                 }
                 return;

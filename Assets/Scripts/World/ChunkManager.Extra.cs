@@ -12,6 +12,7 @@ namespace AsfaltSehir
     {
         /// <summary>i, j tercih edilen blok; kurulumda en yakın uygun bloğa (en çok 4 blok öteye) taşınır.</summary>
         public struct Extra { public string key, name; public int i, j; public (int, int)[] alt; }
+        static readonly (int, int)[] STAY = new (int, int)[0];   // yalnız kendi bloğu, taşınmaz
         public static Extra[] EXTRAS = {
             new Extra { key = "xabbeymills", name = "Abbey Mills Pumping Station", i = 20, j = 0 },
             new Extra { key = "xolympia",    name = "Olympia London",              i = -18, j = 4 },
@@ -22,6 +23,19 @@ namespace AsfaltSehir
             // Selhurst Park'ın (0,32) Whitehorse Lane tarafında; yalnız stada komşu bloklara konur (alt), uzağa taşınmaz
             new Extra { key = "xsainsburys", name = "Sainsbury's Selhurst", i = 0, j = 31, alt = new[] { (1, 32), (-1, 32), (0, 33), (1, 31), (-1, 31) } },
             new Extra { key = "xbrisbane",   name = "Brisbane Road · Leyton Orient",  i = 18, j = -13 },
+            // ikinci tur (ChunkManager.Extra2.cs): boş bloklara, gerçekteki yerlerine yakın
+            new Extra { key = "xbarbican", name = "Barbican", i = 2, j = -1, alt = STAY },
+            new Extra { key = "xiwm", name = "Imperial War Museum", i = -2, j = 10, alt = STAY },
+            new Extra { key = "xpeckham", name = "Peckham Library", i = 7, j = 17, alt = STAY },
+            new Extra { key = "xhorniman", name = "Horniman Museum", i = 11, j = 23, alt = STAY },
+            new Extra { key = "xeltham", name = "Eltham Palace", i = 22, j = 24, alt = STAY },
+            new Extra { key = "xkenwood", name = "Kenwood House", i = -5, j = -16, alt = STAY },
+            new Extra { key = "xwalthamstow", name = "Walthamstow Stadium", i = 13, j = -16, alt = STAY },
+            new Extra { key = "xcroydonair", name = "Croydon Airport", i = -1, j = 37, alt = STAY },
+            new Extra { key = "xbbc", name = "BBC Television Centre", i = -19, j = -8, alt = STAY },
+            new Extra { key = "xchiswick", name = "Chiswick House", i = -22, j = 7, alt = STAY },
+            new Extra { key = "xtwickenham", name = "Twickenham Stadium", i = -28, j = 15, alt = STAY },
+            new Extra { key = "xhampton", name = "Hampton Court Palace", i = -27, j = 36, alt = STAY },
         };
         /// <summary>Kabul edilen ek yapıların harita etiketleri.</summary>
         public static readonly List<Landmarks.Label> ExtraLabels = new List<Landmarks.Label>();
@@ -177,7 +191,7 @@ namespace AsfaltSehir
                     return true;
                 }
             }
-            return KingsCross(x, key) || StadiumExtra(x, key) || SainsburysExtra(x, key) || CampusExtra(x, key) || ImperialExtra(x, key);
+            return KingsCross(x, key) || StadiumExtra(x, key) || SainsburysExtra(x, key) || CampusExtra(x, key) || ImperialExtra(x, key) || LandmarksExtra(x, key);
         }
     }
 
