@@ -341,12 +341,14 @@ namespace AsfaltSehir
 
         static void Trees(Ctx x, List<Vector4> pts)
         {
-            foreach (var p in pts)
-            {
-                if (Geo.Cuts != null && Geo.CutPt(p.x, p.z, 1.2f)) continue;
-                x.T.Tree(p.x, p.y, p.z, p.w, cTrunk, cLeaf);
-                x.cols.Add(Col.AABB(p.x - .4f, p.z - .4f, p.x + .4f, p.z + .4f, 5));
-            }
+            foreach (var p in pts) SolidTree(x, p.x, p.y, p.z, p.w);
+        }
+        /// <summary>Gövdesi çarpışmalı ağaç; blok içindeki her ağaç buradan geçmeli (x.T.Tree tek başına çarpışma eklemez). İstasyon kesiğine denk gelen dikilmez.</summary>
+        static void SolidTree(Ctx x, float px, float y, float pz, float s)
+        {
+            if (Geo.Cuts != null && Geo.CutPt(px, pz, 1.2f)) return;
+            x.T.Tree(px, y, pz, s, cTrunk, cLeaf);
+            x.cols.Add(Col.AABB(px - .4f, pz - .4f, px + .4f, pz + .4f, 5));
         }
 
         static void Lamps(Ctx x, List<Vector3> pts)

@@ -1565,6 +1565,65 @@ namespace AsfaltSehir.EditorTools
                 }
                 return;
             }
+            if (scen == "agaccarp")
+            {
+                // her ağacın gövdesinde çarpışma var mı: gövdeler çizilen mesh'ten bulunur (UV.x = 2,55 taban köşeleri), kurulum kodundan bağımsız.
+                // Bütün şehir taranır; simge yapı bloklarındaki ağaçlara ayrıca yürünür ve arabayla çarpılır.
+                var BF = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var foot = (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), Pl, typeof(PlayerController).GetMethod("UpdateFoot", BF));
+                var drive = (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), Pl, typeof(PlayerController).GetMethod("UpdateCar", BF));
+                var seen = new HashSet<(int, int)>(); int miss = 0, lmN = 0, walks = 0, walkBad = 0, walkOther = 0, drives = 0, driveBad = 0; const float DT = 1 / 60f;
+                bool InCol(float x, float z, float m) { foreach (var c in ChunkManager.I.NearCols(x, z)) if (c.Contains(x, z, m)) return true; return false; }
+                List<Vector2> Trunks(MeshFilter mf)
+                {
+                    var res = new List<Vector2>(); var vs = mf.sharedMesh.vertices; var uv = new List<Vector2>(); mf.sharedMesh.GetUVs(0, uv); Vector2 sum = default; int n = 0;
+                    for (int k = 0; k < vs.Length; k++)
+                    {
+                        if (Mathf.Abs(uv[k].x - 2.55f) > .01f) continue;
+                        var w = mf.transform.TransformPoint(vs[k]); var p = new Vector2(w.x, -w.z);
+                        sum += p; if (++n == 18) { res.Add(sum / n); n = 0; sum = default; }   // 6 kenar × 3 taban köşesi
+                    }
+                    if (n > 0) Log($"AGAC UYARI: yarım gövde ({n} köşe)"); return res;
+                }
+                for (int I = City.XI0 + 2; I < City.XI1 + 4; I += 6) for (int J = City.ZJ0 + 2; J < City.ZJ1 + 4; J += 6)
+                {
+                    float tx = (I + .5f) * City.B, tz = (J + .5f) * City.B;
+                    Do(() =>
+                    {
+                        Pl.x = tx; Pl.z = tz; Pl.y = Net.GY(tx, tz); ChunkManager.I.UpdateChunks(tx, tz, 200); var lm = new List<Vector2>();
+                        foreach (var mf in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include))
+                        {
+                            if (mf.name != "yakin" || !mf.sharedMesh) continue;
+                            foreach (var p in Trunks(mf))
+                            {
+                                int bi = Mathf.FloorToInt(p.x / City.B), bj = Mathf.FloorToInt(p.y / City.B);
+                                if (!ChunkManager.I.Chunks.Any(c => c.i == bi && c.j == bj) || !seen.Add((Mathf.RoundToInt(p.x * 4), Mathf.RoundToInt(p.y * 4)))) continue;
+                                if (!InCol(p.x, p.y, 0)) { miss++; if (miss <= 40) Log($"AGAC çarpışmasız ({p.x:0.0},{p.y:0.0}) blok ({bi},{bj})"); }
+                                if (City.LM.ContainsKey((bi, bj))) lm.Add(p);
+                            }
+                        }
+                        if (lm.Count == 0) return;
+                        lmN += lm.Count; Pl.enabled = false; GameInput.ForceMove = new Vector2(0, 1); GameInput.ForceSprint = true;
+                        foreach (var p in lm) for (int d = 0; d < 4; d++)
+                        {
+                            float a = d * Mathf.PI / 2 + .3f, sx = p.x + Mathf.Cos(a) * 3, sz = p.y + Mathf.Sin(a) * 3, mn = 99; if (InCol(sx, sz, .45f)) continue; walks++;
+                            Pl.x = sx; Pl.z = sz; Pl.y = Net.GY(sx, sz); for (int f = 0; f < 50; f++) { Rig.yaw = Mathf.Atan2(-(p.x - Pl.x), -(p.y - Pl.z)); foot(DT); mn = Mathf.Min(mn, CityMath.Hypot(Pl.x - p.x, Pl.z - p.y)); }
+                            if (mn > 2.4f) walkOther++;   // ağaca varmadan başka bir engel
+                            else if (mn < .6f) { walkBad++; if (walkBad < 15) Log($"AGAC yürüme sorunu ({p.x:0.0},{p.y:0.0}) yön {d}, en yakın {mn:F2} m"); }
+                        }
+                        GameInput.ForceSprint = false; var car = Cars.Add(Car.Make()); Pl.EnterCar(car); Pl.enabled = false;
+                        foreach (var p in lm) for (int d = 0; d < 4; d++)
+                        {
+                            float a = d * Mathf.PI / 2 + .3f, sx = p.x + Mathf.Cos(a) * 7, sz = p.y + Mathf.Sin(a) * 7, mn = 99; if (InCol(sx, sz, 3f)) continue; drives++;
+                            car.x = sx; car.z = sz; car.h = Mathf.Atan2(p.x - sx, p.y - sz); car.v = 40; for (int f = 0; f < 40; f++) { drive(DT); mn = Mathf.Min(mn, CityMath.Hypot(car.x - p.x, car.z - p.y)); }
+                            if (mn < 1) { driveBad++; if (driveBad < 15) Log($"AGAC sürüş sorunu ({p.x:0.0},{p.y:0.0}) yön {d}, en yakın {mn:F2} m"); }
+                        }
+                        GameInput.ForceMove = null; Pl.enabled = true; Pl.ExitCar(); Cars.all.Remove(car); Object.Destroy(car.g);
+                    }, .05f);
+                }
+                Do(() => Log($"AGAC TOPLAM: {seen.Count} ağaç, çarpışmasız {miss}; simge bloklarında {lmN} ağaç, {walks} yürüme (sorun {walkBad}, yolu başka engelle kesilen {walkOther}), {drives} araba çarpması (sorun {driveBad})"));
+                return;
+            }
             if (scen == "ek2yol")
             {
                 // ikinci tur simge yapılar: çarpışma/görünen geometri uyumu, yürüme ve sürüş. Oyunun UpdateFoot/UpdateCar kodu sabit 1/60 sn adımla çalıştırılır.

@@ -144,7 +144,7 @@ namespace AsfaltSehir
                     foreach (int sx in new[] { -1, 1 }) Bx(S, cx + sx * 21 - 2, .25f, z1 - 12.4f, cx + sx * 21 + 2, 11, z1 - 11.8f, blue);
                     Bx(S, cx - 3, .25f, z1 - 14.5f, cx + 3, 4, z1 - 13, red);
                     Bx(S, cx - 20, .27f, x.az, cx + 20, .3f, z1 - 15, C("#5a9a45"));
-                    for (int k = -2; k <= 2; k++) if (k != 0) { x.T.Tree(cx + k * 8, .3f, x.az + 4, 1, C("#6b4a2e"), C("#4d8f3a")); }
+                    for (int k = -2; k <= 2; k++) if (k != 0) SolidTree(x, cx + k * 8, .3f, x.az + 4, 1);
                     Col(cx - 21, z1 - 12, cx + 21, z1, 9); Col(cx - 6, z1 - 14.5f, cx + 6, z1 + .5f, 14);
                     return true;
                 }

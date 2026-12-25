@@ -52,7 +52,7 @@ namespace AsfaltSehir
             }
             public void Cyl(Geo g, float u, float y0, float v, float r, float h, Color c, int seg = 12, float rTop = -1)
             { var p = P(u, v); g.Cyl(p.x, y0, p.y, r, h, r, c, seg, rTop); }
-            public void Tree(Ctx x, float u, float v, float s) { var p = P(u, v); x.T.Tree(p.x, .3f, p.y, s, C("#6b4a2e"), C("#4d8f3a")); }
+            public void Tree(Ctx x, float u, float v, float s) { var p = P(u, v); SolidTree(x, p.x, .3f, p.y, s); }
             /// <summary>Ön cepheye (v sabit) dik, dışa bakan tabela.</summary>
             public void Sign(Ctx x, string t, Color bg, Color fg, float u, float y, float v, float w, float h)
             { var p = P(u, v); AsfaltSehir.Sign.Make(x.go, t, bg, fg, p.x, y, p.y, Mathf.Atan2(fx, fz), w, h, 0); }
