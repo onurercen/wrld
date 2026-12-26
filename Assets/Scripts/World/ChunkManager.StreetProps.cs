@@ -334,6 +334,7 @@ namespace AsfaltSehir
         {
             float Hs(int k) => Geo.TH(F.ox, F.oz, 500 + seed * 13 + k);
             var g = x.pr; int ci = (int)(Hs(0) * SHOPC.Length); var c = Hx(SHOPC[ci], .75f); bool light = ci == 7; var ink = light ? Hx(0x23231f) : Hx(0xf3ead2); string name = SHOPN[(int)(Hs(1) * SHOPN.Length)];
+            float kind = Hs(6); if (kind > .56f && w > 3) { if (ShopModern(x, F, w, c, ink, name, kind, Hs(7), Hs(8))) return; }
             const float D = -.24f; float y0 = .25f, yt = 3.5f, dw = 1f, du = Hs(2) < .5f ? .4f : w - .4f - dw;
             F.Bar(g, 0, .24f, D - .04f, 0, y0, yt, c); F.Bar(g, w - .24f, w, D - .04f, 0, y0, yt, c);                         // pilastrlar
             float a = .24f, b = w - .24f;
@@ -370,12 +371,47 @@ namespace AsfaltSehir
                 foreach (int s in new[] { -1, 1 }) Txt(x, sh, F.P3(.115f + s * .042f, D - .49f, 2.76f), F.N(true, s), .5f, .13f, ink);
             }
         }
+        /// <summary>Geleneksel ahşap vitrin dışındaki dükkânlar: çağdaş boydan cam, karolu birahane/fırın cephesi, kepengi inik dükkân.</summary>
+        static bool ShopModern(Ctx x, Fr F, float w, Color c, Color ink, string name, float kind, float r1, float r2)
+        {
+            var g = x.pr; const float y0 = .25f; var N = F.N(false, -1); var gl = Hx(0x20262b, SHOPGL);
+            if (kind < .78f)
+            {   // çağdaş: ince koyu doğrama, girintili kapı, kutu harfli ışıklı tabela
+                var fr = Hx(r1 < .6f ? 0x24272a : 0xd8d6d0, .6f); float dw = 1.7f, du = r2 < .5f ? w - dw - .3f : w / 2 - dw / 2; var pn = r1 < .35f ? c : r1 < .7f ? Hx(0x2a2d30, .7f) : Hx(0xe2ded4, .8f);
+                F.Bar(g, 0, .18f, -.12f, 0, y0, 3.75f, fr); F.Bar(g, w - .18f, w, -.12f, 0, y0, 3.75f, fr); F.Front(g, .18f, du, -.06f, y0 + .12f, 2.95f, gl); F.Front(g, du + dw, w - .18f, -.06f, y0 + .12f, 2.95f, gl); F.Front(g, du, du + dw, -.02f, y0, 2.95f, gl);
+                F.Bar(g, .18f, du, -.1f, 0, y0, y0 + .14f, fr); F.Bar(g, du + dw, w - .18f, -.1f, 0, y0, y0 + .14f, fr); foreach (float u in new[] { du, du + dw / 2, du + dw }) F.Bar(g, u - .035f, u + .035f, -.1f, 0, y0, 2.95f, fr); for (float u = du - 1.7f; u > .6f; u -= 1.7f) F.Bar(g, u - .02f, u + .02f, -.09f, 0, y0, 2.95f, fr);
+                F.Bar(g, du + dw / 2 - .1f, du + dw / 2 - .07f, -.16f, -.04f, 1f, 1.7f, pChrome); F.Box(g, .02f, w - .02f, -.2f, 0, 2.95f, 3.75f, pn); bool dark = pn.grayscale < .5f;
+                float tw = Mathf.Min(w - .8f, name.Length * .24f); Txt(x, name, F.P3(r2 < .5f ? .4f + tw / 2 : w / 2, -.208f, 3.36f), N, tw, .3f, dark ? Hx(0xf6f2e6) : Hx(0x202326));
+                // camda afiş ve indirim şeridi
+                if (r1 > .3f && du > 1.4f) { F.Front(g, .4f, 1.0f, -.068f, 1.2f, 2.05f, Hx(r2 < .4f ? 0xd9b43a : r2 < .7f ? 0xc8473d : 0x5b86a8)); F.Front(g, .46f, .94f, -.072f, 1.7f, 1.95f, Hx(0xf0ece0)); }
+                return true;
+            }
+            if (kind < .9f)
+            {   // karolu cephe: renkli sır karo ayaklar, küçük bölmeli camlar, tabela lambaları, asılı pano
+                var tile = Hx(r1 < .35f ? 0x1f4a3c : r1 < .6f ? 0x5c1f24 : r1 < .8f ? 0x1f3350 : 0x6e5a2a, .45f); var tr = Hx(0xcdb06a, GLOSS); int nb = Mathf.Max(2, JsRound_(w / 1.9f)); float st = w / nb; int kd = (int)(r2 * nb);
+                F.Front(g, 0, w, -.1f, y0, 3.6f, tile);
+                for (int k = 0; k < nb; k++)
+                {
+                    float a = k * st + .28f, b = (k + 1) * st - .28f; if (k == kd) { F.Front(g, a, b, -.106f, y0, 2.8f, Hx(0x2b1c14, .7f)); F.Front(g, a + .14f, b - .14f, -.112f, 1.3f, 2.6f, gl); F.Bar(g, b - .2f, b - .16f, -.2f, -.1f, 1.05f, 1.35f, pGold); }
+                    else { F.Front(g, a, b, -.106f, 1.1f, 2.8f, gl); foreach (float y in new[] { 1.1f, 2.2f, 2.8f }) F.Bar(g, a, b, -.16f, -.1f, y - .04f, y + .04f, Hx(0x2b1c14, .7f)); for (int q = 0; q <= 2; q++) { float u = Mathf.Lerp(a, b, q / 2f); F.Bar(g, u - .03f, u + .03f, -.15f, -.1f, 1.1f, 2.8f, Hx(0x2b1c14, .7f)); } F.Front(g, a + .1f, b - .1f, -.108f, .5f, .95f, Mul2(tile, 1.35f)); }
+                    F.Bar(g, k * st - .02f, k * st + .14f, -.2f, -.1f, y0, 3f, Mul2(tile, .8f));
+                }
+                F.Bar(g, w - .14f, w, -.2f, -.1f, y0, 3f, Mul2(tile, .8f)); F.Box(g, 0, w, -.26f, 0, 3f, 3.55f, Mul2(tile, .7f)); F.Box(g, -.02f, w + .02f, -.34f, 0, 3.55f, 3.66f, tr); Txt(x, name, F.P3(w / 2, -.268f, 3.28f), N, w - .9f, .28f, Hx(0xe7cf8e));
+                for (int k = 0; k < nb; k++) { float u = (k + .5f) * st; F.Box(g, u - .015f, u + .015f, -.62f, -.3f, 3.78f, 3.81f, pBlack); F.Box(g, u - .07f, u + .07f, -.7f, -.56f, 3.7f, 3.8f, Hx(0xffe2a8, NIGHTLIT)); }
+                F.Box(g, w - .36f, w - .3f, -1.1f, 0, 4.72f, 4.77f, pBlack); F.Box(g, w - .37f, w - .29f, -1.05f, -.35f, 3.85f, 4.7f, Mul2(tile, .9f)); return true;
+            }
+            // kepenk inik: oluklu çelik, üstünde soluk tabela
+            var sh = Hx(r1 < .5f ? 0x8c9094 : 0x5f6d70, .75f); F.Bar(g, 0, .2f, -.2f, 0, y0, 3.5f, Mul2(c, .8f)); F.Bar(g, w - .2f, w, -.2f, 0, y0, 3.5f, Mul2(c, .8f)); int ns = 14; for (int k = 0; k < ns; k++) { float a = y0 + 2.6f * k / ns, b = y0 + 2.6f * (k + 1) / ns; F.Front(g, .2f, w - .2f, k % 2 == 0 ? -.06f : -.09f, a, b, Mul2(sh, k % 2 == 0 ? .82f : 1)); }
+            F.Box(g, .15f, w - .15f, -.3f, 0, 2.85f, 3.05f, Mul2(sh, .7f)); F.Box(g, 0, w, -.24f, 0, 3.05f, 3.55f, Mul2(c, .85f)); Txt(x, name, F.P3(w / 2, -.248f, 3.3f), N, w - .8f, .24f, Color.Lerp(ink, c, .35f)); return true;
+        }
+        static int JsRound_(float v) => Mathf.FloorToInt(v + .5f);
         static Color Mul2(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, c.a);
 
         /// <summary>Duvar boyunca (F.o sol uç, u boyunca len) dükkânları dizer; dar parça tek dükkân.</summary>
         static void ShopRow(Ctx x, Fr F, float len)
         {
             if (Geo.Cuts != null) for (float u = 0; u <= len; u += 2) { var p = F.P(u, -.2f); if (Geo.CutPt(p.x, p.y, 1.2f)) return; }
+            x.shopAt.Add(F.P(len / 2, 0));   // cephe zemin katı boş bırakılır (ChunkManager.Arch.cs)
             int n = Mathf.Max(1, Mathf.RoundToInt(len / 6.5f)); float w = len / n; for (int k = 0; k < n; k++) ShopFront(x, F.At(k * w + .08f, 0), w - .16f, k);
         }
         /// <summary>Blok kenarı çarşı mı: yoğun semtte çoğu kenar, orta yoğunlukta yarısı, seyrek yerde tek tük mahalle dükkânı.</summary>

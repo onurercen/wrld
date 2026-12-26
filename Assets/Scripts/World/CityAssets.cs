@@ -7,7 +7,7 @@ namespace AsfaltSehir
     public static class CityAssets
     {
         static bool ready;
-        public static Material Road, Marks, Ground, LmGround, Wall, Plain, River, Tree, Bulb, Prop, Letters, ShopRing, ShopBeam;
+        public static Material Road, Marks, Ground, LmGround, Wall, Plain, River, Tree, Bulb, Prop, Facade, Rail, Letters, ShopRing, ShopBeam;
         public static Texture2D RoadTex, WinTex;
 
         public static void Init()
@@ -28,6 +28,7 @@ namespace AsfaltSehir
             Tree = Mat(Color.white, null, "AsfaltSehir/CityTree");   // Unity'ye özel: rüzgâr, yaprak kümeleri, AO, ışık geçirgenliği
             Bulb = Mat(Color.white); DayNight.Register(Bulb, "nlamp");   // gece yanar (JS: M.lamp.emissiveIntensity = gece·1,4)
             Prop = Mat(Color.white, null, "AsfaltSehir/CityProp");   // Unity'ye özel: sokak eşyası, park etmiş arabalar, dükkân önleri (köşe alfası = yüzey türü)
+            Facade = Mat(Color.white, null, "AsfaltSehir/CityFacade"); Rail = Mat(Color.white, null, "AsfaltSehir/CityRail");   // Unity'ye özel: bina cepheleri (FacGeo, ChunkManager.Arch.cs)
             Letters = new Material(Shader.Find("AsfaltSehir/SignText")) { mainTexture = SignAtlas.Texture };   // blok başına tek yazı mesh'i
             River = new Material(Shader.Find("AsfaltSehir/CityWater")); // Unity'ye özel: dalgalı, gökyüzünü yansıtan su
             Sky = new Material(Shader.Find("AsfaltSehir/CitySky"));

@@ -16,14 +16,15 @@ Shader "AsfaltSehir/CityTree"
         Tags { "RenderType"="Opaque" }
         LOD 200
         CGPROGRAM
-        #pragma surface surf Tree vertex:vert fullforwardshadows addshadow exclude_path:deferred exclude_path:prepass
+        #pragma surface surf Tree vertex:vert finalcolor:Fog noambient novertexlights nofog nolightmap nodynlightmap nodirlightmap noshadowmask fullforwardshadows addshadow exclude_path:deferred exclude_path:prepass
         #pragma multi_compile_instancing
         #pragma target 3.0
+        #include "CityLight.cginc"
         fixed4 _Color;
         float _Wind;
 
         struct Input { float4 color : COLOR; float2 tuv; float3 worldPos; float3 worldNormal; };
-        struct SurfaceOutputTree { fixed3 Albedo; fixed3 Normal; fixed3 Emission; fixed Alpha; half Leaf; half Thin; };
+        void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
 
         float hash13(float3 p) { p = frac(p * .1031); p += dot(p, p.zyx + 31.32); return frac((p.x + p.y) * p.z); }
         float vnoise3(float3 p)
@@ -49,18 +50,24 @@ Shader "AsfaltSehir/CityTree"
             o.tuv = v.texcoord.xy;
         }
 
-        half4 LightingTree(SurfaceOutputTree s, half3 lightDir, half3 viewDir, half atten)
+        half4 LightingTree(CityOut s, half3 lightDir, half3 viewDir, half atten)
         {
+            #ifdef UNITY_PASS_FORWARDBASE
+            atten *= s.Sun;
+            #endif
             half nl = dot(s.Normal, lightDir);
             half diff = lerp(saturate(nl), saturate(nl * .7 + .3), s.Leaf);   // yaprak: sarmalı ışık, sert kenar yok
             half back = pow(saturate(dot(viewDir, -lightDir)), 3) * s.Leaf * (.35 + .65 * s.Thin);
-            half3 trans = s.Albedo * half3(1.2, 1.45, .5) * back * 1.1;          // arkadan aydınlanan yaprak sarı-yeşil parlar
+            #ifdef UNITY_PASS_FORWARDADD
+            back *= .25;   // sokak lambası yaprağı içinden yakmasın
+            #endif
+            half3 trans = s.Albedo * half3(1.5, 1.9, .5) * back * 1.3;          // arkadan aydınlanan yaprak sarı-yeşil parlar
             // güneşe bakmayan yüz tacın kendi gölgesinde (atten≈0) — geçirgenlik gölgeyle tümden sönmesin
-            half4 c; c.rgb = (s.Albedo * diff * atten + trans * lerp(.55, 1, atten)) * _LightColor0.rgb; c.a = 1;
+            half4 c; c.rgb = (s.Albedo * diff * atten + trans * lerp(.3, 1, atten)) * _LightColor0.rgb; c.a = 1;
             return c;
         }
 
-        void surf(Input IN, inout SurfaceOutputTree o)
+        void surf(Input IN, inout CityOut o)
         {
             float bark = step(1.5, IN.tuv.x);
             float ao = IN.tuv.x - 2 * bark;
@@ -86,9 +93,9 @@ Shader "AsfaltSehir/CityTree"
                 c = lerp(c, fixed3(.26, .32, .16), moss * .35);
                 o.Leaf = 0; o.Thin = 0;
             }
-            o.Albedo = c;
-            o.Emission = 0;
-            o.Alpha = 1;
+            half lf = o.Leaf, th = o.Thin;
+            CityShade(o, p, normalize(IN.worldNormal), c, lf > .5 ? .62 : .9, .035, 0, false);
+            o.Emission += lf * o.Albedo * _AmbCube[2].rgb * half3(.9, 1.1, .4) * .18 * th;   // taç içinden süzülen gök ışığı
         }
         ENDCG
     }

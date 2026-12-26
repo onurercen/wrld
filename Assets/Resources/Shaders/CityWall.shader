@@ -11,7 +11,6 @@ Shader "AsfaltSehir/CityWall"
         _MainTex ("Doku", 2D) = "white" {}
         _Color ("Renk", Color) = (1,1,1,1)
         [HDR] _Emission ("Işıma", Color) = (0,0,0,0)
-        _Zenith ("Gök (tepe)", Color) = (0.36, 0.58, 0.82, 1)
         _Refl ("Cam yansıması", Range(0, 1)) = 0.75
         _Grime ("Kirlenme", Range(0, 1)) = 0.5
     }
@@ -20,15 +19,17 @@ Shader "AsfaltSehir/CityWall"
         Tags { "RenderType"="Opaque" }
         LOD 200
         CGPROGRAM
-        #pragma surface surf Facade fullforwardshadows addshadow
+        #pragma surface surf City fullforwardshadows addshadow finalcolor:Fog noambient novertexlights nofog nolightmap nodynlightmap nodirlightmap noshadowmask
         #pragma multi_compile_instancing
         #pragma target 3.0
+        #include "CityLight.cginc"
         sampler2D _MainTex;
-        fixed4 _Color, _Emission, _Zenith;
+        fixed4 _Color, _Emission;
         half _Refl, _Grime;
         float _CityNight;   // global
 
         struct Input { float2 uv_MainTex; float4 color : COLOR; float3 worldPos; float3 worldNormal; };
+        void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
 
         float hash12(float2 p) { float3 p3 = frac(float3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.x + p3.y) * p3.z); }
         float vnoise(float2 p)
@@ -37,18 +38,7 @@ Shader "AsfaltSehir/CityWall"
             return lerp(lerp(hash12(i), hash12(i + float2(1, 0)), f.x), lerp(hash12(i + float2(0, 1)), hash12(i + 1), f.x), f.y);
         }
 
-        half4 LightingFacade (SurfaceOutput s, half3 lightDir, half3 viewDir, half atten)
-        {
-            half nl = saturate(dot(s.Normal, lightDir));
-            half3 h = normalize(lightDir + viewDir);
-            half spec = pow(saturate(dot(s.Normal, h)), 180) * 1.6 * s.Gloss;
-            half4 c;
-            c.rgb = (s.Albedo * nl + spec) * _LightColor0.rgb * atten;
-            c.a = 1;
-            return c;
-        }
-
-        void surf (Input IN, inout SurfaceOutput o)
+        void surf (Input IN, inout CityOut o)
         {
             fixed4 tx = tex2D(_MainTex, IN.uv_MainTex);
             float glass = tx.a;
@@ -111,11 +101,7 @@ Shader "AsfaltSehir/CityWall"
 
             float3 n = normalize(IN.worldNormal);
             float3 v = normalize(_WorldSpaceCameraPos - IN.worldPos);
-            float3 r = reflect(-v, n);
-            float fres = .08 + .92 * pow(1 - saturate(dot(n, v)), 4);
-            // ufuk = sis rengi, yukarı gök mavisi, aşağı (r.y<0) karşı binalar/sokak koyuluğu
-            float3 sky = lerp(unity_FogColor.rgb, _Zenith.rgb, smoothstep(0, .6, r.y));
-            sky = lerp(sky, unity_FogColor.rgb * .35, smoothstep(0, -.25, r.y));
+            float fres = .05 + .95 * pow(1 - saturate(dot(n, v)), 5);
             // pencere camı tam düz değil: hücre başına küçük eğim farkı → yansımalar pencereden pencereye değişir
             float refl = saturate(fres * _Refl * (.75 + .5 * hw));
 
@@ -126,12 +112,11 @@ Shader "AsfaltSehir/CityWall"
             float3 lit = pick < .25 ? float3(1, .84, .54) : pick < .5 ? float3(1, .95, .79) : pick < .75 ? float3(1, .91, .66) : float3(.81, .89, 1);
             if (hw > .78) lit *= float3(1, .8, .55) * .7;                                     // perde arkası: loş, sıcak
             float glow = on * .95 * (.75 + .25 * hash12(cell + 77));
-            float3 litE = glass * lit * glow * (1 - refl * .6);
-
-            o.Albedo = lerp(wall, inside * (1 - refl) * tint, glass) * (1 - glass * on * .8);
-            o.Emission = _Emission.rgb + glass * sky * tint * refl + litE;
-            o.Gloss = glass;
-            o.Alpha = 1;
+            // cam: içerisi loş (gök ışığı alır), yüzeyde göğün ve karşı binaların yansıması; duvar mat
+            o.Emission = ToLin(_Emission.rgb) * _CityUnl + glass * (ToLin(inside * tint) * _AmbCube[2].rgb * .8 * (1 - on) + ToLin(lit * glow) * .55 * _CityUnl) * (1 - refl);
+            float3 rn = normalize(n + (float3(hash12(cell + 21), hash12(cell + 22), hash12(cell + 23)) - .5) * .05 * glass);
+            bool g = glass > .5;
+            CityShade(o, IN.worldPos, rn, wall * (1 - glass), g ? .05 : .88, g ? .06 : .035, 0, g);
         }
         ENDCG
     }

@@ -15,7 +15,6 @@ namespace AsfaltSehir
     /// </summary>
     public class Landmarks : MonoBehaviour
     {
-        public static Landmarks I { get; private set; }
 
         [System.Serializable] class ColD { public float x0, x1, z0, z1, h, cx, cz, r; }
         [System.Serializable] public class Label { public string name; public float x, z; }
@@ -32,6 +31,9 @@ namespace AsfaltSehir
         readonly List<Col> cols = new List<Col>();
         readonly Dictionary<(int, int), List<int>> grid = new Dictionary<(int, int), List<int>>();
         const float CELL = 64, NEAR = 110;
+        public static Landmarks I { get; private set; }
+        /// <summary>Merkezi verilen karenin içindeki simge yapı kutuları (Atmosphere yükseklik haritası).</summary>
+        public void AddRange(float x, float z, float r, List<Col> res) { foreach (var c in cols) if (Mathf.Abs(c.cx - x) < r + c.hw && Mathf.Abs(c.cz - z) < r + c.hd) res.Add(c); }
         Transform eye; GameObject cwLight;
         float eyeAngle;
         readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();

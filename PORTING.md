@@ -387,3 +387,21 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
 - **Trafik ışıkları** sürekli sarı yanar: yapay zekâ ışığa uymuyor, kırmızıda geçen araba görünmesin diye faz döngüsü yok.
 - Eşya konurken boş kalması gereken yaya çizgisi: blok kenarından 1,5 m içeride (`Peds.PE`).
 - Test: `-asfaltShot <klasör> esya` (bütün şehirde şerit, otobüs hattı, yaya çizgisi üstünde çarpışma kutusu; kurulum süresi), `esyafoto` (gündüz/gece görüntüler). `kivrim` yol kenarındaki park etmiş arabaları engel saymaz.
+
+### Bina mimarisi (Unity'ye özel, 2026-12-26)
+- Blok kurucuları (`Terrace`, `AveBlock`, `RbBlock`, `Mews`, `NormalBlock`, `Downtown`) yalnız arsa verir (`AddB`); `Arch()` blok sonunda üslup, kat yükseklikleri, cephe geri çekmesi ve çatı seçer. Seçimler `Geo.TH` ile konumdan türer, blok `Rng`'sinin tüketim sırası korunur (JS'in 1–2 dev kulelik merkez blokları hariç: onların yerine `Downtown`).
+- **Üsluplar** (`ChunkManager.Arch.cs`, `STY` ölçü tablosu): Georgian, sıvalı (Belgravia), Viktorya, tuğla apartman, Portland taşı, depo, savaş sonrası, çağdaş, ofis; kulelerde cam, prekast, konut. `Zone` semt karakterini, ~18 m'lik gruplar komşu evlerin üslubunu belirler; altıda biri araya girmiş farklı yapı. Dar arsada kat sayısı sınırlı.
+- **Cephe türleri**: sokak / avlu / komşuya yaslı (`BFace.kind`). Sokak cepheleri iki kez üretilir (`Chunk.det` kapanışları, `Dt.near`): uzak hali blokla, yakın hali (gerçek pencere boşluğu, denizlik, söve, cumba, balkon, kapı, ön bahçe) blok `NEARM` = 78 m'den yakınken kurulur, `FARM` = 100 m'de sökülür (`UpdateDetail`, karede en çok bir blok).
+- **Malzeme** `CityFacade.shader` (`FacGeo` mesh'i): duvar (köşe alfası = tuğla/sıva/taş/beton/metal/derzli sıva), pencere (doğrama tipi + camın arkasında derinlikli oda), giydirme cephe. `CityRail.shader`: parmaklık (clip). Pencere tohumu gölgelendiricide yuvarlanır, yoksa karıncalanır.
+- Çarpışma kutusu arsanın tamamıdır: geri çekilmiş cephenin önündeki bahçeye/avluya girilmez. `Col.h` üslubun gerçek yüksekliğine düzeltilir.
+- Simge yapılar, kampüsler ve ek yapılar hâlâ eski `CityWall` dokusunu kullanır.
+- Test: `-asfaltShot <klasör> mimari0` / `mimari1` (semt türlerine göre görüntüler, iki yarı aynı anda koşabilir).
+
+### Işık ve atmosfer (Unity'ye özel, 2026-12-26)
+- Proje **Gamma** uzayında ve Built-in RP'de kalır (arayüz ve köşe renkleri değişmesin diye); dünya ise doğrusal ve HDR hesaplanır. Şehir gölgelendiricileri renkleri gamma'da karıştırır, en sonda `CityShade` (`CityLight.cginc`) doğrusala çevirip ortamı ve yansımayı ekler, güneşi/lambaları `LightingCity` (GGX) hesaplar. Ekrana `CityPost` çevirir (pozlama → AgX → hafif renk düzeni). Yeni gölgelendirici `CityLight.cginc`'i kullanmalı; doğrusal HDR yerine gamma renk yazarsa soluk görünür. Işıksız yüzeyler `ToLin(renk) * _CityUnl`.
+- `Atmosphere.cs` (kamerada; sokakta `Street`, içeride `Indoor`, ikisini de `DayNight` çağırır): güneş rengi, altı yönlü ortam ve pozlama tek saçılma formülünden. Formül C# (`SkyRad`) ve `CityAtmo.shader`'da (`Sky`) iki kez yazılıdır, birlikte değişmeli.
+- **Dolaylı ışık**: blokların ve simge yapıların çarpışma kutularından 640 m / 512² yükseklik haritası → güneş gölgesi yüksekliği, göğün görünen payı, duvardan/zeminden seken güneş (1, 7, 16, 34 m dilimleri). Camlar ve arabalar binaları aynı haritada ışın yürüterek yansıtır. Yükseklik haritası bloklar değişince, ışık haritaları güneş 0,5° kayınca yenilenir.
+- **Gölge**: `CityShadow.shader` yerleşik ScreenSpaceShadows'un yerine çalışma anında takılır (PCSS + temas gölgesi), çıkışta geri alınır. Gölge mesafesinin ötesinde yükseklik haritası gölgesi.
+- **Bulutlar** 1024² kubbeye karede bir karo (32 karede bir tur) çizilir; saat 4°'den fazla sıçrarsa hepsi o karede. Bulut gölgesi `_CloudP.w`.
+- Lamba ve far şiddetleri `Atmosphere.Exposure`'a bölünür. Düşük kalitede kovuk karartması, PCSS ve temas gölgesi kapalıdır.
+- Test: `isik0` / `isik1` (altı yer, farklı saatler), `isikhiz` (dört kalitede kare süresi).

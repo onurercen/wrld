@@ -1,15 +1,12 @@
 // Gökyüzü (Unity'ye özel; JS'de düz scene.background rengi + sunDisc/moonDisc küreleri + yıldız noktaları idi).
-// Ufukta sis rengi (DayNight gün saatine göre sky rengini sis rengine yazar), yukarı doğru _Zenith, güneş diski ve halesi,
-// karşısında ay diski, gece yıldızlar. _SunDir: güneşin Unity dünya yönü (gece ufkun altında; ay = -_SunDir).
+// Fiziksel gök: Rayleigh/Mie saçılması ve hacimsel bulut kubbesi hazır tablolardan (CityAtmo, Atmosphere.cs) okunur; burada güneş diski,
+// ay ve yıldızlar eklenir. _SunDir: güneşin Unity dünya yönü (gece ufkun altında; ay = -_SunDir). Çıktı doğrusal HDR (CityPost pozlar).
 Shader "AsfaltSehir/CitySky"
 {
     Properties
     {
-        _Zenith ("Tepe", Color) = (0.36, 0.58, 0.82, 1)
         _SunCol ("Güneş", Color) = (1, 0.96, 0.86, 1)
         _SunDir ("Güneş yönü", Vector) = (0.3, 0.7, 0.5, 0)
-        _SunSize ("Güneş boyu", Float) = 0.9994
-        _Haze ("Hale", Float) = 0.35
         _Stars ("Yıldızlar", Range(0, 1)) = 0
         _Moon ("Ay", Range(0, 1)) = 0
     }
@@ -23,7 +20,8 @@ Shader "AsfaltSehir/CitySky"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            fixed4 _Zenith, _SunCol; float4 _SunDir; float _SunSize, _Haze, _Stars, _Moon;
+            #include "CityLight.cginc"
+            float4 _SunCol, _SunDir; float _Stars, _Moon;
             struct v2f { float4 pos : SV_POSITION; float3 dir : TEXCOORD0; };
             v2f vert (appdata_base v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.dir = v.vertex.xyz; return o; }
             float hash12(float2 p) { float3 p3 = frac(float3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.x + p3.y) * p3.z); }
@@ -41,31 +39,22 @@ Shader "AsfaltSehir/CitySky"
                 return smoothstep(.13, 0, length(f - o)) * (.35 + .65 * b * b) * tw;
             }
 
-            fixed4 frag (v2f i) : SV_Target
+            float4 frag (v2f i) : SV_Target
             {
-                float3 d = normalize(i.dir);
-                float3 hor = unity_FogColor.rgb;
-                float t = saturate(d.y);
-                float3 col = lerp(hor, _Zenith.rgb, pow(t, .55));
-                col += hor * .06 * exp(-t * 18);                                   // ufkun üstünde puslu bant
-                float3 L = normalize(_SunDir.xyz);
-                float up = smoothstep(-.12, .05, L.y);                             // güneş ufkun altına inince söner
-                float sd = dot(d, L);
-                col += _SunCol.rgb * _Haze * pow(saturate(sd), 12) * .5 * up;     // geniş hale
-                col += _SunCol.rgb * .25 * pow(saturate(sd), 200) * up;           // yakın hale
-                col = lerp(col, _SunCol.rgb * 1.6, smoothstep(_SunSize - .0004, _SunSize, sd) * up);
-                // yıldızlar (ufka doğru sisle söner)
-                col += _Stars * stars(d) * smoothstep(0, .25, d.y) * float3(.95, .97, 1);
-                // ay: güneşin tam karşısı, küçük disk + soluk hale; üzerinde hafif lekeler
-                float md = dot(d, -L);
-                float mUp = _Moon * smoothstep(-.05, .05, -L.y);
-                col += float3(.75, .82, 1) * .12 * pow(saturate(md), 60) * mUp;
-                float disk = smoothstep(.99955, .99975, md);
-                float2 mp = float2(dot(d, normalize(cross(-L, float3(0, 1, 0)))), d.y) * 900;
-                float spots = .85 + .15 * hash12(floor(mp * .25));
-                col = lerp(col, float3(.87, .91, 1) * spots, disk * mUp);
-                col = lerp(col, hor, smoothstep(0, -.06, d.y));                    // ufuk altı
-                return fixed4(col, 1);
+                float3 d = normalize(i.dir), L = normalize(_SunDir.xyz);
+                float3 col = SkyClear(d, 0); float4 cl = d.y > .005 ? CloudAt(d, 0) : float4(0, 0, 0, 1);
+                float sd = dot(d, L), up = smoothstep(-.03, .02, L.y);
+                float r2 = saturate((sd - .999945) / .000055);                      // 0,6° disk, kenarı kararmış (limb darkening)
+                col += _SunCol.rgb * (smoothstep(0, .12, r2) * (.45 + .55 * sqrt(r2)) * 28 + .35 * pow(saturate(sd), 2500)) * up;
+                col += _Stars * stars(d) * smoothstep(0, .25, d.y) * float3(.95, .97, 1) * .1;
+                // ay: güneşin tam karşısı, lekeli disk + soluk hale
+                float md = dot(d, -L), mUp = _Moon * smoothstep(-.05, .05, -L.y);
+                float2 mp = float2(dot(d, normalize(cross(-L, float3(0, 1, 0)))), d.y) * 260;
+                float spots = .72 + .28 * smoothstep(.25, .7, hash12(floor(mp)) * .3 + .5 * sin(mp.x * 1.7 + 1) * cos(mp.y * 1.3) + .4);
+                col += float3(.75, .82, 1) * (.012 * pow(saturate(md), 90) + .5 * smoothstep(.99994, .99996, md) * spots) * mUp;
+                col = lerp(col, col * cl.a + cl.rgb, 1);
+                float3 hz = SkyClear(normalize(float3(d.x, .02, d.z)), 1.5);
+                return float4(lerp(col, hz, smoothstep(.012, -.01, d.y)), 1);        // ufuk altı: pus
             }
             ENDCG
         }

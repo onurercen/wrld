@@ -9,7 +9,7 @@ namespace AsfaltSehir
     /// Güneş yönü (cos a, sin a, .4), a = tod·2π; gök/sis rengi gündüz → alacakaranlık → gece; yarım küre ışığı .3+.4·gün;
     /// güneş (gece ay: ters yön, .18, mavimsi); ışıyan malzemeler: cephe pencereleri (_CityNight global, CityWall), sokak
     /// lambaları ×1,4, farlar .3+gece, stoplar .3+gece·.8, tren pencere bandı gece·.9 (yer altında hep .9), saat kadranları gece·.8.
-    /// Unity'ye özel: CitySky'da güneş/ay diski ve yıldızlar, camlarda/suda gök rengi (_Zenith), en yakın sokak lambalarında gerçek
+    /// Unity'ye özel: gök, güneş rengi, ortam ışığı ve pozlama Atmosphere'de; en yakın sokak lambalarında gerçek
     /// nokta ışıklar (havuz), oyuncunun arabasında far ışığı. Yer altında/iç mekânda (Metro env ≠ sokak) yalnız malzemeler güncellenir.
     /// </summary>
     [DefaultExecutionOrder(200)]   // CameraRig → Metro.ApplyEnv'den sonra
@@ -38,8 +38,6 @@ namespace AsfaltSehir
         }
 
         static readonly Color skyDay = Ct.Hex(0xa7bfd3), skyDusk = Ct.Hex(0xe99a6b), skyNight = Ct.Hex(0x10142a);
-        static readonly Color zDay = new Color(.36f, .58f, .82f), zDusk = new Color(.3f, .34f, .56f), zNight = new Color(.02f, .03f, .075f);
-        static readonly Color ground = Ct.Hex(0x4a4640);
 
         Light sun, carLight; Camera cam; PlayerController pl;
         readonly Light[] pool = new Light[8];
@@ -54,11 +52,11 @@ namespace AsfaltSehir
             for (int k = 0; k < pool.Length; k++)
             {
                 var l = new GameObject("lamba " + k).AddComponent<Light>(); l.transform.SetParent(root, false);
-                l.type = LightType.Point; l.range = 17; l.color = Ct.Hex(0xffd49a); l.shadows = LightShadows.None; l.renderMode = LightRenderMode.ForcePixel; l.enabled = false;
+                l.type = LightType.Point; l.range = 17; l.color = Atmosphere.Lin(Ct.Hex(0xffd49a)); l.shadows = LightShadows.None; l.renderMode = LightRenderMode.ForcePixel; l.enabled = false;
                 pool[k] = l;
             }
             carLight = new GameObject("Far").AddComponent<Light>(); carLight.transform.SetParent(transform, false);
-            carLight.type = LightType.Spot; carLight.range = 45; carLight.spotAngle = 70; carLight.innerSpotAngle = 35; carLight.color = Ct.Hex(0xfff3dd);
+            carLight.type = LightType.Spot; carLight.range = 45; carLight.spotAngle = 70; carLight.innerSpotAngle = 35; carLight.color = Atmosphere.Lin(Ct.Hex(0xfff3dd));
             carLight.shadows = LightShadows.None; carLight.renderMode = LightRenderMode.ForcePixel; carLight.enabled = false;
         }
 
@@ -67,11 +65,11 @@ namespace AsfaltSehir
             using var _perf = Perf.DayNight.Auto();
             float a = Clock.tod * Mathf.PI * 2;
             var sd = new Vector3(Mathf.Cos(a), Mathf.Sin(a), .4f).normalized; float sy = sd.y; SunY = sy;
-            Color sky, zen;
-            if (sy > .25f) { sky = skyDay; zen = zDay; }
-            else if (sy > 0) { sky = Color.Lerp(skyDusk, skyDay, sy / .25f); zen = Color.Lerp(zDusk, zDay, sy / .25f); }
-            else if (sy > -.2f) { sky = Color.Lerp(skyNight, skyDusk, (sy + .2f) / .2f); zen = Color.Lerp(zNight, zDusk, (sy + .2f) / .2f); }
-            else { sky = skyNight; zen = zNight; }
+            Color sky;
+            if (sy > .25f) { sky = skyDay; }
+            else if (sy > 0) { sky = Color.Lerp(skyDusk, skyDay, sy / .25f); }
+            else if (sy > -.2f) { sky = Color.Lerp(skyNight, skyDusk, (sy + .2f) / .2f); }
+            else { sky = skyNight; }
             Day = Mathf.Clamp01(sy * 4); Night = 1 - Mathf.Clamp01((sy + .05f) * 6);
             Shader.SetGlobalFloat("_CityNight", Night);
 
@@ -80,30 +78,16 @@ namespace AsfaltSehir
 
             if (under || !sun || !cam)
             {   // yer altı / ev / sinema: ortamı Metro.ApplyEnv yönetir
-                foreach (var l in pool) l.enabled = false; carLight.enabled = false;
+                foreach (var l in pool) l.enabled = false; carLight.enabled = false; if (under && Atmosphere.I) Atmosphere.I.Indoor();
                 return;
             }
 
-            var sunU = Ct.W(sd.x, sd.y, sd.z);
-            RenderSettings.fogColor = sky; cam.backgroundColor = sky;
-            float amb = (.3f + .4f * Day) * .85f;
-            var aS = Color.Lerp(sky, Color.white, .45f) * amb; var aG = ground * amb;
-            RenderSettings.ambientSkyColor = aS; RenderSettings.ambientEquatorColor = Color.Lerp(aS, aG, .5f); RenderSettings.ambientGroundColor = aG;
-
-            var L = sy > 0 ? sunU : -sunU;
-            sun.transform.rotation = Quaternion.LookRotation(-L);
-            sun.intensity = sy > 0 ? Day : .17f;   // JS 1,05·gün / .18 (Unity'de gündüz 1 = JS 1,05)
-            sun.color = Ct.Hex(sy > 0 ? (sy < .2f ? 0xffc890 : 0xfff1d6) : 0x9fb6ff);
+            var sunU = Ct.W(sd.x, sd.y, sd.z); RenderSettings.fogColor = sky;   // sis rengi artık yalnız harita/test için: hava perspektifi göğün kendisinden (CityLight)
+            sun.transform.rotation = Quaternion.LookRotation(sy > -.012f ? -sunU : sunU);
+            if (Atmosphere.I) Atmosphere.I.Street(sunU, sun, Night);   // güneş rengi, ortam, pozlama, bulutlar
 
             var sk = CityAssets.Sky;
-            if (sk)
-            {
-                sk.SetColor("_Zenith", zen); sk.SetVector("_SunDir", sunU);
-                sk.SetColor("_SunCol", sy < .2f ? Color.Lerp(Ct.Hex(0xffb070), new Color(1, .96f, .86f), Mathf.Clamp01(sy / .2f)) : new Color(1, .96f, .86f));
-                sk.SetFloat("_Stars", Mathf.Clamp01(-sy * 5)); sk.SetFloat("_Moon", 1);
-            }
-            if (CityAssets.Wall) CityAssets.Wall.SetColor("_Zenith", zen);
-            if (CityAssets.River) CityAssets.River.SetColor("_Zenith", zen);
+            if (sk) { sk.SetVector("_SunDir", sunU); sk.SetColor("_SunCol", Atmosphere.SunTint); sk.SetFloat("_Stars", Mathf.Clamp01(-sy * 5)); sk.SetFloat("_Moon", 1); }
 
             Lamps();
             CarLight();
@@ -130,7 +114,7 @@ namespace AsfaltSehir
                     else pool[k].enabled = false;
                 }
             }
-            foreach (var l in pool) l.intensity = 1.7f * Night;
+            foreach (var l in pool) l.intensity = 2.6f * Night / Atmosphere.Exposure;
         }
 
         /// <summary>Unity'ye özel: oyuncu kendi arabasındayken gece far ışığı.</summary>
@@ -141,7 +125,7 @@ namespace AsfaltSehir
             float fx = Mathf.Sin(c.h), fz = Mathf.Cos(c.h), nose = c.bl ? 5.7f : 2.4f;
             carLight.transform.position = Ct.W(c.x + fx * nose, c.bl ? 1.4f : 1, c.z + fz * nose);
             carLight.transform.rotation = Quaternion.LookRotation(Ct.W(fx, -.2f, fz));
-            carLight.intensity = 4f * Night; carLight.enabled = true;
+            carLight.intensity = 2.8f * Night / Atmosphere.Exposure; carLight.enabled = true;
         }
     }
 }

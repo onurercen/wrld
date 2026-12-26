@@ -7,11 +7,10 @@ Shader "AsfaltSehir/CityWater"
     {
         _Deep ("Derin renk", Color) = (0.17, 0.29, 0.32, 1)
         _Shallow ("Sığ renk", Color) = (0.30, 0.42, 0.41, 1)
-        _Zenith ("Gök (tepe)", Color) = (0.36, 0.58, 0.82, 1)
         _WaveScale ("Dalga ölçeği (m)", Float) = 6
         _WaveSpeed ("Dalga hızı", Float) = 0.6
         _Flow ("Akıntı yönü (x,z m/sn)", Vector) = (0.35, 0, 0.12, 0)
-        _Choppy ("Dalga sertliği", Range(0, 2)) = 0.4
+        _Choppy ("Dalga sertliği", Range(0, 2)) = 0.3
         _Spec ("Parıltı gücü", Float) = 1.4
         _Gloss ("Parıltı keskinliği", Float) = 700
     }
@@ -26,13 +25,13 @@ Shader "AsfaltSehir/CityWater"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
-            #pragma multi_compile_fog
             #pragma target 3.0
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
+            #include "CityLight.cginc"
 
-            fixed4 _Deep, _Shallow, _Zenith;
+            fixed4 _Deep, _Shallow;
             float _WaveScale, _WaveSpeed, _Choppy, _Spec, _Gloss;
             float4 _Flow;
 
@@ -40,7 +39,6 @@ Shader "AsfaltSehir/CityWater"
             {
                 float4 pos : SV_POSITION;
                 float3 wp : TEXCOORD0;
-                UNITY_FOG_COORDS(1)
                 SHADOW_COORDS(2)
             };
 
@@ -49,7 +47,6 @@ Shader "AsfaltSehir/CityWater"
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.wp = mul(unity_ObjectToWorld, v.vertex).xyz;
-                UNITY_TRANSFER_FOG(o, o.pos);
                 TRANSFER_SHADOW(o);
                 return o;
             }
@@ -73,7 +70,7 @@ Shader "AsfaltSehir/CityWater"
                 return float3(v, d);
             }
 
-            fixed4 frag (v2f i) : SV_Target
+            float4 frag (v2f i) : SV_Target
             {
                 float t = _Time.y * _WaveSpeed;
                 float2 p = i.wp.xz - _Flow.xz * _Time.y;
@@ -92,30 +89,21 @@ Shader "AsfaltSehir/CityWater"
                 float3 v = normalize(_WorldSpaceCameraPos - i.wp);
                 float3 r = reflect(-v, n);
                 float ndv = saturate(dot(n, v));
-                float fres = (.02 + .98 * pow(1 - ndv, 5)) * .8;
-
-                // gökyüzü: ufuk = sis rengi (şehir sise karışır), yukarı doğru gök mavisi
-                float3 horizon = unity_FogColor.rgb;
-                float3 sky = lerp(horizon * .9, _Zenith.rgb * .85, smoothstep(0, .55, r.y));
-
-                // su rengi: dik bakınca derin, yatık bakınca biraz daha açık; ortam ışığı ile
-                float3 body = lerp(_Deep.rgb, _Shallow.rgb, saturate(1 - ndv) * .6 + .15);
-                float3 L = normalize(_WorldSpaceLightPos0.xyz);
-                float sh = SHADOW_ATTENUATION(i);
-                float diff = saturate(dot(n, L)) * .35 + .65;
-                body *= diff * lerp(.55, 1, sh) * (_LightColor0.rgb * .5 + ShadeSH9(float4(n, 1)) * .8);
-
+                float fres = .02 + .98 * pow(1 - ndv, 5) * .85;
+                // yansıma: gerçek gök + kıyıdaki binalar; uzakta dalgalar piksele sığmaz → pürüz (daha bulanık gök)
+                r.y = abs(r.y) + .01;
+                float3 sky = SkyAt(normalize(r), 3);
+                float3 v2 = normalize(float3(r.x * .4 - v.x * .6, max(r.y * .4 + v.y * .6, .02), r.z * .4 - v.z * .6)), town = CityEnv(i.wp + float3(0, .4, 0), v2, 3, 1, true);
+                sky = lerp(sky, town, .7);   // kıyı binaları: dalgayla hafif dağılmış
+                // su rengi: bulanık Thames; dik bakınca derin, yatık bakınca biraz daha açık
+                float3 body = ToLin(lerp(_Deep.rgb, _Shallow.rgb, saturate(1 - ndv) * .6 + .15));
+                float3 L = normalize(_WorldSpaceLightPos0.xyz); float sh = SHADOW_ATTENUATION(i) * CitySun(i.wp);
+                body *= _LightColor0.rgb * saturate(L.y) * sh * .8 + _AmbCube[2].rgb;
                 float3 col = lerp(body, sky, fres);
-
-                // güneş parıltısı (Blinn); gölgede söner
-                float3 h = normalize(L + v);
-                float spec = pow(saturate(dot(n, h)), _Gloss) * _Spec;
-                spec += pow(saturate(dot(n, h)), _Gloss * .08) * .12;   // geniş hale
-                col += _LightColor0.rgb * spec * sh * saturate(L.y * 4);
-
-                fixed4 c = fixed4(col, 1);
-                UNITY_APPLY_FOG(i.fogCoord, c);
-                return c;
+                // güneş yolu: dalga eğimine dağılmış parıltı
+                float f = .02 + .98 * pow(1 - saturate(dot(normalize(L + v), v)), 5);
+                col += _LightColor0.rgb * min(CitySpec(n, L, v, .16 + .1 * saturate(dist / 400)), 25) * f * sh * saturate(dot(n, L));
+                return CityFogged(i.wp, float4(col, 1));
             }
             ENDCG
         }

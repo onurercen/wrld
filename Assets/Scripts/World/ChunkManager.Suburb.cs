@@ -100,6 +100,27 @@ namespace AsfaltSehir
 
         /// <summary>Bir ikiz ev (iki konut) u0..u0+PW arasında; arka bahçe v = back'e kadar. ge > 0: iki yanda ge genişliğinde
         /// araba yolu ve arsa çitleri de kurulur (cadde bloklarında tek tek yerleştirilen evler).</summary>
+        static readonly int[] UPVC = { 0xeceae4, 0xeceae4, 0xe6e4dc, 0xd9d6cc, 0x3a3f42, 0x4b3a2c };
+        static Color SemiMat(Color c) => Mt(c, c.r - c.b > .2f ? FacGeo.BRICK : FacGeo.RENDER);
+        /// <summary>İkiz evin bir konutu: ön (kapı üstü penceresi), arka (mutfak kapısı, iki pencere) ve dış yan duvar.</summary>
+        static void SemiWalls(Ctx x, Frame Q, float a, float b, float fg, float vb, bool left, Color low, Color up)
+        {
+            var F = new Fr(Q.O.x, Q.O.y, Q.t.x, Q.t.y, Q.n.x, Q.n.y); var fr = Ct.Hex(UPVC[(int)(Geo.TH(F.P(a, fg).x, F.P(a, fg).y, 856) * 6)]); float L = b - a, r = Geo.TH(F.P(b, fg).x, F.P(b, fg).y, 857); low = SemiMat(low); up = SemiMat(up);
+            var A = F.At(a, fg); float du = left ? 1.07f : L - 1.07f; HWall(x, A, L, .25f, H1, low, fr, .12f); HWall(x, A, L, H1, H2, up, fr, .12f, OpW(du - .5f, du + .5f, H1 + .95f, H2 - .55f, r < .5f ? 3 : 5));
+            var K = new Fr(F.P(a, vb).x, F.P(a, vb).y, F.ux, F.uz, -F.vx, -F.vz); HWall(x, K, L, .25f, H1, low, fr, .1f, OpW(.7f, 1.6f, .3f, 2.45f, 7), OpW(2.5f, 4.7f, .3f + (r < .4f ? 0 : .7f), 2.45f, r < .4f ? 6 : 3)); HWall(x, K, L, H1, H2, up, fr, .1f, OpW(.8f, 1.9f, H1 + .9f, H2 - .55f, 3), OpW(3.1f, 4.7f, H1 + .9f, H2 - .55f, 3));
+            float u = left ? a : b; var S_ = new Fr(F.P(u, fg).x, F.P(u, fg).y, F.vx, F.vz, left ? F.ux : -F.ux, left ? F.uz : -F.uz); HWall(x, S_, vb - fg, .25f, H1, low, fr, .1f, OpW(5.6f, 6.5f, 1.3f, 2.4f, 5)); HWall(x, S_, vb - fg, H1, H2, up, fr, .1f, OpW(3.6f, 4.4f, H1 + .9f, H2 - .6f, 3));
+        }
+        /// <summary>İki katlı cumba: ön yüz üçlü pencere, yanlarda dar pencere.</summary>
+        static void SemiBay(Ctx x, Frame Q, float u0, float u1, float fg, Color c)
+        {
+            var F = new Fr(Q.O.x, Q.O.y, Q.t.x, Q.t.y, Q.n.x, Q.n.y); var fr = Ct.Hex(UPVC[(int)(Geo.TH(F.P(u0, fg).x, F.P(u0, fg).y, 858) * 6)]); float w = u1 - u0, yt = H2 - .3f; c = SemiMat(c);
+            foreach (var (y0, y1) in new[] { (.25f, H1), (H1, yt) })
+            {
+                HWall(x, F.At(u0, fg - .85f), w, y0, y1, c, fr, .09f, OpW(.14f, w / 3, y0 + .85f, y1 - .45f, 5), OpW(w / 3 + .06f, 2 * w / 3 - .06f, y0 + .85f, y1 - .45f, 3), OpW(2 * w / 3, w - .14f, y0 + .85f, y1 - .45f, 5));
+                foreach (float s in new[] { 1f, -1f }) { var o = F.P(s > 0 ? u0 : u1, fg - .85f); HWall(x, new Fr(o.x, o.y, F.vx, F.vz, F.ux * s, F.uz * s), .85f, y0, y1, c, fr, .09f, OpW(.12f, .7f, y0 + .85f, y1 - .45f, 5)); }
+            }
+        }
+
         static void SemiPair(Ctx x, Frame F, float u0, float back, float ge, List<Vector4> tr)
         {
             var S = x.S; var W = x.W; float vb = VB, half = back;
@@ -129,13 +150,12 @@ namespace AsfaltSehir
                     float a = h == 0 ? u0 : um, b = h == 0 ? um : u1, outer = h == 0 ? a : b, sg = h == 0 ? 1 : -1;   // sg: dıştan ortak duvara doğru
                     var up = style == 1 ? brick : (h == 1 && x.R() < .3f ? C(x.r.Pick(SEMI_RENDER)) : render);
                     var low = style == 2 ? up : brick;
-                    F.Box(W, a, FG, b, vb, .25f, H1, low, S, low);
-                    F.Box(W, a, FG, b, vb, H1, H2, up, S, up);
+                    SemiWalls(x, F, a, b, FG, vb, h == 0, low, up);
                     // alt-üst kat arası ince bant
                     F.Box(S, a, FG - .06f, b, FG, H1 - .08f, H1 + .08f, cGlassW);
                     // iki katlı cumba (ortak duvara yakın), üstünde küçük kırma çatı
                     float c0 = um - sg * .45f, c1 = c0 - sg * 2.7f, bu0 = Mathf.Min(c0, c1), bu1 = Mathf.Max(c0, c1);
-                    F.Box(W, bu0, FG - .85f, bu1, FG, .25f, H2 - .3f, up, S, up);
+                    SemiBay(x, F, bu0, bu1, FG, up);
                     F.Box(S, bu0 - .05f, FG - .9f, bu1 + .05f, FG, .25f, .75f, low);   // cumba altı tuğla
                     F.Box(S, bu0 - .05f, FG - .9f, bu1 + .05f, FG, H1 - .1f, H1 + .1f, cGlassW);
                     F.Hip(S, bu0 - .2f, FG - 1.1f, bu1 + .2f, FG + .2f, H2 - .3f, H2 + .45f, roof);
@@ -171,6 +191,7 @@ namespace AsfaltSehir
                     }
                 }
                 // ortak kırma çatı ve ortak duvar üstündeki baca
+                { var Q = new Fr(F.O.x, F.O.y, F.t.x, F.t.y, F.n.x, F.n.y); FB(facS, Q, u0 - .35f, u1 + .35f, FG - .35f, vb + .35f, H2 - .12f, H2, Mt(cGlassW, FacGeo.RENDER), 0, 31 - 8); var K = new Fr(Q.P(u0, vb).x, Q.P(u0, vb).y, Q.ux, Q.uz, -Q.vx, -Q.vz); FW(facS, K, -.35f, PW + .35f, -.35f, H2 - .12f, H2, Mt(cGlassW, FacGeo.RENDER), 0); }   // saçak altı, alın tahtası
                 F.Hip(S, u0 - .35f, FG - .35f, u1 + .35f, vb + .35f, H2, H2 + (HD + .7f) * .42f, roof);
                 float vm = FG + HD / 2;
                 F.Box(S, um - .45f, vm - .35f, um + .45f, vm + .35f, H2 + 2, H2 + (HD + .7f) * .42f + 1.1f, brick);

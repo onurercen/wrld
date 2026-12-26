@@ -17,6 +17,7 @@ namespace AsfaltSehir
             public int i, j;
             public GameObject go;
             public readonly List<Col> cols = new List<Col>();
+            public List<System.Action<Dt>> det; public GameObject near, far;   // cephe üreticileri, yakın/uzak hali (ChunkManager.Arch*.cs)
             public Vector2? shopSpot; public string shop; public bool park;
             public readonly List<Vector3> lamps = new List<Vector3>();   // sokak lambası ampulleri (şehir koord.; DayNight nokta ışıkları)
         }
@@ -69,6 +70,7 @@ namespace AsfaltSehir
                 if (Mathf.Abs(ch.i - ci) > CR + 1 || Mathf.Abs(ch.j - cj) > CR + 1) (drop ??= new List<(int, int)>()).Add((ch.i, ch.j));
             if (drop != null) foreach (var k in drop) { DestroyChunk(chunks[k]); chunks.Remove(k); }
 
+            UpdateDetail(px, pz, budget >= 30, need.Count > 0);
             waterPlane.transform.position = Ct.W(Mathf.Round(px / 50) * 50, WY, Mathf.Round(pz / 50) * 50);
         }
 
@@ -136,6 +138,7 @@ namespace AsfaltSehir
             static readonly Geo[] pool = new Geo[9];
             static Geo P(int k) => (pool[k] ??= new Geo()).Clear();
             public Geo road = P(0), S = P(1), W = P(2), T = P(3), bulb = P(4), mk = P(5), pr = P(6), tx = P(7), pd = P(8);   // pr/pd: iri/ufak sokak eşyası, tx: yazılar (ChunkManager.StreetProps.cs)
+            public readonly List<Bld> blds = new List<Bld>(); public readonly List<System.Action<Dt>> det = new List<System.Action<Dt>>(); public readonly List<Vector2> shopAt = new List<Vector2>(); public System.Func<float, float, bool> nearRoad;   // mimari
             public float x0, z0, w, ax, az, A;
             public Transform go;
             public List<Vector3> lamps;
@@ -172,8 +175,9 @@ namespace AsfaltSehir
             RoadDetail(x);  // Unity'ye özel: rögar, yağmur ızgarası, altyapı kapakları (ChunkManager.Street.cs); Rng tüketmez
             MarkTicks += sw.ElapsedTicks - tm0; MarkN++;
             long t1 = sw.ElapsedMilliseconds;
+            facS.Clear();
             Geo.Cuts = Metro.CutsAt(i, j);   // istasyon binası / Overground merdiveni alanı (JS: CUTS)
-            try { BuildBlock(x, info, ch); if ((i, j) == NEASDEN) NeasdenSteps(x); if ((i, j) == BRITISH) BritishSteps(x); MuseumSigns(x); PedAveLayer(x); if (Geo.Cuts != null) ClipCols(ch.cols); }   // PedAveLayer: Unity'ye özel yaya caddeleri
+            try { BuildBlock(x, info, ch); if ((i, j) == NEASDEN) NeasdenSteps(x); if ((i, j) == BRITISH) BritishSteps(x); MuseumSigns(x); PedAveLayer(x); Arch(x, ch); if (Geo.Cuts != null) ClipCols(ch.cols); }   // PedAveLayer: Unity'ye özel yaya caddeleri
             finally { Geo.Cuts = null; }
             long t2 = sw.ElapsedMilliseconds;
             if (LogSlow && t2 > 15) Debug.Log($"[AsfaltSehir] yavaş blok {i},{j} {info.kind}{(info.shore ? "/kıyı" : "")}: bilgi {t0} ms, yol {t1 - t0} ms, içerik {t2 - t1} ms");
@@ -183,6 +187,8 @@ namespace AsfaltSehir
             x.mk.ToObject("serit", p, CityAssets.Marks, false);
             x.S.ToObject("zemin+cati", p, CityAssets.Ground);
             x.W.ToObject("duvar", p, CityAssets.Wall);
+            facS.ToObject("cephe sabit", p, CityAssets.Facade);
+            if (dFar.g.Count > 0) { ch.far = new GameObject("cephe uzak"); ch.far.transform.SetParent(p, false); dFar.g.ToObject("cephe", ch.far.transform, CityAssets.Facade); dFar.r.ToObject("parmaklik", ch.far.transform, CityAssets.Rail, false); }
             x.T.ToObjectLod("agac", p, CityAssets.Tree);
             x.bulb.ToObject("lamba", p, CityAssets.Bulb, false);
             x.pr.ToObject("esya", p, CityAssets.Prop);
@@ -306,8 +312,8 @@ namespace AsfaltSehir
             else if (info.shop != null)
             {
                 var S = Net.SHOPS[info.shop]; float bx0 = ax + 2, bx1 = ax + A - 2, bz0 = az + A * .45f, bz1 = az + A - 1.5f; var c = C(S.col);
-                x.W.Box(bx0, .25f, bz0, bx1, 9, bz1, C(S.wall), x.S, Mul(c, .45f));
-                x.S.Box(bx0 + 1, 5.3f, bz0 - 2.4f, bx1 - 1, 5.6f, bz0, c);
+                ShopHall(x, bx0, bz0, bx1, bz1, 9, C(S.wall), c, true);
+                x.S.Box(bx0 + 1, 5.3f, bz0 - 1.3f, bx1 - 1, 5.5f, bz0, c);
                 // tabela (JS: G.sign 16×3 düzlem, y 7,4, S.sign = label(ad büyük harf, renk, beyaz)); arkasında ince levha
                 x.S.Box((bx0 + bx1) / 2 - 8, 5.9f, bz0 - .12f, (bx0 + bx1) / 2 + 8, 8.9f, bz0, c);
                 Sign.Make(x.go, S.name.ToUpperInvariant(), c, white, (bx0 + bx1) / 2, 7.4f, bz0 - .14f, Mathf.PI, 16, 3, 0);
@@ -458,10 +464,11 @@ namespace AsfaltSehir
                 foreach (var q in placed) if (Col.ObbHit(o, q, .15f)) return false;
                 placed.Add(o); x.cols.Add(o);
                 var col = C(x.r.Pick(pal));
-                if (h < 16 && x.R() < .5f) { x.W.OBox(cx, cz, bw, bd, a, .25f, h, col); x.S.Gable(cx, cz, bw, bd, a, h, h + 2.2f, C(x.r.Pick(ROOFS)), col, true); }
-                else { x.W.OBox(cx, cz, bw, bd, a, .25f, h, col, x.S, Mul(col, .5f)); FlatRoof(x, cx, cz, bw, bd, a, h, col, Mul(col, .5f)); }
+                if (h < 16 && x.R() < .5f) x.r.Pick(ROOFS);   // Rng sırası JS ile aynı
+                AddB(x, cx, cz, bw, bd, a, h, o);
                 return true;
             }
+            x.nearRoad = (px, pz) => field.D(px, pz) < RW + SW + 4 || (shore && WetD(px, pz) < 13);
             var lamps = new List<Vector3>(); var tr = new List<Vector4>();
             // Unity'ye özel: banliyöde (ChunkManager.Suburb.cs) cadde ve sokak sıraları yerine ikiz evler; kıyı blokları eskisi gibi
             bool semi = !shore && Suburb(x.i, x.j);
@@ -629,6 +636,7 @@ namespace AsfaltSehir
             if (Geo.PolyArea(poly) > 0) { var rest = poly.Skip(1).Reverse().ToList(); poly = new List<Vector2> { poly[0] }; poly.AddRange(rest); }
             x.S.Slab(poly, 0, .25f, cWalk);
             var placed = new List<Col>(); var pal = Pal(d);
+            x.nearRoad = (px, pz) => Hypot(px - R.x, pz - R.z) < RO + SW + 4;
             bool InA(float px, float pz) => px >= ax - .01f && px <= ax + A + .01f && pz >= az - .01f && pz <= az + A + .01f;
             bool TryB(float cx, float cz, float bw, float bd, float a, float h)
             {
@@ -641,8 +649,8 @@ namespace AsfaltSehir
                 foreach (var q in placed) if (Col.ObbHit(o, q, .15f)) return false;
                 placed.Add(o); x.cols.Add(o);
                 var col = C(x.r.Pick(pal));
-                if (h < 16 && x.R() < .5f) { x.W.OBox(cx, cz, bw, bd, a, .25f, h, col); x.S.Gable(cx, cz, bw, bd, a, h, h + 2.2f, C(x.r.Pick(ROOFS)), col, true); }
-                else { x.W.OBox(cx, cz, bw, bd, a, .25f, h, col, x.S, Mul(col, .5f)); FlatRoof(x, cx, cz, bw, bd, a, h, col, Mul(col, .5f)); }
+                if (h < 16 && x.R() < .5f) x.r.Pick(ROOFS);   // Rng sırası JS ile aynı
+                AddB(x, cx, cz, bw, bd, a, h, o);
                 return true;
             }
             {
@@ -897,21 +905,15 @@ namespace AsfaltSehir
                 var pts = new[] { new Vector2(bx0, bz0), new Vector2(bx1, bz0), new Vector2(bx0, bz1), new Vector2(bx1, bz1), new Vector2((bx0 + bx1) / 2, (bz0 + bz1) / 2) };
                 if (sg.Any(g => pts.Any(q => Net.SegDist(q.x, q.y, g) < RW + SW + .5f))) continue;
                 float h = JsRound((dd > .62f ? 18 + x.R() * x.R() * 40 : dd > .42f ? 11 + x.R() * 8 : 8 + x.R() * 5) / 3.2f) * 3.2f + .25f;
-                var col = C(x.r.Pick(pal));
+                x.r.Pick(pal);
                 if (sub)
                 {   // Unity'ye özel: banliyöde iki katlı, kırma çatılı evler (ChunkManager.Suburb.cs)
-                    x.W.Box(bx0, .25f, bz0, bx1, H2, bz1, col, x.S, col);
-                    x.S.Hip(bx0 - .3f, bz0 - .3f, bx1 + .3f, bz1 + .3f, H2, H2 + (Mathf.Min(bx1 - bx0, bz1 - bz0) + .6f) * .42f, C(x.r.Pick(SEMI_ROOF)));
-                    x.cols.Add(Col.AABB(bx0, bz0, bx1, bz1, H2));
+                    x.r.Pick(SEMI_ROOF); var os = Col.AABB(bx0, bz0, bx1, bz1, H2); x.cols.Add(os); AddB(x, (bx0 + bx1) / 2, (bz0 + bz1) / 2, hz ? bx1 - bx0 : bz1 - bz0, hz ? bz1 - bz0 : bx1 - bx0, hz ? 0 : Mathf.PI / 2, 6.65f, os, false, VICT);
                     continue;
                 }
-                if (h < 15 && x.R() < .6f)
-                {
-                    x.W.Box(bx0, .25f, bz0, bx1, h, bz1, col);
-                    x.S.Gable((bx0 + bx1) / 2, (bz0 + bz1) / 2, hz ? bx1 - bx0 : bz1 - bz0, hz ? bz1 - bz0 : bx1 - bx0, hz ? 0 : Mathf.PI / 2, h, h + 2.2f, C(x.r.Pick(ROOFS)), col, true);
-                }
-                else { x.W.Box(bx0, .25f, bz0, bx1, h, bz1, col, x.S, Mul(col, .5f)); FlatRoof(x, (bx0 + bx1) / 2, (bz0 + bz1) / 2, bx1 - bx0, bz1 - bz0, 0, h, col, Mul(col, .5f)); }
-                x.cols.Add(Col.AABB(bx0, bz0, bx1, bz1, h));
+                if (h < 15 && x.R() < .6f) x.r.Pick(ROOFS);   // Rng sırası JS ile aynı
+                var o = Col.AABB(bx0, bz0, bx1, bz1, h); x.cols.Add(o);
+                AddB(x, (bx0 + bx1) / 2, (bz0 + bz1) / 2, hz ? bx1 - bx0 : bz1 - bz0, hz ? bz1 - bz0 : bx1 - bx0, hz ? 0 : Mathf.PI / 2, h, o);
             }
         }
 
@@ -922,7 +924,13 @@ namespace AsfaltSehir
             float ax = x.ax, az = x.az, A = x.A;
             x.S.Box(ax, .245f, az, ax + A, .295f, az + A, cGrass);
             var wc = C("#b9784f");
-            x.W.Box(17, .25f, 26, 31, 7.3f, 38, wc); x.S.Gable(24, 32, 14, 12, 0, 7.3f, 10.2f, C("#5b5f66"), wc, true);
+            {   // dört duvar, gerçek pencere boşluklarıyla (ChunkManager.Arch2.cs)
+                var hb = Mt(C("#a5684a"), FacGeo.BRICK); var hf = C(0xe8e5dc); Op Wn(float u, float y) => OpW(u - .65f, u + .65f, y, y + 1.55f, 2);
+                HWall(x, new Fr(17, 26, 0, 1, 1, 0), 12, .25f, 3.7f, hb, hf, .16f, Wn(2.2f, 1.15f), Wn(9.8f, 1.15f)); HWall(x, new Fr(17, 26, 0, 1, 1, 0), 12, 3.7f, 7.3f, hb, hf, .16f, Wn(2.2f, 4.5f), Wn(6, 4.5f), Wn(9.8f, 4.5f));
+                HWall(x, new Fr(31, 26, 0, 1, -1, 0), 12, .25f, 3.7f, hb, hf, .16f, Wn(2.5f, 1.15f), OpW(5, 7, .3f, 2.6f, 6), Wn(9.5f, 1.15f)); HWall(x, new Fr(31, 26, 0, 1, -1, 0), 12, 3.7f, 7.3f, hb, hf, .16f, Wn(2.5f, 4.5f), Wn(9.5f, 4.5f));
+                foreach (var (oz, vz) in new[] { (26f, 1f), (38f, -1f) }) { HWall(x, new Fr(17, oz, 1, 0, 0, vz), 14, .25f, 3.7f, hb, hf, .16f, Wn(3.5f, 1.15f), Wn(10.5f, 1.15f)); HWall(x, new Fr(17, oz, 1, 0, 0, vz), 14, 3.7f, 7.3f, hb, hf, .16f, Wn(3.5f, 4.5f), Wn(10.5f, 4.5f)); }
+            }
+            x.S.Gable(24, 32, 14, 12, 0, 7.3f, 10.2f, C("#5b5f66"), wc, true);
             x.S.Box(27, 8, 28, 28.2f, 11.6f, 29.2f, C("#7a3f30"));
             x.cols.Add(Col.AABB(17, 26, 31, 38, 7.3f));
             BoxC(x.S, 16.95f, 1.45f, 32, .12f, 2.3f, 1.3f, cHdoor); BoxC(x.S, 16.4f, .35f, 32, 1.2f, .2f, 2.2f, cStone); BoxC(x.S, 13, .29f, 32, 6.6f, .04f, 1.6f, cStone);
@@ -943,7 +951,7 @@ namespace AsfaltSehir
         {
             var S = Net.SHOPS[t]; bool cafe = t == "kafe"; float ax = x.ax, az = x.az, A = x.A; var c = C(S.col);
             float bx0 = ax + 3, bx1 = ax + A - 3, bz0 = az + A * .45f, bz1 = az + A - 1.5f, h = cafe ? 8.2f : 10.4f;
-            x.W.Box(bx0, .25f, bz0, bx1, h, bz1, C(S.wall), x.S, Mul(c, .45f)); x.cols.Add(Col.AABB(bx0, bz0, bx1, bz1, h));
+            ShopHall(x, bx0, bz0, bx1, bz1, h, C(S.wall), c, false); x.cols.Add(Col.AABB(bx0, bz0, bx1, bz1, h));
             var F = x.S;
             F.Box(bx0 + 1.5f, .9f, bz0 - .12f, bx1 - 1.5f, 3.3f, bz0, C(0x1c2531)); F.Box((bx0 + bx1) / 2 - 1, .25f, bz0 - .14f, (bx0 + bx1) / 2 + 1, 3.1f, bz0 - .02f, C(0x4a3424));
             var st = cafe ? new[] { S.col, "#f4ead8" } : new[] { S.col, "#2c2f35" };
@@ -1038,26 +1046,16 @@ namespace AsfaltSehir
         }
 
         /// <summary>Sıra evler (JS: terrace).</summary>
-        static void Terrace(Ctx x, float ax, float az, float A, float d, string[] pal)
+        static void Terrace(Ctx x, float ax, float az, float A, float d, string[] pal, bool low = false, int st = -1)
         {
-            float dep = d > .42f ? 13 : 11, hb = d > .42f ? 14 : 9.5f, hv = d > .42f ? 9 : 4.5f;
+            float dep = d > .42f ? 13 : 11, hb = low ? 6.2f : d > .42f ? 14 : 9.5f, hv = low ? 2.4f : d > .42f ? 9 : 4.5f;
             void House(float bx, float bz, float bw, float bd, bool alongX)
             {
                 float h = JsRound((hb + x.R() * hv) / 3.2f) * 3.2f + .25f;
-                var col = C(x.r.Pick(pal)); var roofC = Mul(col, .5f);
-                if (x.R() < .45f)
-                {
-                    x.W.Box(bx, .25f, bz, bx + bw, h, bz + bd, col);
-                    x.S.Gable(bx + bw / 2, bz + bd / 2, alongX ? bw : bd, alongX ? bd : bw, alongX ? 0 : Mathf.PI / 2, h, h + 2.2f, C(x.r.Pick(ROOFS)), col, true);
-                }
-                else
-                {
-                    x.W.Box(bx, .25f, bz, bx + bw, h, bz + bd, col, x.S, roofC);
-                    FlatRoof(x, bx + bw / 2, bz + bd / 2, bw, bd - .8f, 0, h, col, roofC, parapet: false);   // ön/arka parapet aşağıda
-                    x.S.Box(bx, h, bz, bx + bw, h + .7f, bz + .4f, roofC);
-                    x.S.Box(bx, h, bz + bd - .4f, bx + bw, h + .7f, bz + bd, roofC);
-                }
-                x.cols.Add(Col.AABB(bx, bz, bx + bw, bz + bd, h));
+                x.r.Pick(pal);
+                if (x.R() < .45f) x.r.Pick(ROOFS);   // Rng sırası JS ile aynı
+                var o = Col.AABB(bx, bz, bx + bw, bz + bd, h); x.cols.Add(o);
+                AddB(x, bx + bw / 2, bz + bd / 2, alongX ? bw : bd, alongX ? bd : bw, alongX ? 0 : Mathf.PI / 2, h, o, false, st);
             }
             void Row(float x0, float z0, float len, bool alongX, float bd)
             {
@@ -1083,28 +1081,26 @@ namespace AsfaltSehir
         {
             int i = x.i, j = x.j; float ax = x.ax, az = x.az, A = x.A;
             string[] pal = Pal(d);
+            if (Suburb(i, j) && Geo.TH(i * 64, j * 64, 854) < .3f) { x.S.Box(ax + 11, .245f, az + 11, ax + A - 11, .295f, az + A - 11, cLawn); Terrace(x, ax, az, A, .3f, pal, true, Geo.TH(i * 64, j * 64, 855) < .8f ? VICT : MANS); return; }   // Viktorya sıra evleri
             if (Suburb(i, j)) { SemiBlock(x, d); return; }   // Unity'ye özel: banliyö ikiz evleri (ChunkManager.Suburb.cs)
             if (Irr(i, j) > .3f && Hash(i * 3 + 1, j * 5 + 7) < .45)
             {
                 var placed = new List<Vector3>(); var tr = new List<Vector4>();
+                // JS'de her bina rastgele açıdaydı; site gibi tek doğrultu (çoğu blokta sokağa paralel)
+                float ba = Geo.TH(i * 64, j * 64, 851) < .62f ? 0 : (Geo.TH(i * 64, j * 64, 852) - .5f) * .7f;
                 float big = d > .62f ? 1 : d > .42f ? .7f : .42f; int cap = d > .62f ? 4 : d > .42f ? 7 : 11;
                 if (d < .5f) x.S.Box(ax, .245f, az, ax + A, .295f, az + A, cGrass);
                 for (int k = 0; k < 60 && placed.Count < cap; k++)
                 {
-                    float sz = (8 + x.R() * 14) * big + 3, bw = sz * (.65f + x.R() * .5f), bd = sz * (.65f + x.R() * .5f), a = (x.R() - .5f) * 1.3f;
+                    float sz = (8 + x.R() * 14) * big + 3, bw = sz * (.65f + x.R() * .5f), bd = sz * (.65f + x.R() * .5f), a = ba; x.R();
                     float rad = Hypot(bw, bd) / 2, span = A - 2 * rad - 2; if (span <= 0) continue;
                     float cx = ax + 1 + rad + x.R() * span, cz = az + 1 + rad + x.R() * span;
                     if (placed.Any(q => Hypot(q.x - cx, q.y - cz) < q.z + rad + 1)) continue;
                     placed.Add(new Vector3(cx, cz, rad));
                     float h = d > .62f ? 20 + x.R() * x.R() * 90 : d > .42f ? 9 + x.R() * 20 : 5 + x.R() * 6;
-                    var col = C(x.r.Pick(pal)); var roofC = Mul(col, .55f);
-                    if (h < 15 && x.R() < .8f)
-                    {
-                        x.W.OBox(cx, cz, bw, bd, a, .25f, h, col);
-                        x.S.Gable(cx, cz, bw, bd, a, h, h + 1.8f + Mathf.Min(bw, bd) * .22f, C(x.r.Pick(ROOFS)), col);
-                    }
-                    else { x.W.OBox(cx, cz, bw, bd, a, .25f, h, col, x.S, roofC); FlatRoof(x, cx, cz, bw, bd, a, h, col, roofC); }
-                    x.cols.Add(Col.OBB(cx, cz, bw / 2, bd / 2, a, h));
+                    x.r.Pick(pal); if (h < 15 && x.R() < .8f) x.r.Pick(ROOFS);
+                    var o = Col.OBB(cx, cz, bw / 2, bd / 2, a, h); x.cols.Add(o); float sr = Geo.TH(i * 64, j * 64, 853);   // sitenin üslubu ortak
+                    AddB(x, cx, cz, bw, bd, a, h, o, true, h > 34 ? (sr < .4f ? TGLASS : sr < .7f ? TCONC : TRES) : h > 15 ? (sr < .45f ? POST : CONT) : d > .42f ? (sr < .4f ? CONT : sr < .7f ? POST : MANS) : sr < .75f ? VICT : CONT);
                 }
                 int nt = d < .5f ? 14 : 6;
                 for (int k = 0; k < nt; k++)
@@ -1115,40 +1111,7 @@ namespace AsfaltSehir
                 }
                 Trees(x, tr);
             }
-            else if (d > .62f)
-            {
-                var lots = new List<Vector4>(); int n = x.R() < .5f ? 1 : 2;
-                if (n == 1) lots.Add(new Vector4(ax, az, A, A));
-                else
-                {
-                    float s = A * (.4f + x.R() * .2f);
-                    if (x.R() < .5f) { lots.Add(new Vector4(ax, az, s, A)); lots.Add(new Vector4(ax + s, az, A - s, A)); }
-                    else { lots.Add(new Vector4(ax, az, A, s)); lots.Add(new Vector4(ax, az + s, A, A - s)); }
-                }
-                foreach (var L in lots)
-                {
-                    const float m = 1.2f;
-                    float bx = L.x + m, bz = L.y + m, bw = L.z - 2 * m, bd = L.w - 2 * m, h = 30 + x.R() * x.R() * 120;
-                    var col = C(x.r.Pick(pal)); var roofC = Mul(col, .55f);
-                    x.W.Box(bx, .25f, bz, bx + bw, h, bz + bd, col, x.S, roofC);
-                    if (h > 45 && x.R() < .65f)
-                    {
-                        float s = Mathf.Min(bw, bd) * .18f, h2 = h + h * (.15f + x.R() * .3f);
-                        x.W.Box(bx + s, h, bz + s, bx + bw - s, h2, bz + bd - s, col, x.S, roofC);
-                        bool mast = x.R() < .6f;
-                        if (mast) x.S.Box(bx + bw / 2 - .3f, h2, bz + bd / 2 - .3f, bx + bw / 2 + .3f, h2 + 8 + x.R() * 14, bz + bd / 2 + .3f, new Color(.6f, .6f, .62f));
-                        FlatRoof(x, bx + bw / 2, bz + bd / 2, bw, bd, 0, h, col, roofC, equip: false);   // kulenin çevresindeki halka (çakıl + parapet)
-                        FlatRoof(x, bx + bw / 2, bz + bd / 2, bw - 2 * s, bd - 2 * s, 0, h2, col, roofC, keepR: mast ? 1.2f : 0);
-                    }
-                    else FlatRoof(x, bx + bw / 2, bz + bd / 2, bw, bd, 0, h, col, roofC);
-                    x.cols.Add(Col.AABB(bx, bz, bx + bw, bz + bd, h));
-                    var open = RoadSides(i, j);   // Unity'ye özel: kule tabanında dükkân sırası
-                    if (open[0] && L.y < az + 1 && ShopSide(x, 0, d)) ShopRow(x, new Fr(bx, bz, 1, 0, 0, 1), bw);
-                    if (open[1] && L.y + L.w > az + A - 1 && ShopSide(x, 1, d)) ShopRow(x, new Fr(bx, bz + bd, 1, 0, 0, -1), bw);
-                    if (open[2] && L.x < ax + 1 && ShopSide(x, 2, d)) ShopRow(x, new Fr(bx, bz, 0, 1, 1, 0), bd);
-                    if (open[3] && L.x + L.z > ax + A - 1 && ShopSide(x, 3, d)) ShopRow(x, new Fr(bx + bw, bz, 0, 1, -1, 0), bd);
-                }
-            }
+            else if (d > .62f) Downtown(x, d);   // Unity'ye özel: ChunkManager.Arch2.cs
             else
             {
                 Terrace(x, ax, az, A, d, pal);

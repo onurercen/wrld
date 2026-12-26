@@ -28,9 +28,10 @@ Shader "AsfaltSehir/CityGround"
         Tags { "RenderType"="Opaque" }
         LOD 200
         CGPROGRAM
-        #pragma surface surf Ground fullforwardshadows addshadow
+        #pragma surface surf City fullforwardshadows addshadow finalcolor:Fog noambient novertexlights nofog nolightmap nodynlightmap nodirlightmap noshadowmask
         #pragma multi_compile_instancing
         #pragma target 3.0
+        #include "CityLight.cginc"
         sampler2D _MainTex;
         fixed4 _Color;
         fixed4 _Emission;
@@ -38,6 +39,7 @@ Shader "AsfaltSehir/CityGround"
         float4 _HoleA[12];
         float4 _HoleB[12];
         struct Input { float2 uv_MainTex; float4 color : COLOR; float3 worldPos; float3 worldNormal; };
+        void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
 
         float hash12(float2 p) { float3 p3 = frac(float3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.x + p3.y) * p3.z); }
         float vnoise(float2 p)
@@ -46,19 +48,6 @@ Shader "AsfaltSehir/CityGround"
             return lerp(lerp(hash12(i), hash12(i + float2(1, 0)), f.x), lerp(hash12(i + float2(0, 1)), hash12(i + 1), f.x), f.y);
         }
         float fbm(float2 p) { return vnoise(p) * .5 + vnoise(p * 2.03 + 17) * .3 + vnoise(p * 4.1 + 31) * .2; }
-
-        // ıslaklık/aşınma için hafif parlaklık: asfalt ve taşta çok az, sadece güneşe karşı bakınca
-        // Bump: dünya xz'de eğim (mesh'lerde teğet yok; o.Normal yazılamadığından kabartma ışık hesabına buradan girer)
-        struct GOut { fixed3 Albedo; fixed3 Normal; fixed3 Emission; half Specular; fixed Gloss; fixed Alpha; half2 Bump; };
-        half4 LightingGround (GOut s, half3 lightDir, half3 viewDir, half atten)
-        {
-            half3 N = normalize(s.Normal + half3(s.Bump.x, 0, s.Bump.y));
-            half nl = saturate(dot(N, lightDir));
-            half3 h = normalize(lightDir + viewDir);
-            half spec = pow(saturate(dot(N, h)), 24) * s.Gloss;
-            half4 c; c.rgb = (s.Albedo * nl + spec * .25) * _LightColor0.rgb * atten; c.a = 1;
-            return c;
-        }
 
         // döndürülmemiş dikdörtgene işaretli uzaklık (içeride eksi)
         float boxd(float2 p, float2 b) { float2 q = abs(p) - b; return length(max(q, 0)) + min(max(q.x, q.y), 0); }
@@ -118,7 +107,7 @@ Shader "AsfaltSehir/CityGround"
             return m;
         }
 
-        void surf (Input IN, inout GOut o)
+        void surf (Input IN, inout CityOut o)
         {
             if (_Holes > .5 && IN.worldPos.y < .33)
             {
@@ -284,6 +273,7 @@ Shader "AsfaltSehir/CityGround"
                     float m = fbm(w * .22), dry = smoothstep(.55, .8, fbm(w * .06 + 9));
                     float hueZ = fbm(w * .035 + 40);                                  // geniş bölgeler: sarı-yeşil ↔ mavi-yeşil
                     c = lerp(c * fixed3(.86, .95, 1.02), c * fixed3(1.06, 1, .78), hueZ) * .92;   // JS'in limon yeşilinden biraz zeytine
+                    c = lerp(c, dot(c, .333), .3) * fixed3(1, .92, .86);                             // Londra çimi: neon değil, donuk
                     c *= .82 + .3 * m;
                     c = lerp(c, c * fixed3(1.25, 1.05, .65), dry * .45);
                     // yonca / gür ot kümeleri: koyu, doygun yuvarlak lekeler
@@ -356,17 +346,10 @@ Shader "AsfaltSehir/CityGround"
                     float ag; c *= Asphalt(w, fwW, near, bump, ag); gloss = ag; sky = .16;
                 }
             }
-            o.Albedo = c;
-            o.Emission = _Emission.rgb;
-            if (sky > 0)
-            {   // pürüzlü yüzeyde Fresnel: ufka doğru bakınca zemin gök/sis renginde ağarır (gece sis koyu olduğundan kendiliğinden söner)
-                float3 V = normalize(_WorldSpaceCameraPos - IN.worldPos);
-                float fr = pow(1 - saturate(V.y), 5) * step(.9, IN.worldNormal.y);
-                o.Emission += unity_FogColor.rgb * fr * sky * (.4 + gloss);
-            }
+            // pürüz: gloss (cilalı tekerlek izi, yağ, taş) düştükçe mat; sıyırma açısında gök yansıması ışık modelinden kendiliğinden gelir
             o.Bump = bump * saturate(IN.worldNormal.y > .5 ? 1 : 0);
-            o.Gloss = saturate(gloss);
-            o.Alpha = 1;
+            o.Emission = ToLin(_Emission.rgb) * _CityUnl;
+            CityShade(o, IN.worldPos, normalize(normalize(IN.worldNormal) + float3(o.Bump.x, 0, o.Bump.y) * .5), c, lerp(.94, .5, saturate(gloss)), sky > 0 ? .04 : .03, 0, false);
         }
         ENDCG
     }

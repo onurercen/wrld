@@ -14,11 +14,11 @@ Shader "AsfaltSehir/CitySprite"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile_fog
             #include "UnityCG.cginc"
+            #include "CityLight.cginc"
             sampler2D _MainTex;
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; };
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; UNITY_FOG_COORDS(1) };
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 wp : TEXCOORD1; };
             v2f vert (appdata v)
             {
                 v2f o;
@@ -26,13 +26,13 @@ Shader "AsfaltSehir/CitySprite"
                 vp.xy += (v.uv - .5) * v.normal.xy;
                 o.pos = mul(UNITY_MATRIX_P, float4(vp, 1));
                 o.uv = v.uv;
-                UNITY_TRANSFER_FOG(o, o.pos); return o;
+                o.wp = mul(UNITY_MATRIX_I_V, float4(vp, 1)).xyz; return o;
             }
-            fixed4 frag (v2f i) : SV_Target
+            float4 frag (v2f i) : SV_Target
             {
                 fixed4 c = tex2D(_MainTex, i.uv);
                 clip(c.a - .02);
-                UNITY_APPLY_FOG(i.fogCoord, c); return c;
+                return CityFogged(i.wp, float4(ToLin(c.rgb) * _CityUnl, c.a));
             }
             ENDCG
         }

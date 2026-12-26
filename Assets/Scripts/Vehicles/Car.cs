@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace AsfaltSehir
@@ -47,13 +47,13 @@ namespace AsfaltSehir
 
         internal static Material MatFor(int c)
         {
-            if (!carMats.TryGetValue(c, out var m)) carMats[c] = m = CityAssets.Mat(Ct.Hex(c));
+            if (!carMats.TryGetValue(c, out var m)) { carMats[c] = m = CityAssets.Mat(Ct.Hex(c)); m.SetFloat("_Rough", .2f); m.SetFloat("_F0", .05f); }   // cilalı boya: göğü ve binaları yansıtır
             return m;
         }
         internal static void InitMats()
         {
             if (glass) return;
-            glass = CityAssets.Mat(Ct.Hex(0x1c2531)); tire = CityAssets.Mat(Ct.Hex(0x1a1a1a)); dark = CityAssets.Mat(Ct.Hex(0x1d1d1f));
+            glass = CityAssets.Mat(Ct.Hex(0x1c2531)); tire = CityAssets.Mat(Ct.Hex(0x1a1a1a)); dark = CityAssets.Mat(Ct.Hex(0x1d1d1f)); glass.SetFloat("_Rough", .05f); glass.SetFloat("_F0", .06f); tire.SetFloat("_Rough", .92f);
             head = CityAssets.Mat(Color.white); head.SetColor("_Emission", Ct.Hex(0xfff6d8) * .3f);
             tail = CityAssets.Mat(Ct.Hex(0xaa1111)); tail.SetColor("_Emission", Ct.Hex(0xff2020) * .3f);
             DayNight.Register(head, "nhead"); DayNight.Register(tail, "ntail");   // gece daha parlak (JS: updateSky)

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace AsfaltSehir
@@ -64,7 +64,7 @@ namespace AsfaltSehir
             cam.cullingMask = ~(1 << Metro.UL);   // yer altı (JS katman 1) sokaktan görünmez; aşama 6b metroda değişir
             camGo.tag = "MainCamera";
             camGo.AddComponent<AudioListener>();
-            camGo.AddComponent<CameraRig>();
+            camGo.AddComponent<CameraRig>(); camGo.AddComponent<Atmosphere>();   // Unity'ye özel: gök, dolaylı ışık, gölge, film eğrisi
 
             var player = new GameObject("Oyuncu");
             var pc = player.AddComponent<PlayerController>();

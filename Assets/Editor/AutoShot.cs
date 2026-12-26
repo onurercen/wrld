@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -2169,6 +2169,65 @@ namespace AsfaltSehir.EditorTools
                     foreach (var s in Tramlink.I.stops) { sb.Append(first ? "" : ",").Append(FormattableString.Invariant($"[{s.p.x},{s.p.y}]")); first = false; }
                     sb.Append("]}"); System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "engeller.json"), sb.ToString()); Log("engeller.json yazıldı");
                 });
+                return;
+            }
+            if (scen == "isik0" || scen == "isik1")
+            {
+                // ışık ve atmosfer (Atmosphere.cs): aynı yerler farklı saatlerde; iki yarı aynı anda koşabilir
+                void Ready() { Do(() => { }, .4f); Until("gölgelendirici", () => !ShaderUtil.anythingCompiling, 90); Do(() => { }, .5f); }
+                var V = new (string n, float px, float pz, float cx, float cy, float cz, float tx, float ty, float tz, float[] tods)[] {
+                    ("sokak", -195, 98, -197.5f, 1.75f, 70, -178, 5.5f, 100, new[] { .3f, .13f, .455f, .495f, .53f, .72f }),
+                    ("cadde", -205, -170, -203, 1.8f, -178, -193, 6, -150, new[] { .3f, .42f, .72f }),
+                    ("nehir", -192, 470, -140, 9, 440, -190, 14, 380, new[] { .3f, .45f, .72f }),
+                    ("kus", -120, -60, -120, 95, -60, 40, 10, 90, new[] { .2f, .46f }),
+                    ("gok", -120, -60, -120, 60, -60, -20, 110, 60, new[] { .15f, .3f, .47f }),
+                    ("park", 8, 27, 3, 1.7f, 32, 22, 3.5f, 52, new[] { .12f, .3f }) };
+                int sn = 0;
+                foreach (var v in V) foreach (float tod in v.tods)
+                    { var q = v; float td = tod; int k = sn++; if (k % 2 != (scen == "isik1" ? 1 : 0)) continue; Do(() => { Teleport(q.px, q.pz, 0, .3f, 9); Clock.tod = td; FreeCam(q.cx, q.cy, q.cz, q.tx, q.ty, q.tz); }, .3f); Ready(); Do(() => Log(FormattableString.Invariant($"ISIK {q.n} {td}: pozlama {Atmosphere.Exposure:F2} güneş {Shader.GetGlobalVector("_CitySunCol")} gök {Shader.GetGlobalVectorArray("_AmbCube")[2]}"))); Shot($"i{k:00}_{q.n}_{td * 100:00}", .15f); }
+                if (scen == "isik1") foreach (bool gec in new[] { false, true })
+                    { Do(() => { Rig.enabled = true; Teleport(-205, -170, 2.6f, .12f, 7); Clock.tod = gec ? .72f : .33f; var C = Cars.all.Find(c => c.taxi) ?? Cars.all.Find(c => !c.bl); if (!Pl.inCar) { C.x = -205; C.z = -165; C.h = Mathf.PI; C.v = 0; Pl.EnterCar(C); } }, 1.5f); Ready(); Shot("i90_araba" + (gec ? "_gece" : ""), .2f); }
+                else Do(() => { foreach (var r in new[] { "_CityAO", "_GIH", "_GIS", "_GIV", "_GIB", "_SkyLut", "_CloudA" }) Log($"harita {r}: {Shader.GetGlobalTexture(r)}"); });
+                return;
+            }
+            if (scen == "isikhiz")
+            {
+                // kare süresi (ekran kartı dahil): sınır kapalı, dört kalite kademesi × üç görünüm
+                int q0 = Save.gq, n0 = 0; float t0 = 0; var fr = new List<float>();
+                foreach (var (n, x, z, y, tod) in new[] { ("sokak", -195f, 98f, 1.75f, .3f), ("kus", -120f, -60f, 60f, .3f), ("gece", -205f, -170f, 1.8f, .72f) }) for (int q = 0; q < 4; q++)
+                    {
+                        int Q = q; Do(() => { Teleport(x, z, 0, .3f, 9); Clock.tod = tod; FreeCam(x - 2, y, z - 28, x + 15, 5, z + 4); Save.gq = Q; Gfx.Apply(); PauseMenu.Apply(); QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }, 2.5f);
+                        Until("gölgelendirici", () => !ShaderUtil.anythingCompiling, 90); Do(() => { n0 = Time.frameCount; t0 = Time.realtimeSinceStartup; }, 3);
+                        Do(() => Log($"HIZ {n} kalite {Q}: {(Time.realtimeSinceStartup - t0) * 1000 / (Time.frameCount - n0):F2} ms/kare ({Time.frameCount - n0} kare) {Screen.width}x{Screen.height}")); if (q == 0 || q == 3) Shot($"h_{n}_{q}", .15f);
+                    }
+                Do(() => { Save.gq = q0; PauseMenu.Apply(); });
+                return;
+            }
+            if (scen == "mimari0" || scen == "mimari1")
+            {
+                // bina mimarisi (ChunkManager.Arch*.cs): semt türlerine göre sokak görüntüleri, çatılar, siluet, gece; yakın cephe kurulum süresi
+                void Ready() { Do(() => { }, .35f); Until("gölgelendirici", () => !ShaderUtil.anythingCompiling, 60); Do(() => { }, .35f); }
+                var got = new Dictionary<string, int>(); int sn = 0, half = scen == "mimari1" ? 1 : 0;   // iki kopyada aynı anda koşabilsin
+                for (int r = 0; r < 26; r++) for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++)
+                        {
+                            if (Mathf.Max(Mathf.Abs(i), Mathf.Abs(j)) != r || !City.InMap(i, j)) continue; var f = City.GetBlockInfo(i, j); float d = City.District(i, j);
+                            if (f.kind != City.BlockKind.Normal || f.park || Net.VClosed(i, j) || Metro.CutsAt(i, j) != null || Net.RailD(i * City.B, j * City.B + 32) < 40) continue;
+                            bool sub = ChunkManager.Suburb(i, j), irr = !sub && City.Irr(i, j) > .3f && CityMath.Hash(i * 3 + 1, j * 5 + 7) < .45;
+                            string t = f.shop != null ? "dukkan" : sub ? (Geo.TH(i * 64, j * 64, 854) < .3f ? "viktsira" : "ikiz") : irr ? (d > .62f ? "kuleler" : d > .42f ? "site" : "villa") : d > .62f ? "merkez" : d > .42f ? "orta" : "konut";
+                            int max = t == "orta" || t == "konut" || t == "merkez" ? 4 : t == "dukkan" ? 1 : 2; got.TryGetValue(t, out int c); if (c >= max || (c > 0 && (i + j * 3) % 4 != 0)) continue; got[t] = c + 1;
+                            float X = i * City.B, Z = j * City.B; string nm = $"m{sn++:00}_{t}{c}"; if (sn % 2 != half) continue; bool tall = t == "merkez" || t == "kuleler";
+                            Do(() => { Teleport(X - 3, Z + 30, 0, .3f, 9); Clock.tod = .3f; FreeCam(X - 5.5f, 1.75f, Z + 6, X + 14, tall ? 14 : 5.5f, Z + 36); Log($"{nm} blok {i},{j}"); }, .3f); Ready(); Shot(nm + "_a", .15f);
+                            if (c < 2) { Do(() => FreeCam(X - 22, tall ? 60 : 26, Z - 14, X + 28, tall ? 14 : 4, Z + 34), .2f); Ready(); Shot(nm + "_b", .15f); }
+                            if (c == 0) { Do(() => FreeCam(X + 6.5f, 1.8f, Z + 22, X + 10, 2.7f, Z + 27), .2f); Ready(); Shot(nm + "_c", .15f); Do(() => { Clock.tod = .72f; FreeCam(X - 5.5f, 1.75f, Z + 6, X + 14, tall ? 14 : 5.5f, Z + 36); }, .2f); Ready(); Shot(nm + "_g", .15f); }
+                        }
+                foreach (var nm in half == 0 ? new[] { "Regent Street", "Clapham Road" } : new string[0])
+                {
+                    var A = Net.AVE.Find(a => a.name == nm); if (A == null) continue; var q = A.segs[Mathf.Max(0, A.segs.Count / 2 - 5)];
+                    Do(() => { Teleport(q.ax, q.az, 0, .3f, 9); Clock.tod = .3f; FreeCam(q.ax, 2.2f, q.az, q.ax + q.dx * 20 + q.nx * 5, 5f, q.az + q.dz * 20 + q.nz * 5); }, .3f); Ready(); Shot("n_" + nm.Replace(' ', '_'), .2f);
+                }
+                foreach (var (n, x, z, h, tx, tz) in new[] { ("o_siluet", 300f, 60f, 70f, 480f, -130f), ("o_kus", -120f, -60f, 120f, 40f, 90f), ("o_docklands", 820f, 560f, 60f, 980f, 660f) }.Where(_ => half == 1))
+                { Do(() => { Teleport(x, z, 0, .3f, 9); Clock.tod = .3f; FreeCam(x, h, z, tx, 10, tz); }, .3f); Ready(); Shot(n, .15f); }
+                Do(() => { Log($"MIMARI yakın cephe son {ChunkManager.DetMs:F1} ms, {ChunkManager.DetN} kurulum"); Rig.enabled = true; });
                 return;
             }
             if (scen == "esya" || scen == "esyafoto")
