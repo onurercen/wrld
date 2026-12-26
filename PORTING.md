@@ -56,7 +56,10 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
      Walthamstow Stadium, Croydon Airport, BBC Television Centre, Chiswick House, Twickenham, Hampton Court. EXTRAS'ta STAY: blok uygun değilse taşınmaz, atlanır. Ön cephe açık sokağa döner (LandmarkFront). Test: ek2 (gündüz, önden ve tepeden), ek2yol (çarpışma/geometri uyumu, yürüme, sürüş), ek2perf.
      Ağaç çarpışması: bloklardaki ağaçlar SolidTree ile dikilir (gövdede ±0,4 m kutu; istasyon kesiğinde dikilmez). Test: agaccarp (bütün şehirdeki gövdeler + simge bloklarında yürüme/çarpma).
      Merdivenler: Col.step = üstüne çıkılabilen yüzey (yaya için ≤ 0,5 m basamak zemin, daha yükseği duvar; araba/kamera için hep katı); ChunkManager.StepFloor zemini verir, R4.Step çizer + kaydeder.
-     Portico (IWM, Kenwood, Chiswick), UCL, Senate House, Queen's Tower, Neasden (pişirilmiş kaide çarpışması atlanır, NeasdenSteps kurar). Test: merdiven.
+     Portico (IWM, Kenwood, Chiswick), UCL, Senate House, Queen's Tower, Neasden (pişirilmiş kaide çarpışması atlanır, NeasdenSteps kurar), British Museum (BritishSteps; ChunkManager.BakedStep listesi). Test: merdiven.
+     Girilebilen müzeler (Unity'ye özel, 2026-12-26): British Museum, Natural History Museum, Imperial War Museum, Horniman, Kenwood, Chiswick House, UCL.
+     ChunkManager.Museums.cs: MusDoors kapı listesi, BuildMuseum girişte iç mekânı MUS_Y = -170'te kurar (katman UL), çıkışta DropMuseum siler. ms = "mus", Metro.ENV_MUS.
+     Çarpışma Museum.cols (yükseklikler yerel, Col.step çalışır), eserler Mu.Ex, gezen ziyaretçiler Mu.Loop. Yeni müze: MusDoors'a satır + In... kurucusu. Test: muze (-muze id1,id2).
    - Ek (Unity'ye özel): ChunkManager.Extra.cs — boş kenar bölgelerde 5 yeni simge yapı (Abbey Mills, Olympia, Hoover Building, Wimbledon Windmill, Shooters Hill Water Tower). Test: -asfaltShot <klasör> ek.
 7. ✅ Ekonomi ve arayüz: taksi görevleri, para, galeri/atölye/butik/emlak, HUD, mini harita, M haritası, duraklatma menüsü, kayıt.
    - ✅ Duraklatma ve ayarlar (Game/PauseMenu.cs; JS: #pause, openPause/closePause, applySettings, #reset): Esc/P — önce açık dükkan
@@ -367,3 +370,20 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
 - `World/ChunkManager.Imperial.cs`: Royal Albert Hall (-10,1) ile Natural History Museum (-9,2) arasındaki aday bloklardan (`IMPERIAL_AT`) ilk uygun olana kurulur. Uygunluk: sıradan blok, dükkânsız, istasyon kesiksiz, başka simge yok. Şu an blok (-10,2) seçiliyor.
 - Queen's Tower (~89 m): taş gövde, köşe payeleri, kat silmeleri, kemerli çan katı, köşe kuleleri, bakır kubbe ve fener. Queen's Lawn (çim, yollar, ağaçlar, banklar). Arkada Sherfield Building (beton ve cam, pilotili). Doğuda camlı, beyaz kanatlı ana giriş ve IMPERIAL tabelası. Haritada "Imperial College London" etiketi var.
 - `RegisterExtras` → `RegisterImperial`, `BuildExtra` → `ImperialExtra`. Rng kullanılmaz. Test: `-asfaltShot <dir> imperial`.
+
+### Kıvrımlı caddeler (Unity'ye özel, 2026-12-26)
+- Çapraz cadde ve ara sokakların 247'si (264 düz caddeden) gerçek Londra sokaklarının kıvrımıyla büküldü; 17'si engel yüzünden düz kaldı. 64 m'lik ızgara sokakları, otobüs/tramvay hatları ve simge yapılar yerinde.
+- Kaynak: OpenStreetMap (© OpenStreetMap katkıcıları, ODbL; oyun yayımlanırsa atıf gerekir). Biçimler `Tools/london_shapes.json`, üreteç `Tools/curve_avenues.js`. Aynı adlı ana cadde önce kendi gerçek eğrisini dener, ara sokaklar Londra'dan parçalar alır. Sapma sokak boyunun %7–13'üne ölçeklenir, en çok 30 m.
+- **bake_city.js caddeleri yeniden düz yazar.** Ardından: düz veriyle `-asfaltShot <klasör> kivrimveri` (engeller.json), sonra `node Tools/curve_avenues.js bend <düz CityData> <klasör>/engeller.json Assets/Resources/CityData.json`.
+- Uçlar, başka caddenin bağlandığı düğümler ve tek kollu düğümler sabit. İstasyon, simge yapı, park, dükkan, ray, göbek, su ve durak alanlarına girilmez.
+- Kurulum: `AveBlock` cadde uzaklığını `SegField` ile hesaplar (blok başına ~20 parça); caddenin kesmediği blok düz kareyle kurulur. Bordür `WalkMask.Edge` ile hücre basamağı olmadan çizilir.
+- Test: `-asfaltShot <klasör> kivrim` (asfalta düşen engel, kurulum süresi, görüntüler). Düz halde de 3 engelli nokta vardı, sayı değişmedi.
+
+### Sokak düzeyi yenilemesi (Unity'ye özel, 2026-12-26)
+- **Zemin** (`CityGround.shader`): asfaltta agrega kabartması, dikdörtgen kazı yamaları ve zift derzi, çatlak, yağ lekesi, tekerlek izi, sıyırma açısında gök yansıması; kaldırımda şaşırtmalı 90×60 cm taş (kırık/değiştirilmiş taş, sakız, yosunlu derz); boyada aşınma. `uv.y` işaretleri: 3000 granit bordür, 4000 hissedilir zemin, 5000 kirli oluk (`Geo.KerbQuad`, `KerbPiece`). Mesh'lerde teğet olmadığından kabartma ışık fonksiyonuna `Bump` ile girer. `_Mode` 2 = şerit işaretleri.
+- **Eşya** (`CityProp.shader`, köşe alfası = yüzey türü): modeller `ChunkManager.StreetProps.cs`, yol kenarı ve park cepleri `ChunkManager.Kerb.cs`, kaldırım yuvaları `ChunkManager.Street.cs`. Blok başına üç mesh: `esya`, `ufak esya` (125 m'den sonra çizilmez), `yazi` (90 m; `SignAtlas` harf dokusu). Yerleşim `Geo.TH` ile konumdan türer, blok `Rng`'si tüketilmez. Marka ve ızgara sokağı adları uydurma; caddeler kendi adını taşır.
+- **İşaretler** (`ChunkManager.Marks.cs`): sarı orta çizgi yerine kesik beyaz; bordürde çift sarı; `Signalled` kavşakta noktalı geçit + dur çizgisi, ötekinde zebra + zikzak + Belisha küresi. Trafik sağdan akmaya devam eder.
+- **Park etmiş arabalar** durağan geometridir (`Col.car`), `Cars.all`'da değildir: trafik onlar için durmaz, oyuncu çarpar, binilemez. `BayOn`/`AveBay` hat güzergahı, durak, istasyon girişi, viyadük, köprü, dükkân ve kavşak yakınına cep koymaz.
+- **Trafik ışıkları** sürekli sarı yanar: yapay zekâ ışığa uymuyor, kırmızıda geçen araba görünmesin diye faz döngüsü yok.
+- Eşya konurken boş kalması gereken yaya çizgisi: blok kenarından 1,5 m içeride (`Peds.PE`).
+- Test: `-asfaltShot <klasör> esya` (bütün şehirde şerit, otobüs hattı, yaya çizgisi üstünde çarpışma kutusu; kurulum süresi), `esyafoto` (gündüz/gece görüntüler). `kivrim` yol kenarındaki park etmiş arabaları engel saymaz.

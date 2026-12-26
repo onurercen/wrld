@@ -46,6 +46,22 @@ namespace AsfaltSehir
             if (rig) rig.yaw = -Mathf.PI / 2;
         }
 
+        // ---------- müzeler (Unity'ye özel; ChunkManager.Museums.cs) ----------
+        public ChunkManager.Museum museum;
+        void EnterMuseum(ChunkManager.MusDoor d)
+        {
+            museum = ChunkManager.BuildMuseum(d); ms = "mus"; sit = null;
+            var p = museum.P(0, museum.V - 4.2f); x = p.x; z = p.y; y = ChunkManager.MUS_Y + ChunkManager.MF; vy = 0; ground = true; face = Mathf.Atan2(-d.fx, -d.fz);
+            if (rig) { rig.yaw = Mathf.Atan2(d.fx, d.fz); rig.pitch = .14f; }
+            Hud.Toast(d.name + " · hoş geldin, giriş ücretsiz");
+        }
+        void ExitMuseum()
+        {
+            var d = museum.door; ChunkManager.DropMuseum(museum); museum = null; ms = "none"; Hud.Toast(null);
+            var p = d.At; x = p.x; z = p.y; y = d.y; vy = 0; ground = true; face = Mathf.Atan2(d.fx, d.fz);
+            if (rig) { rig.yaw = face + Mathf.PI; rig.pitch = .3f; }
+        }
+
         // ---------- oturma (bar taburesi, sinema koltuğu) ----------
         void SitBar(Interiors.Seat S)
         {
@@ -156,6 +172,12 @@ namespace AsfaltSehir
                 if (s != null) return new Act { text = "E  koltuğa otur" + (F != null ? " · film başlasın" : ""), fn = () => SitBar(s) };
                 return new Act { text = F != null ? $"Biletin var · {F.name} · Salon 1'e geç, boş bir koltuğa otur" : "West Norwood Picturehouse · bilet için büfeye git" };
             }
+            if (ms == "mus" && museum != null)
+            {
+                if (museum.AtExit(x, z)) return new Act { text = "E  dışarı çık", fn = ExitMuseum };
+                var e = museum.Near(x, z); if (e != null) return new Act { text = "E  incele · " + e.name, fn = () => Hud.Toast(e.name + ": " + e.info, 8) };
+                return new Act { text = museum.door.name + " · eserlere yaklaş" };
+            }
             if (ms == "home")
             {
                 var Hm = Interiors.Home;
@@ -181,6 +203,7 @@ namespace AsfaltSehir
                 var S = NearStop(); if (S != null) return new Act { text = $"Otobüs durağı · {S.name} · {StopEta(S)}" };
             }
             var bs = Interiors.NearBarSeat(x, z); if (bs != null) return new Act { text = "E  otur · " + bs.bar, fn = () => SitBar(bs) };
+            var md = ChunkManager.NearMuseum(x, y, z); if (md != null) return new Act { text = "E  " + md.name + " · içeri gir", fn = () => EnterMuseum(md) };
             var Cd = Interiors.Cine.door; if (Hypot(x - Cd.x, z - Cd.z) < 3.6f) return new Act { text = "E  West Norwood Picturehouse · içeri gir", fn = EnterCine };
             var Hd = Interiors.Home.door; if (Hypot(x - Hd.x, z - Hd.z) < 2.6f) return new Act { text = "E  Unterschlupf · evine gir", fn = EnterHome };
             return null;

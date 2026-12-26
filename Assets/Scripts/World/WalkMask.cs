@@ -13,7 +13,7 @@ namespace AsfaltSehir
     public sealed class WalkMask
     {
         public const float CELL = .5f, R = 1f, MINA = 12;
-        readonly float x0, z0; readonly int n; readonly bool[] keep; readonly bool[] road;
+        readonly float x0, z0; readonly int n; readonly bool[] keep, inside; readonly bool[] road;
         public int Islands { get; private set; }      // atılan küçük parça sayısı
         public float Trimmed { get; private set; }    // açmayla atılan alan (m², adacıklar hariç)
         /// <summary>Atılan bölgeler (merkez, m²): yalnız test senaryosu için (AutoShot "kavis").</summary>
@@ -26,6 +26,7 @@ namespace AsfaltSehir
             this.road = road ?? new[] { true, true, true, true }; this.x0 = x0; this.z0 = z0; n = Mathf.Max(1, Mathf.CeilToInt(w / CELL)); int N = n * n;
             var ins = new bool[N];
             for (int b = 0; b < n; b++) for (int a = 0; a < n; a++) ins[b * n + a] = pred(x0 + (a + .5f) * CELL, z0 + (b + .5f) * CELL);
+            inside = ins;
             // 1) içerideki her hücrenin dışarıya (yol/su/kare dışı) uzaklığı; 2) iç çekirdek = uzaklık ≥ R
             var dOut = Dist(i => !ins[i], true);
             // 3) çekirdeğe uzaklık ≤ R olan iç hücreler kalır (açma = aşındır + genişlet)
@@ -69,7 +70,7 @@ namespace AsfaltSehir
             const float INF = 1e6f, D1 = CELL, D2 = CELL * 1.41421f;
             var d = new float[n * n];
             for (int i = 0; i < d.Length; i++) d[i] = src(i) ? 0 : INF;
-            float Get(int a, int b) => a < 0 || b < 0 || a >= n || b >= n ? (edgeSrc && Road(a, b) ? -CELL / 2 : INF) : d[b * n + a];
+            float Get(int a, int b) => (uint)a < (uint)n && (uint)b < (uint)n ? d[b * n + a] : edgeSrc && Road(a, b) ? -CELL / 2 : INF;
             for (int b = 0; b < n; b++) for (int a = 0; a < n; a++)
                 {
                     int i = b * n + a; if (d[i] == 0) continue;
@@ -96,6 +97,17 @@ namespace AsfaltSehir
         {
             if (!Cell(x, z)) return false;
             return m <= 0 || (Cell(x + m, z) && Cell(x - m, z) && Cell(x, z + m) && Cell(x, z - m));
+        }
+
+        /// <summary>Döşeme sınırı için: maskedeki hücre ya da ona komşu, koşul dışı (yol/su) hücre. Asıl kenarı koşul verdiğinden bordür
+        /// hücre basamağı değil düzgün eğri olur; atılan kama ve adacıklar yine dışarıda kalır.</summary>
+        public bool Edge(float x, float z)
+        {
+            int a = Mathf.Clamp(Mathf.FloorToInt((x - x0) / CELL), 0, n - 1), b = Mathf.Clamp(Mathf.FloorToInt((z - z0) / CELL), 0, n - 1), i = b * n + a;
+            if (keep[i]) return true;
+            if (inside[i]) return false;
+            for (int v = Mathf.Max(0, b - 1); v <= Mathf.Min(n - 1, b + 1); v++) for (int u = Mathf.Max(0, a - 1); u <= Mathf.Min(n - 1, a + 1); u++) if (keep[v * n + u]) return true;
+            return false;
         }
 
         bool Cell(float x, float z)

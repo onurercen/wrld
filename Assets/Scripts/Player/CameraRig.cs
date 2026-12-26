@@ -44,8 +44,8 @@ namespace AsfaltSehir
             string ms = pl.ms;
             if (Metro.I)
             {
-                int env = ms == "none" || pl.OverNow ? Metro.ENV_STREET : ms == "home" ? Metro.ENV_HOME : ms == "cine" ? Metro.ENV_CINE : Metro.ENV_UG;
-                float amb = ms == "cine" ? (Cinema.Showing && pl.x < Interiors.Cine.fx ? .3f : .7f) : ms == "home" ? .75f : 1;
+                int env = ms == "none" || pl.OverNow ? Metro.ENV_STREET : ms == "home" ? Metro.ENV_HOME : ms == "cine" ? Metro.ENV_CINE : ms == "mus" ? Metro.ENV_MUS : Metro.ENV_UG;
+                float amb = ms == "cine" ? (Cinema.Showing && pl.x < Interiors.Cine.fx ? .3f : .7f) : ms == "home" ? .75f : ms == "mus" ? .8f : 1;
                 Metro.I.ApplyEnv(cam, env, amb);
             }
             Vector3 U(Vector3 v) => new Vector3(v.x, v.y, -v.z);
@@ -85,12 +85,13 @@ namespace AsfaltSehir
             float cp = Mathf.Cos(pitch), dx = Mathf.Sin(yaw) * cp, dy = Mathf.Sin(pitch), dz = Mathf.Cos(yaw) * cp;
             float L = dd;
             bool inSB = ms == "none" && !pl.inCar && Interiors.InBar(tx, tz);   // kemer altı barın içinde (JS: inSB; istasyon binaları TODO)
-            var cols = ms == "none" ? ChunkManager.I.NearCols(tx, tz) : ms == "cine" ? Interiors.cineWalls : NoCols;
-            for (int s = 1; s <= 24 && (ms == "none" || ms == "cine"); s++)
+            bool mus = ms == "mus" && pl.museum != null; float cy = mus ? ChunkManager.MUS_Y : 0;   // müzede çarpışma yükseklikleri yerel
+            var cols = mus ? pl.museum.cols : ms == "none" ? ChunkManager.I.NearCols(tx, tz) : ms == "cine" ? Interiors.cineWalls : NoCols;
+            for (int s = 1; s <= 24 && (ms == "none" || ms == "cine" || mus); s++)
             {
                 float t = dd * s / 24, x = tx + dx * t, y = ty + dy * t, z = tz + dz * t;
                 bool hit = false;
-                foreach (var c in cols) if (y < c.h + .5f && c.Contains(x, z, .4f)) { hit = true; break; }
+                foreach (var c in cols) if (y - cy < c.h + (mus ? .2f : .5f) && c.Contains(x, z, mus ? .25f : .4f)) { hit = true; break; }
                 // otobüs gövdesi de kamerayı durdursun (JS'de yoktu: otobüsten inince kamera otobüsün öbür yanına geçiyordu)
                 if (!hit && ms == "none" && y < 4.9f)
                     foreach (var b in Traffic.buses)
@@ -105,11 +106,16 @@ namespace AsfaltSehir
                             float bs = Mathf.Sin(c.h), bk = Mathf.Cos(c.h), ex = x - c.x, ez = z - c.z;
                             if (Mathf.Abs(ex * bs + ez * bk) < 5.7f && Mathf.Abs(ex * bk - ez * bs) < 1.6f) { hit = true; break; }
                         }
-                if (hit) { L = Mathf.Max(inSB || ms == "cine" ? .5f : 1.5f, t - dd / 24); break; }
+                if (hit) { L = Mathf.Max(inSB || mus || ms == "cine" ? .5f : 1.5f, t - dd / 24); break; }
             }
             float sh = pl.shake > 0 ? (pl.shake -= dt) : 0; if (sh < 0) sh = 0;
             float px = tx + dx * L + (Random.value - .5f) * sh, py = ty + dy * L, pz = tz + dz * L + (Random.value - .5f) * sh;
             if (ms == "none") { py = Mathf.Max(.6f, py); if (inSB) py = Mathf.Min(py, 4.9f); }
+            else if (mus)
+            {   // duvara dayanınca yükseklik de kısalsın: kamera ışın üzerinde kalsın, tepeden bakmasın
+                float w0 = Mathf.Sqrt((px - tx) * (px - tx) + (pz - tz) * (pz - tz)); pl.museum.Clamp(ref px, ref pz, .35f);
+                float w1 = Mathf.Sqrt((px - tx) * (px - tx) + (pz - tz) * (pz - tz)); if (w0 > .01f) py = ty + (py - ty) * w1 / w0;
+                py = Mathf.Clamp(py, cy + .6f, cy + pl.museum.H - .9f); }
             else if (ms == "cine")
             {
                 var C = Interiors.Cine;

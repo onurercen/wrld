@@ -78,7 +78,7 @@ namespace AsfaltSehir
 
         // ---------- Neasden Tapınağı'nın merdiveni ----------
         static readonly (int, int) NEASDEN = (-17, -15);
-        /// <summary>Tapınak pişirilmiş (Landmarks); kaidesinin çarpışması orada atlanır (NeasdenBase), burada basamak olarak kurulur.
+        /// <summary>Tapınak pişirilmiş (Landmarks); kaidesinin çarpışması orada atlanır (BakedStep), burada basamak olarak kurulur.
         /// Pişirilmiş kademeler 0,55-1,1 m yüksek olduğundan aralarına ek basamaklar çizilir.</summary>
         static void NeasdenSteps(Ctx x)
         {
@@ -88,7 +88,19 @@ namespace AsfaltSehir
             R.Step(x, -6, 18, 6, 18.5f, 1.1f, c); R.Step(x, -6, 20, 6, 20.5f, .52f, c);
             for (int k = -6; k <= 6; k++) R.Post(x, k * 2, 11.6f, .4f, 11);
         }
-        public static bool NeasdenBase(float x0, float z1) => Mathf.Abs(x0 + 1076) < .1f && Mathf.Abs(z1 + 914) < .1f || Mathf.Abs(x0 + 1064) < .1f && Mathf.Abs(z1 + 910) < .1f;
+        /// <summary>British Museum: pişirilmiş iki yüksek kademenin arasına ek basamaklar; kaide ve ön sütunlar.</summary>
+        static readonly (int, int) BRITISH = (0, -6);
+        static void BritishSteps(Ctx x)
+        {
+            var R = new R4 { cx = 32, cz = -352, fx = 0, fz = 1 }; var c = C("#d9d1bc");
+            R.StepCol(x, -20, 12, 20, 16.5f, 1.5f); R.StepCol(x, -9, 16.5f, 9, 19.5f, 1.5f); R.StepCol(x, -8, 19.5f, 8, 21.4f, .85f);
+            R.Step(x, -8, 19.5f, 8, 20.1f, 1.18f, c); R.Step(x, -8, 21.4f, 8, 21.95f, .55f, c);
+            R.Box(x.S, -1.6f, 1.5f, 12, 1.6f, 6.6f, 12.06f, c); R.Box(x.S, -1.2f, 1.5f, 12, 1.2f, 6.2f, 12.12f, C("#2e2a26"));   // kapı
+            for (float u = -8; u <= 8; u += 2.3f) R.Post(x, u, 18.7f, .6f, 13.5f); for (float u = -19; u <= 19; u += 2.5f) if (Mathf.Abs(u) > 9) R.Post(x, u, 15.5f, .55f, 13.5f);
+        }
+        /// <summary>Çarpışması blokla (basamaklı) kurulan pişirilmiş kaideler: Neasden, British Museum.</summary>
+        static readonly Vector2[] BAKED_STEPS = { new Vector2(-1076, -914), new Vector2(-1064, -910), new Vector2(12, -335.5f), new Vector2(23, -332.5f) };
+        public static bool BakedStep(float x0, float z1) { foreach (var b in BAKED_STEPS) if (Mathf.Abs(x0 - b.x) < .1f && Mathf.Abs(z1 - b.y) < .1f) return true; return false; }
 
         // ---------- Barbican: üç brütalist kule, teras blokları, göl ----------
         static void Barbican(Ctx x, R4 R)

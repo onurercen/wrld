@@ -133,9 +133,9 @@ namespace AsfaltSehir
         {
             public int i, j; public Rng r; public List<Col> cols;
             // blok kurulumunda yeniden kullanılan Geo'lar (Build eşzamanlı, iç içe çağrılmaz; ToObject mesh'e kopyalar)
-            static readonly Geo[] pool = new Geo[6];
+            static readonly Geo[] pool = new Geo[9];
             static Geo P(int k) => (pool[k] ??= new Geo()).Clear();
-            public Geo road = P(0), S = P(1), W = P(2), T = P(3), bulb = P(4), mk = P(5);
+            public Geo road = P(0), S = P(1), W = P(2), T = P(3), bulb = P(4), mk = P(5), pr = P(6), tx = P(7), pd = P(8);   // pr/pd: iri/ufak sokak eşyası, tx: yazılar (ChunkManager.StreetProps.cs)
             public float x0, z0, w, ax, az, A;
             public Transform go;
             public List<Vector3> lamps;
@@ -151,6 +151,8 @@ namespace AsfaltSehir
         static string[] Pal(float d) => d > .62f ? PAL_DOWN : d > .42f ? PAL_MID : PAL_RES;
         static Color Mul(Color c, float k) { var o = c * k; o.a = 1; return o; }
 
+        /// <summary>Son blok kurulumunun süresi (test).</summary>
+        public static double BuildMs;
         void Build(int i, int j)
         {
             using var _perf = Perf.Build.Auto();
@@ -171,7 +173,7 @@ namespace AsfaltSehir
             MarkTicks += sw.ElapsedTicks - tm0; MarkN++;
             long t1 = sw.ElapsedMilliseconds;
             Geo.Cuts = Metro.CutsAt(i, j);   // istasyon binası / Overground merdiveni alanı (JS: CUTS)
-            try { BuildBlock(x, info, ch); if ((i, j) == NEASDEN) NeasdenSteps(x); PedAveLayer(x); if (Geo.Cuts != null) ClipCols(ch.cols); }   // PedAveLayer: Unity'ye özel yaya caddeleri
+            try { BuildBlock(x, info, ch); if ((i, j) == NEASDEN) NeasdenSteps(x); if ((i, j) == BRITISH) BritishSteps(x); MuseumSigns(x); PedAveLayer(x); if (Geo.Cuts != null) ClipCols(ch.cols); }   // PedAveLayer: Unity'ye özel yaya caddeleri
             finally { Geo.Cuts = null; }
             long t2 = sw.ElapsedMilliseconds;
             if (LogSlow && t2 > 15) Debug.Log($"[AsfaltSehir] yavaş blok {i},{j} {info.kind}{(info.shore ? "/kıyı" : "")}: bilgi {t0} ms, yol {t1 - t0} ms, içerik {t2 - t1} ms");
@@ -183,6 +185,10 @@ namespace AsfaltSehir
             x.W.ToObject("duvar", p, CityAssets.Wall);
             x.T.ToObjectLod("agac", p, CityAssets.Tree);
             x.bulb.ToObject("lamba", p, CityAssets.Bulb, false);
+            x.pr.ToObject("esya", p, CityAssets.Prop);
+            x.pd.ToObjectNear("ufak esya", p, CityAssets.Prop, 125);
+            x.tx.ToObjectNear("yazi", p, CityAssets.Letters, 90, false);
+            BuildMs = sw.Elapsed.TotalMilliseconds;
             if (ch.shopSpot.HasValue) ShopMarker(p, ch.shopSpot.Value, Net.SHOPS[ch.shop]);
             if (LogSlow && sw.ElapsedMilliseconds > 8) Debug.Log($"[AsfaltSehir] blok {i},{j} {info.kind}: toplam {sw.ElapsedMilliseconds} ms (bilgi {t0}, yol {t1 - t0}, içerik {t2 - t1}, mesh {sw.ElapsedMilliseconds - t2})");
         }
@@ -365,9 +371,7 @@ namespace AsfaltSehir
             foreach (var p in pts)
             {
                 if (Geo.Cuts != null && Geo.CutPt(p.x, p.z, .8f)) continue;
-                x.S.Cyl(p.x, p.y, p.z, .14f, 6.5f, .14f, cPole, 6, .1f / .14f);
-                x.bulb.Ball(p.x, p.y + 6.6f, p.z, .38f, cLamp);
-                x.lamps?.Add(new Vector3(p.x, p.y + 6.6f, p.z));
+                LampPost(x, p, District(x.i, x.j) > .62f);   // Unity'ye özel: ChunkManager.StreetProps.cs
             }
         }
 
@@ -388,6 +392,31 @@ namespace AsfaltSehir
             return m;
         }
 
+        /// <summary>Blok karesinde caddeye uzaklık (kıvrımlı caddede blok başına ~20 parça var; hepsini her örnekte gezmek kurulumu 5 kat
+        /// uzatıyordu). Kare SC'lik hücrelere bölünür, hücre yalnız FAR'dan yakın olabilecek parçaları tutar: FAR'dan küçük uzaklıklar
+        /// tam, gerisi FAR ya da daha büyük bir değer. Eşikler (en çok RW+SW+0,3) FAR'ın altında olduğundan sonuç değişmez.</summary>
+        sealed class SegField
+        {
+            const float SC = 6.4f, FAR = 14; const int N = 10;   // 64 m: blok + yol
+            readonly float ox, oz; readonly List<Net.Seg> all; readonly Net.Seg[][] cell = new Net.Seg[N * N][];
+            static readonly List<Net.Seg> tmp = new List<Net.Seg>();
+            public SegField(int i, int j, List<Net.Seg> segs) { ox = i * B; oz = j * B; all = segs; }
+            public float D(float px, float pz)
+            {
+                int a = Mathf.FloorToInt((px - ox) / SC), b = Mathf.FloorToInt((pz - oz) / SC);
+                if (a < 0 || b < 0 || a >= N || b >= N) return MinSegD(all, px, pz);
+                var c = cell[b * N + a];
+                if (c == null)
+                {
+                    tmp.Clear(); float cx = ox + (a + .5f) * SC, cz = oz + (b + .5f) * SC;
+                    foreach (var g in all) if (Net.SegDist(cx, cz, g) < FAR + SC * .7072f + .01f) tmp.Add(g);
+                    cell[b * N + a] = c = tmp.ToArray();
+                }
+                float m = 99; for (int k = 0; k < c.Length; k++) { float d = Net.SegDist(px, pz, c[k]); if (d < m) m = d; }
+                return m;
+            }
+        }
+
         static List<Vector3> AveBlock(Ctx x, float d, Dictionary<Net.Seg, float> segMap, bool shore)
         {
             float x0 = x.x0, z0 = x.z0, w = x.w, ax = x.ax, az = x.az, A = x.A;
@@ -403,18 +432,20 @@ namespace AsfaltSehir
                     }
                 pcs = np;
             }
-            var Mk = x.S; var placed = new List<Col>(); var pal = Pal(d);
-            if (shore || segs.Any(g => Net.AVE[g.k].curvy))
+            var placed = new List<Col>(); var pal = Pal(d);
+            var field = new SegField(x.i, x.j, segs); var cutSegs = segs.Where(g => !g.ped).ToList();
+            var cutField = cutSegs.Count == segs.Count ? field : new SegField(x.i, x.j, cutSegs);
+            bool dry = !shore && RiverD(x0 + w / 2, z0 + w / 2) > HWR + B && DockD(x0 + w / 2, z0 + w / 2) > B;   // blokta su yok
+            if (shore || cut.Any(g => Net.AVE[g.k].curvy))   // kıvrımlı cadde bloğu kesmiyorsa düz kare yeter
             {   // kavisli cadde / kıyı: koşul örneklenir; WalkMask dar kamaları ve adacıkları ayıklar (Unity'ye özel)
-                System.Func<float, float, bool> walk = (px, pz) => WetD(px, pz) >= 0 && MinSegD(segs, px, pz) >= RW;
+                System.Func<float, float, bool> walk = (px, pz) => (dry || WetD(px, pz) >= 0) && field.D(px, pz) >= RW;
                 // maske yaya caddelerini kesici saymaz: promenadın yanındaki şerit ince ama boş değil (PedAveLayer döşer)
-                var cutSegs = segs.Where(g => !g.ped).ToList();
-                var mask = new WalkMask(x0, z0, w, (px, pz) => WetD(px, pz) >= 0 && MinSegD(cutSegs, px, pz) >= RW, RoadSides(x.i, x.j)); aveMask = mask;
+                var mask = new WalkMask(x0, z0, w, (px, pz) => (dry || WetD(px, pz) >= 0) && cutField.D(px, pz) >= RW, RoadSides(x.i, x.j)); aveMask = mask;
                 // satır aralığı ,5 m (JS 1 m): kavisli kenar daha az köşeli
-                x.S.SlabPred(x0, z0, x0 + w, z0 + w, 0, .25f, cWalk, (px, pz) => walk(px, pz) && mask.Keep(px, pz), 0, null, .5f);
+                x.S.SlabPred(x0, z0, x0 + w, z0 + w, 0, .25f, cWalk, (px, pz) => walk(px, pz) && mask.Edge(px, pz), 0, null, .5f);
             }
             else { pcs = TidyPieces(pcs); aveKeep = pcs; foreach (var p in pcs) x.S.Slab(p, 0, .25f, cWalk); }
-            bool Clear(float px, float pz, float m) => MinSegD(segs, px, pz) > m && WetD(px, pz) > 10.5f;
+            bool Clear(float px, float pz, float m) => field.D(px, pz) > m && (dry || WetD(px, pz) > 10.5f);
             bool InA(float px, float pz) => px >= ax - .01f && px <= ax + A + .01f && pz >= az - .01f && pz <= az + A + .01f;
             bool TryB(float cx, float cz, float bw, float bd, float a, float h)
             {
@@ -443,12 +474,13 @@ namespace AsfaltSehir
                 float t0 = Mathf.Max(0, ts.Min() - 2), t1 = Mathf.Min(g.len, ts.Max() + 2);
                 if (!semi) foreach (float sd in new[] { -1f, 1f })
                 {
-                    float t = t0;
+                    float t = t0; bool shops = !g.ped && Geo.TH(g.k * 16, x.i * 64 + x.j * 8 + sd, 472) < (d > .42f ? .75f : .35f);   // çarşı caddesi
                     while (t < t1)
                     {
                         float f = 7 + x.R() * 6, dp = (d > .62f ? 13 : 10) + x.R() * 4, h = Hgt(x, d);
                         bool At(float ff) { float off = RW + SW + .6f + dp / 2; return TryB(g.ax + g.dx * (t + ff / 2) + g.nx * sd * off, g.az + g.dz * (t + ff / 2) + g.nz * sd * off, ff, dp, ang, h); }
-                        if (At(f)) t += f + .15f; else if (At(f * .55f)) t += f * .55f + .15f; else t += 1.5f;
+                        void Shops(float ff) { if (shops) ShopRow(x, new Fr(g.ax + g.dx * t + g.nx * sd * (RW + SW + .6f), g.az + g.dz * t + g.nz * sd * (RW + SW + .6f), g.dx, g.dz, g.nx * sd, g.nz * sd), ff); }
+                        if (At(f)) { Shops(f); t += f + .15f; } else if (At(f * .55f)) { Shops(f * .55f); t += f * .55f + .15f; } else t += 1.5f;
                     }
                 }
                 if (segMap[g] < RW)
@@ -502,11 +534,13 @@ namespace AsfaltSehir
                 for (float t = 1.5f; t < g.len; t += 6)
                 {
                     float px = g.ax + g.dx * t, pz = g.az + g.dz * t;
-                    if (px > x0 + 1.6f && px < x0 + w - 1.6f && pz > z0 + 1.6f && pz < z0 + w - 1.6f) Mk.OBox(px, pz, 3, .22f, ang, .005f, .035f, cMark);
+                    if (px > x0 + 1.6f && px < x0 + w - 1.6f && pz > z0 + 1.6f && pz < z0 + w - 1.6f) x.mk.OBox(px, pz, 3, .14f, ang, .002f, MY, cWht);   // zemin mesh'indeyken kaldırım taşı sanılıp derz çiziliyordu
                 }
             }
             if (aveKeep != null || aveMask != null) tr.RemoveAll(p => !OnWalk(p.x, p.z, .6f));
             Trees(x, tr);
+            AveKerb(x, segs, field, lamps, tr, placed);   // bordür, park edenler, cadde eşyası (ChunkManager.Kerb.cs); Rng tüketmez
+            SidewalkDetail(x, true);
             return lamps;
         }
 
@@ -649,11 +683,11 @@ namespace AsfaltSehir
         {
             float RI = Net.RI, RO = Net.RO; var g = x.S;
             g.Ring(R.x, .012f, R.z, RI, RO, cRbRoad);
-            g.Ring(R.x, .02f, R.z, RO - .6f, RO - .38f, cMark); g.Ring(R.x, .02f, R.z, RI + .3f, RI + .5f, cMark, 48);
+            x.mk.Ring(R.x, .02f, R.z, RO - .6f, RO - .48f, cWht); x.mk.Ring(R.x, .02f, R.z, RI + .3f, RI + .42f, cWht, 48);
             float rl = (RI + RO) / 2;
-            for (int n = 0; n < 28; n++) { float a = n / 28f * 6.283f; g.OBox(R.x + Mathf.Cos(a) * rl, R.z + Mathf.Sin(a) * rl, 2, .2f, Mathf.Atan2(-Mathf.Cos(a), -Mathf.Sin(a)), .005f, .03f, cMark); }
+            for (int n = 0; n < 28; n++) { float a = n / 28f * 6.283f; x.mk.OBox(R.x + Mathf.Cos(a) * rl, R.z + Mathf.Sin(a) * rl, 2, .2f, Mathf.Atan2(-Mathf.Cos(a), -Mathf.Sin(a)), .005f, .03f, cWht); }
             foreach (var (ux, uz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
-                for (float t = -RW + .8f; t < RW - .4f; t += 1.3f) { float px = -uz, pz = ux; g.OBox(R.x + ux * (RO + .4f) + px * t, R.z + uz * (RO + .4f) + pz * t, .7f, .35f, Mathf.Atan2(-pz, px), .005f, .03f, cMark); }
+                for (float t = -RW + .8f; t < RW - .4f; t += 1.3f) { float px = -uz, pz = ux; x.mk.OBox(R.x + ux * (RO + .4f) + px * t, R.z + uz * (RO + .4f) + pz * t, .7f, .35f, Mathf.Atan2(-pz, px), .005f, .03f, cWht); }
             g.Cyl(R.x, 0, R.z, RI, .5f, RI, cStone, 16); g.Cyl(R.x, .495f, R.z, RI - .45f, .05f, RI - .45f, cGrass, 16);
             x.cols.Add(Col.Circle(R.x, R.z, RI, .5f));
             Color stone = cStone, bronze = C(0x5a4a32), gold = C(0xd4af37), marble = C(0xf4f1ea), portland = C(0xe0d8c2), elgry = C(0x8f9196), ivory = C(0xf3ecd9),
@@ -850,8 +884,9 @@ namespace AsfaltSehir
             var sg = new HashSet<Net.Seg>();
             var m1 = Net.AveIn(bA.Item1, bA.Item2); if (m1 != null) sg.UnionWith(m1.Keys);
             var m2 = Net.AveIn(bB.Item1, bB.Item2); if (m2 != null) sg.UnionWith(m2.Keys);
-            var corners = new[] { new Vector2(px0, pz0), new Vector2(px1, pz0), new Vector2(px0, pz1), new Vector2(px1, pz1) };
-            if (sg.Any(g => corners.Any(c => Net.SegDist(c.x, c.y, g) < RW + 40) && Net.SegDist((px0 + px1) / 2, (pz0 + pz1) / 2, g) < RW + 40))
+            // yalnız şeride değebilecek parçalar (merkeze uzaklık - yarım köşegen)
+            float hd = Hypot(px1 - px0, pz1 - pz0) / 2; sg.RemoveWhere(g => Net.SegDist((px0 + px1) / 2, (pz0 + pz1) / 2, g) > hd + RW + SW + 1);
+            if (sg.Count > 0)
                 x.S.SlabPred(px0, pz0, px1, pz1, 0, .25f, cWalk, (px, pz) => MinSegD(sg, px, pz) >= RW);
             else x.S.Box(px0, 0, pz0, px1, .25f, pz1, cWalk);
             float L = (hz ? px1 - px0 : pz1 - pz0) - 2 * SW, s0 = (hz ? px0 : pz0) + SW, c0 = (hz ? pz0 : px0) + .4f, c1 = (hz ? pz1 : px1) - .4f, p = 0;
@@ -1032,6 +1067,10 @@ namespace AsfaltSehir
                     float wd = Mathf.Min(len - p, 6 + x.R() * 6);
                     if (len - p - wd < 5) wd = len - p;
                     if (alongX) House(x0 + p, z0, wd, bd, true); else House(x0, z0 + p, bd, wd, false);
+                    // Unity'ye özel: çarşı kenarında zemin kat dükkânı (ChunkManager.StreetProps.cs); Rng tüketmez
+                    int side = alongX ? (z0 < az + 1 ? 0 : 1) : (x0 < ax + 1 ? 2 : 3);
+                    if (RoadSides(x.i, x.j)[side] && ShopSide(x, side, d))
+                        ShopRow(x, side == 0 ? new Fr(x0 + p, z0, 1, 0, 0, 1) : side == 1 ? new Fr(x0 + p, z0 + bd, 1, 0, 0, -1) : side == 2 ? new Fr(x0, z0 + p, 0, 1, 1, 0) : new Fr(x0 + bd, z0 + p, 0, 1, -1, 0), wd);
                     p += wd;
                 }
             }
@@ -1103,6 +1142,11 @@ namespace AsfaltSehir
                     }
                     else FlatRoof(x, bx + bw / 2, bz + bd / 2, bw, bd, 0, h, col, roofC);
                     x.cols.Add(Col.AABB(bx, bz, bx + bw, bz + bd, h));
+                    var open = RoadSides(i, j);   // Unity'ye özel: kule tabanında dükkân sırası
+                    if (open[0] && L.y < az + 1 && ShopSide(x, 0, d)) ShopRow(x, new Fr(bx, bz, 1, 0, 0, 1), bw);
+                    if (open[1] && L.y + L.w > az + A - 1 && ShopSide(x, 1, d)) ShopRow(x, new Fr(bx, bz + bd, 1, 0, 0, -1), bw);
+                    if (open[2] && L.x < ax + 1 && ShopSide(x, 2, d)) ShopRow(x, new Fr(bx, bz, 0, 1, 1, 0), bd);
+                    if (open[3] && L.x + L.z > ax + A - 1 && ShopSide(x, 3, d)) ShopRow(x, new Fr(bx + bw, bz, 0, 1, -1, 0), bd);
                 }
             }
             else

@@ -92,7 +92,7 @@ namespace AsfaltSehir
             float night = DayNight.Night;
             if (rev)
             {
-                var want = pl.inCar ? AudioReverbPreset.Off : env == Metro.ENV_UG ? AudioReverbPreset.StoneCorridor : env == Metro.ENV_HOME ? AudioReverbPreset.Livingroom : env == Metro.ENV_CINE ? AudioReverbPreset.Auditorium : AudioReverbPreset.Off;
+                var want = pl.inCar ? AudioReverbPreset.Off : env == Metro.ENV_UG ? AudioReverbPreset.StoneCorridor : env == Metro.ENV_HOME ? AudioReverbPreset.Livingroom : env == Metro.ENV_CINE ? AudioReverbPreset.Auditorium : env == Metro.ENV_MUS ? AudioReverbPreset.Stoneroom : AudioReverbPreset.Off;
                 if (want != revNow) { rev.reverbPreset = want; revNow = want; }
             }
 
@@ -150,7 +150,7 @@ namespace AsfaltSehir
         static float KindPitch(CarKind K) => K.bus ? .55f : K.id == "dag" ? .78f : K.sp ? 1.18f : 1;
 
         /// <summary>Oyuncu sokakta, taş zemin yüksekliğinde mi (merdiven, peron, tribün, iç mekân hariç).</summary>
-        bool OnPave() => pl.ms == "none" && (Mathf.Abs(pl.y - .25f) < .06f && ChunkManager.OnPavement(pl.x, pl.z) || ChunkManager.StepFloor(pl.x, pl.z, pl.y, out float sy) && Mathf.Abs(pl.y - sy) < .06f);   // taş basamaklar da
+        bool OnPave() => pl.ms == "mus" || pl.ms == "none" && (Mathf.Abs(pl.y - .25f) < .06f && ChunkManager.OnPavement(pl.x, pl.z) || ChunkManager.StepFloor(pl.x, pl.z, pl.y, out float sy) && Mathf.Abs(pl.y - sy) < .06f);   // taş basamaklar da
 
         void Step(float v)
         {

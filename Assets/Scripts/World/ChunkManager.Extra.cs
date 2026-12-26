@@ -15,7 +15,7 @@ namespace AsfaltSehir
         static readonly (int, int)[] STAY = new (int, int)[0];   // yalnız kendi bloğu, taşınmaz
         public static Extra[] EXTRAS = {
             new Extra { key = "xabbeymills", name = "Abbey Mills Pumping Station", i = 20, j = 0 },
-            new Extra { key = "xolympia",    name = "Olympia London",              i = -18, j = 4 },
+            new Extra { key = "xolympia",    name = "Olympia London",              i = -18, j = 6 },
             new Extra { key = "xhoover",     name = "Hoover Building",             i = -26, j = -12 },
             new Extra { key = "xwindmill",   name = "Wimbledon Windmill",          i = -24, j = 33 },
             new Extra { key = "xwatertower", name = "Shooters Hill Water Tower",   i = 22, j = 28 },

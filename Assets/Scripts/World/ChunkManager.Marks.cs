@@ -8,8 +8,10 @@ namespace AsfaltSehir
     /// yaya geçidi, her parçada sarı orta çizgi ve beyaz kenar çizgisi vardı. Kapalı sokakların yerini alan çapraz caddelerde bu
     /// işaretler caddenin asfaltında görünüyor, düz geçen yolda kesişme yokken yaya geçidi çiziliyordu. Burada işaretler yol
     /// ağına bakarak geometri olarak çizilir:
-    ///  • sarı çift orta çizgi ve beyaz kenar çizgileri yalnız araçlara açık parçalarda; kesişme olmayan düz geçişte kesintisiz,
-    ///  • yaya geçidi yalnız gerçek kavşak kollarında (3+ kol ya da caddenin girdiği düğüm), orta çizgi geçitten önce biter,
+    ///  • kesik beyaz orta çizgi ve bordür dibinde çift sarı çizgi (park yasağı) yalnız araçlara açık parçalarda; kesişme olmayan düz
+    ///    geçişte kesintisiz; park cebi olan yanda (BayOn) sarı çizgi yerine kesik beyaz cep çizgisi,
+    ///  • yaya geçidi yalnız gerçek kavşak kollarında (3+ kol ya da caddenin girdiği düğüm): ışıklı kavşakta (Signalled) noktalı geçit +
+    ///    dur çizgisi, ötekilerde zebra + yol ver çizgisi + zikzaklar; orta çizgi geçitten önce biter,
     ///  • T/L kavşakta kapalı kolun önünde kenar çizgisi kavşak boyunca sürer,
     ///  • çapraz cadde (ızgaraya paralel olmayan) ya da göbek asfaltına, suya düşen parçalar atlanır.
     /// Ölçüler eski dokudan: kenar çizgisi eksenden 6,4–6,65 m, geçit eksenden RW+0,8 … RW+3,8 m, şerit 0,7 m / 1,4 m aralık.
@@ -19,6 +21,7 @@ namespace AsfaltSehir
     {
         const float MY = .012f, EDGE0 = 6.4f, EDGE1 = 6.65f, CW0 = RW + .8f, CW1 = RW + 3.8f;
         static readonly Color cYel = Ct.Hex(0xf1c232), cWht = Ct.Hex(0xd9d9d9);
+        const float ZZ = 8;   // zebra öncesi zikzak boyu
 
         enum NodeKind { None, Dead, Straight, Corner, Junction }
 
@@ -42,7 +45,12 @@ namespace AsfaltSehir
             for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
                 {
                     var m = Net.AveIn(i + a, j + b); if (m == null) continue;
-                    foreach (var g in m.Keys) if (!mkAve.Contains(g)) mkAve.Add(g);
+                    foreach (var g in m.Keys)
+                    {   // yalnız bu hücreye (12 m payla) 12 m'den yakın olabilecek parçalar: kıvrımlı caddede komşuluk 60+ parça tutuyor
+                        const float P = 24; float X0 = i * B - P, X1 = (i + 1) * B + P, Z0 = j * B - P, Z1 = (j + 1) * B + P;
+                        if (Mathf.Max(g.ax, g.bx) < X0 || Mathf.Min(g.ax, g.bx) > X1 || Mathf.Max(g.az, g.bz) < Z0 || Mathf.Min(g.az, g.bz) > Z1) continue;
+                        if (!mkAve.Contains(g)) mkAve.Add(g);
+                    }
                 }
             float cx = (i + .5f) * B, cz = (j + .5f) * B;
             mkWater = RiverD(cx, cz) < HWR + B * 1.6f || DockD(cx, cz) < B * 1.6f;
@@ -90,33 +98,45 @@ namespace AsfaltSehir
             {
                 // kavşakta açık kolların kenar çizgisi kaldırım köşesinde (RW) başlar → kapalı kol çizgisi de ±RW; L'de iki çizgi köşede birleşir
                 float cx = i * B, cz = j * B, L = nk == NodeKind.Junction ? RW : EDGE1;
-                if (!n) Strip(g, true, cx - L, cx + L, cz - EDGE1, cz - EDGE0, cWht);
-                if (!s) Strip(g, true, cx - L, cx + L, cz + EDGE0, cz + EDGE1, cWht);
-                if (!w) Strip(g, false, cz - L, cz + L, cx - EDGE1, cx - EDGE0, cWht);
-                if (!e) Strip(g, false, cz - L, cz + L, cx + EDGE0, cx + EDGE1, cWht);
+                if (!n) Yellow(g, true, cx - L, cx + L, cz, -1);
+                if (!s) Yellow(g, true, cx - L, cx + L, cz, 1);
+                if (!w) Yellow(g, false, cz - L, cz + L, cx, -1);
+                if (!e) Yellow(g, false, cz - L, cz + L, cx, 1);
             }
+        }
+
+        /// <summary>Bordür dibinde çift sarı çizgi (sg yanı): 10 cm + 10 cm, arası 10 cm.</summary>
+        static void Yellow(Geo g, bool alongX, float u0, float u1, float c, float sg)
+        {
+            foreach (float e in new[] { EDGE0 - .05f, EDGE1 - .1f }) { float a = c + sg * e, b = c + sg * (e + .1f); Strip(g, alongX, u0, u1, Mathf.Min(a, b), Mathf.Max(a, b), cYel); }
         }
 
         /// <summary>Bir yol parçası: s0 = parçanın başladığı düğümün ekseni üzerindeki konumu (along x ise x), c = yol ekseni.</summary>
         static void Segment(Geo g, bool alongX, float s0, float c, NodeKind a, NodeKind b, int I, int J)
         {
-            float s1 = s0 + B;
+            float s1 = s0 + B; bool sa = Signalled(I, J), sb = alongX ? Signalled(I + 1, J) : Signalled(I, J + 1);
             // uçlardaki düğüme göre çizgilerin nerede bittiği
-            float Edge(NodeKind k) => k == NodeKind.Straight ? 0 : k == NodeKind.Corner ? EDGE0 : RW;
-            float Center(NodeKind k) => k == NodeKind.Straight ? 0 : k == NodeKind.Junction ? CW1 + .6f : RW;
-            // kenar çizgileri (L kavşakta iç köşede, kavşak kenarındaki çizgiyle birleşsin diye eksenden 6,4 m'de biter)
-            foreach (float sg in new[] { -1f, 1f })
+            float Edge(NodeKind k, bool sig) => k == NodeKind.Straight ? 0 : k == NodeKind.Corner ? EDGE0 : k == NodeKind.Junction ? CW1 + (sig ? .5f : ZZ + .6f) : RW;
+            float Center(NodeKind k, bool sig) => k == NodeKind.Straight ? 0 : k == NodeKind.Junction ? CW1 + (sig ? 1f : ZZ + .6f) : RW;
+            float e0 = s0 + Edge(a, sa), e1 = s1 - Edge(b, sb), c0 = s0 + Center(a, sa), c1 = s1 - Center(b, sb);
+            // kenar: çift sarı; park cebinde kesik beyaz cep çizgisi
+            foreach (int sg in new[] { -1, 1 })
             {
-                float v0 = c + sg * EDGE0, v1 = c + sg * EDGE1;
-                Strip(g, alongX, s0 + (a == NodeKind.Corner ? EDGE0 : Edge(a)), s1 - (b == NodeKind.Corner ? EDGE0 : Edge(b)), Mathf.Min(v0, v1), Mathf.Max(v0, v1), cWht);
+                if (!BayOn(alongX, I, J, sg)) { Yellow(g, alongX, e0, e1, c, sg); continue; }
+                float b0 = s0 + BAY0, b1 = s0 + BAY1, v0 = c + sg * 4.82f, v1 = c + sg * 4.92f, va = c + sg * 4.82f, vb = c + sg * 6.75f;
+                Yellow(g, alongX, e0, b0 - .3f, c, sg); Yellow(g, alongX, b1 + .3f, e1, c, sg);
+                for (float u = b0; u < b1 - .5f; u += 1.5f) Strip(g, alongX, u, u + .9f, Mathf.Min(v0, v1), Mathf.Max(v0, v1), cWht);
+                foreach (float u in new[] { b0, b1 - .1f }) Strip(g, alongX, u, u + .1f, Mathf.Min(va, vb), Mathf.Max(va, vb), cWht);
             }
-            // sarı çift orta çizgi (eski dokudaki tek kalın bant yerine 0,12 m + 0,12 m, aralık 0,12 m)
-            float c0 = s0 + Center(a), c1 = s1 - Center(b);
-            Strip(g, alongX, c0, c1, c - .18f, c - .06f, cYel);
-            Strip(g, alongX, c0, c1, c + .06f, c + .18f, cYel);
-            // yaya geçidi: yalnız gerçek kavşak kolunda
-            if (a == NodeKind.Junction) Zebra(g, alongX, s0 + CW0, s0 + CW1, c);
-            if (b == NodeKind.Junction) Zebra(g, alongX, s1 - CW1, s1 - CW0, c);
+            // kesik beyaz orta çizgi: 2 m çizgi 4 m boşluk; kavşağa yaklaşırken uyarı çizgisi (4 m / 2 m)
+            for (float u = s0; u < s1; u += 6)
+            {
+                bool warn = (a == NodeKind.Junction && u < s0 + 24) || (b == NodeKind.Junction && u > s1 - 25);
+                float p = Mathf.Max(u + 1, c0), q = Mathf.Min(u + (warn ? 5 : 3), c1); if (q - p > .6f) Strip(g, alongX, p, q, c - .06f, c + .06f, cWht);
+            }
+            // yaya geçidi: yalnız gerçek kavşak kolunda; yaklaşan şerit (sağdan trafik): x boyunca −x yönü +z yanında, z boyunca −z yönü −x yanında
+            if (a == NodeKind.Junction) Crossing(g, alongX, s0, 1, c, sa, alongX ? 1 : -1);
+            if (b == NodeKind.Junction) Crossing(g, alongX, s1, -1, c, sb, alongX ? -1 : 1);
             // otobüs şeridi: hattın geçtiği yan
             foreach (int sg in new[] { -1, 1 })
                 if (Traffic.BusLane(alongX, I, J, sg)) BusLaneMark(g, alongX, c0 + (a == NodeKind.Junction ? 0 : 1), c1 - (b == NodeKind.Junction ? 0 : 1), c, sg);
@@ -161,18 +181,43 @@ namespace AsfaltSehir
             }
         }
 
-        static void Zebra(Geo g, bool alongX, float u0, float u1, float c)
+        /// <summary>Geçit çizilebilir mi: bir şeridi bile caddeye/göbeğe/suya düşüyorsa (cadde kavşağın içinden geçiyor) hiç çizilmez,
+        /// yarım geçit olmasın. um = geçidin ortası (yol boyunca).</summary>
+        static bool CrossOk(bool alongX, float um, float c)
         {
-            // geçidin bir şeridi bile caddeye/göbeğe/suya düşüyorsa (cadde kavşağın içinden geçiyor) geçit hiç çizilmez: yarım geçit olmasın
-            float um = (u0 + u1) / 2;
+            const float H = (CW1 - CW0) / 2 - .1f;
             for (float k = -RW + .5f; k < RW - .3f; k += 1.4f)
             {
                 float vm = c + k + .35f;
-                if (!(alongX ? MarkOk(um, vm, true) && MarkOk(u0 + .1f, vm, true) && MarkOk(u1 - .1f, vm, true)
-                             : MarkOk(vm, um, false) && MarkOk(vm, u0 + .1f, false) && MarkOk(vm, u1 - .1f, false))) return;
+                if (!(alongX ? MarkOk(um, vm, true) && MarkOk(um - H, vm, true) && MarkOk(um + H, vm, true)
+                             : MarkOk(vm, um, false) && MarkOk(vm, um - H, false) && MarkOk(vm, um + H, false))) return false;
             }
-            for (float k = -RW + .5f; k < RW - .3f; k += 1.4f)
-                Strip(g, alongX, u0, u1, c + k, c + k + .7f, cWht, 3.1f);
+            return true;
+        }
+
+        /// <summary>Kavşak kolundaki geçit: n düğüm konumu, eu kavşaktan uzaklaşan yön, lane yaklaşan şeridin yanı (±1).</summary>
+        static void Crossing(Geo g, bool alongX, float n, int eu, float c, bool sig, int lane)
+        {
+            if (!CrossOk(alongX, n + eu * (CW0 + CW1) / 2, c)) return;
+            void S(float a, float b, float v0, float v1, Color col, float piece = 1) => Strip(g, alongX, Mathf.Min(n + eu * a, n + eu * b), Mathf.Max(n + eu * a, n + eu * b), Mathf.Min(c + v0, c + v1), Mathf.Max(c + v0, c + v1), col, piece);
+            if (sig)
+            {   // ışıklı geçit: iki sıra 10 cm'lik kare nokta, yaklaşan şeritte dur çizgisi
+                foreach (float u in new[] { CW0, CW1 - .12f }) for (float v = -RW + .5f; v < RW - .4f; v += .5f) S(u, u + .12f, v, v + .12f, cWht);
+                S(CW1 + .5f, CW1 + .8f, lane * .1f, lane * 6.25f, cWht);
+                return;
+            }
+            for (float k = -RW + .5f; k < RW - .3f; k += 1.4f) S(CW0, CW1, k, k + .7f, cWht, 3.1f);
+            for (float v = .15f; v < 6.2f; v += .8f) S(CW1 + .4f, CW1 + .6f, lane * v, lane * (v + .5f), cWht);   // yol ver
+            // zikzak: kenarlarda ve ortada, 2 m'lik kırıklar
+            foreach (float vc in new[] { -6.2f, 0, 6.2f })
+                for (int k = 0; k < 4; k++)
+                {
+                    float a = n + eu * (CW1 + .8f + k * 1.9f), b = n + eu * (CW1 + .65f + (k + 1) * 1.9f), d = k % 2 == 0 ? .16f : -.16f, m = (a + b) / 2;
+                    if (!(alongX ? MarkOk(m, c + vc, true) : MarkOk(c + vc, m, false))) continue;
+                    Vector3 V(float u, float v) => alongX ? new Vector3(u, MY, c + vc + v) : new Vector3(c + vc + v, MY, u);
+                    Vector3 p0 = V(a, -d - .05f), p1 = V(b, d - .05f), p2 = V(b, d + .05f), p3 = V(a, -d + .05f);
+                    if (Vector3.Cross(p1 - p0, p2 - p0).y > 0) g.Quad(p0, p1, p2, p3, Vector3.up, 0, 0, cWht); else g.Quad(p3, p2, p1, p0, Vector3.up, 0, 0, cWht);
+                }
         }
     }
 }

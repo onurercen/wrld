@@ -373,6 +373,12 @@ namespace AsfaltSehir
             return busLanes.Contains((alongX, I, J, side));
         }
 
+        /// <summary>Çalışan hatların güzergah noktaları (x, z çiftleri, kapalı). Park cepleri bunlardan uzak durur (ChunkManager.Kerb).</summary>
+        public static IEnumerable<float[]> RoutePts()
+        {
+            foreach (var R in JsonUtility.FromJson<BusData>(Resources.Load<TextAsset>("Landmarks/BusData").text).lines) if (R.ok && R.pts != null) yield return R.pts;
+        }
+
         static Vector2[] stopPts;
         /// <summary>Otobüs duraklarının yol ve sundurma noktaları (sokak eşyası bunlardan uzak durur). Veri yüklenmeden de çalışır:
         /// bloklar Traffic.Start'tan önce kurulabiliyor.</summary>

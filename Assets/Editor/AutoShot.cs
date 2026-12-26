@@ -1636,18 +1636,19 @@ namespace AsfaltSehir.EditorTools
                     ("chiswick", "xchiswick", 4, new[] { V(0, 13), V(0, .3f) }, V(8, 7), V(0, 7)), ("chiswick_sag", "xchiswick", 4, new[] { V(13, 2), V(0, 1.5f) }, V(7, 6.5f), V(7, 0)),
                     ("chiswick_sol", "xchiswick", 4, new[] { V(-13, 2), V(0, 1.5f) }, V(-7, 6.5f), V(-7, 0)), ("ucl", "xuol_ucl", 2.6f, new[] { V(0, 6), V(0, -5.4f) }, V(10.5f, -3), V(0, -3)),
                     ("senate", "xuol_senate", .79f, new[] { V(0, 17), V(0, 12.5f) }, default, default), ("imperial", "ximperial", 1.15f, new[] { V(-10, 10), V(-10, 6.1f) }, default, default),
-                    ("neasden", "neasden", 2.5f, new[] { V(1, 23), V(1, 10.6f) }, V(23, 0), V(0, 0)) };
+                    ("neasden", "neasden", 2.5f, new[] { V(1, 23), V(1, 10.6f) }, V(23, 0), V(0, 0)),
+                    ("british", null, 1.5f, new[] { V(0, 26), V(0, 13) }, default, default) };
                 foreach (var e in list)
                 {
-                    var E = e; var b = City.LM.First(k => k.Value == E.key).Key; float cx = (b.Item1 + .5f) * City.B, cz = (b.Item2 + .5f) * City.B;
-                    var ca = Array.Find(ChunkManager.CAMPUS, c => c.key == E.key); var (fx, fz) = ca.key != null ? (ca.fx, ca.fz) : E.key == "ximperial" || E.key == "neasden" ? (0, 1) : ChunkManager.LandmarkFront(b.Item1, b.Item2);
+                    var E = e; var b = E.key == null ? (0, -6) : City.LM.First(k => k.Value == E.key).Key; float cx = (b.Item1 + .5f) * City.B, cz = (b.Item2 + .5f) * City.B;
+                    var ca = Array.Find(ChunkManager.CAMPUS, c => c.key == E.key); var (fx, fz) = ca.key != null ? (ca.fx, ca.fz) : E.key == null || E.key == "ximperial" || E.key == "neasden" ? (0, 1) : ChunkManager.LandmarkFront(b.Item1, b.Item2);
                     Vector2 P(Vector2 p) => new Vector2(cx + p.x * fz + p.y * fx, cz - p.x * fx + p.y * fz);
                     Do(() => Teleport(P(E.path[0]).x, P(E.path[0]).y, 0, .35f, 8), .2f);
                     Do(() =>
                     {
                         var mcs = new List<MeshCollider>(); foreach (var mf in ChunkManager.I.GetComponentsInChildren<MeshFilter>())
                             if ((mf.name == "zemin+cati" || mf.name == "duvar") && mf.sharedMesh && (mf.GetComponent<Renderer>().bounds.center - Ct.W(cx, 0, cz)).magnitude < 70) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; mcs.Add(mc); }
-                        Physics.SyncTransforms(); Pl.enabled = false; GameInput.ForceMove = new Vector2(0, 1); var err = new List<string>(); float worst = 0; int onStep = 0, onPave = 0; bool baked = E.key == "neasden";
+                        Physics.SyncTransforms(); Pl.enabled = false; GameInput.ForceMove = new Vector2(0, 1); var err = new List<string>(); float worst = 0; int onStep = 0, onPave = 0; bool baked = E.key == null || E.key == "neasden";
                         void Put(Vector2 p) { var w = P(p); Pl.x = w.x; Pl.z = w.y; Pl.y = Net.GY(w.x, w.y); }
                         bool Go(Vector2 p, float dt, bool vis)
                         {
@@ -1684,6 +1685,66 @@ namespace AsfaltSehir.EditorTools
                     Shot("merdiven_" + E.n); Do(() => Rig.enabled = true);
                 }
                 Do(() => Log($"MERDIVEN TOPLAM sorun: {tot}"));
+                return;
+            }
+            if (scen == "muze")
+            {
+                // girilebilen müzeler: merdivenden kapıya yürü, gir, bütün eserlere ve çıkışa ulaşılabiliyor mu (ızgara taraması), rastgele yürüyüş, çık. -muze id1,id2 ile süzülür
+                var BF = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; int tot = 0; var ar = Environment.GetCommandLineArgs(); int mi = Array.IndexOf(ar, "-muze");
+                Action<float> foot = null; var enter = new Dictionary<string, float> { { "british", 13 }, { "nhm", 5 }, { "iwm", 9 }, { "horniman", 6 }, { "kenwood", 9 }, { "chiswick", 13 }, { "ucl", 10 } };
+                foreach (var id in enter.Keys)
+                {
+                    if (mi >= 0 && !ar[mi + 1].Split(',').Contains(id)) continue; string K = id; ChunkManager.MusDoor d = null; ChunkManager.Museum M = null;
+                    void Bad(string s) { tot++; Log($"MUZE {K} SORUN: {s}"); }
+                    Do(() =>
+                    {
+                        d = ChunkManager.MusDoors.Find(q => q.id == K); if (d == null) { Bad("kapı yok"); return; } foot ??= (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), Pl, typeof(PlayerController).GetMethod("UpdateFoot", BF));
+                        Clock.tod = .3f; var a = d.At; Teleport(a.x + d.fx * enter[K], a.y + d.fz * enter[K], Mathf.Atan2(d.fx, d.fz), .3f, 8);
+                    }, .5f);
+                    Do(() =>
+                    {   // kapıya gerçek yürüyüş
+                        if (d == null) return; var a = d.At; Pl.enabled = false; GameInput.ForceMove = new Vector2(0, 1); int f = 0; while (f++ < 400 && CityMath.Hypot(Pl.x - a.x, Pl.z - a.y) > .3f) { Rig.yaw = Mathf.Atan2(-(a.x - Pl.x), -(a.y - Pl.z)); foot(1 / 60f); }
+                        GameInput.ForceMove = null; Pl.enabled = true; if (f >= 400) Bad($"kapıya yürünemedi, kalan {CityMath.Hypot(Pl.x - a.x, Pl.z - a.y):F1} m y {Pl.y:F2}"); if (Mathf.Abs(Pl.y - d.y) > .05f) Bad($"kapıda y {Pl.y:F2}, beklenen {d.y}");
+                    }, .4f);
+                    Shot("muze_" + K + "_0kapi", .2f);
+                    Do(() => { var it = Pl.Interaction(); if (it.text == null || !it.text.Contains("içeri gir")) Bad("istem yok: " + it.text); else it.fn(); M = Pl.museum; if (Pl.ms != "mus" || M == null) Bad("girilemedi"); }, .8f);
+                    Shot("muze_" + K + "_1giris", .2f);
+                    Do(() =>
+                    {
+                        if (M == null) return; float Y = ChunkManager.MUS_Y; const float G = .125f; var seen = new Dictionary<(int, int, int), Vector3>(); var q = new Queue<Vector3>(); var l0 = M.L(Pl.x, Pl.z);
+                        bool Free(float x, float z, float y) { var l = M.L(x, z); if (Mathf.Abs(l.x) > M.U - .45f || Mathf.Abs(l.y) > M.V - .45f) return false; foreach (var c in M.cols) if (c.Blocks(y - Y) && c.Contains(x, z, .45f)) { float a = x, b = z; if (c.PushOut(ref a, ref b, .449f)) return false; } return true; }
+                        q.Enqueue(new Vector3(l0.x, Pl.y, l0.y)); seen[(Mathf.RoundToInt(l0.x / G), Mathf.RoundToInt(l0.y / G), 0)] = q.Peek(); float top = 0;
+                        while (q.Count > 0) { var c = q.Dequeue(); foreach (var (a, b) in new[] { (G, 0f), (-G, 0f), (0f, G), (0f, -G) }) { float u = c.x + a, v = c.z + b; var p = M.P(u, v); if (!Free(p.x, p.y, c.y)) continue; float y = M.Floor(p.x, p.y, c.y); var k = (Mathf.RoundToInt(u / G), Mathf.RoundToInt(v / G), Mathf.RoundToInt((y - Y) * 4)); if (seen.ContainsKey(k)) continue; var n = new Vector3(u, y, v); seen[k] = n; top = Mathf.Max(top, y - Y); q.Enqueue(n); } }
+                        var un = M.ex.Where(e => !seen.Values.Any(s => { var p = M.P(s.x, s.z); return M.Near(p.x, p.y) == e; })).Select(e => e.name).ToList(); if (un.Count > 0) Bad("ulaşılamayan eser: " + string.Join(", ", un));
+                        foreach (var w in M.walk) foreach (var t in w.path) if (!Free(t.x, t.y, Y + .25f)) { var l = M.L(t.x, t.y); Bad($"gezen ziyaretçi noktası engelde ({l.x:0.0},{l.y:0.0})"); }
+                        foreach (var w in M.walk) for (int k = 0; k < w.path.Length; k++) for (float s = 0; s < 1; s += .02f) { var t = Vector2.Lerp(w.path[k], w.path[(k + 1) % w.path.Length], s); if (M.cols.Any(c => c.Contains(t.x, t.y, .2f))) { var l = M.L(t.x, t.y); Bad($"ziyaretçi yolu engelden geçiyor ({l.x:0.0},{l.y:0.0})"); break; } }
+                        // rastgele koşu: engele ve duvara girmesin
+                        var sx = Pl.x; var sz = Pl.z; var sy = Pl.y; Pl.enabled = false; GameInput.ForceMove = new Vector2(0, 1); GameInput.ForceSprint = true; int bad = 0; float maxY = 0; UnityEngine.Random.InitState(7); var sw = System.Diagnostics.Stopwatch.StartNew(); const int N = 12000;
+                        for (int f = 0; f < N; f++) { if (f % 90 == 0) Rig.yaw = UnityEngine.Random.value * 6.28f; foot(f % 3 == 0 ? .05f : 1 / 60f); float x = Pl.x, z = Pl.z, y = Pl.y; maxY = Mathf.Max(maxY, y - Y); var l = M.L(x, z); if (Mathf.Abs(l.x) > M.U - .4f || Mathf.Abs(l.y) > M.V - .4f || y < Y + .2f) bad++; else foreach (var c in M.cols) if (c.Blocks(y - Y) && c.Contains(x, z, .1f)) { bad++; if (bad < 4) Log($"MUZE {K} engel içinde ({l.x:0.0},{l.y:0.0}) y {y - Y:0.00}"); break; } }
+                        if (bad > 0) Bad($"yürüyüşte {bad} kare engel içinde"); GameInput.ForceMove = null; GameInput.ForceSprint = false; Pl.enabled = true; Pl.x = sx; Pl.z = sz; Pl.y = sy;
+                        Log($"MUZE {K}: {M.ex.Count} eser, ulaşılan hücre {seen.Count}, en yüksek zemin {top:0.00} (rastgelede {maxY:0.00}), rastgele yürüyüş {N} kare {sw.ElapsedMilliseconds} ms");
+                        var o = M.P(-M.U * .55f, M.V * .8f); var t2 = M.P(M.U * .15f, -M.V * .4f); FreeCam(o.x, Y + Mathf.Min(6, M.H * .62f), o.y, t2.x, Y + 2.4f, t2.y);
+                    }, .5f);
+                    if (K == "nhm" || K == "iwm") Do(() =>
+                    {   // galeriye gerçek yürüyüşle çık, in
+                        if (M == null) return; float su = K == "nhm" ? 0 : 11, sx = Pl.x, sz = Pl.z, sy = Pl.y; Pl.enabled = false; Rig.enabled = true;
+                        void Go(float v0, float v1, float want) { var a = M.P(su, v0); var b = M.P(su, v1); Pl.x = a.x; Pl.z = a.y; GameInput.ForceMove = new Vector2(0, 1); int f = 0; while (f++ < 500 && CityMath.Hypot(Pl.x - b.x, Pl.z - b.y) > .3f) { Rig.yaw = Mathf.Atan2(-(b.x - Pl.x), -(b.y - Pl.z)); foot(1 / 60f); } GameInput.ForceMove = null; if (f >= 500 || Mathf.Abs(Pl.y - ChunkManager.MUS_Y - want) > .05f) Bad($"merdiven {v0}->{v1}: y {Pl.y - ChunkManager.MUS_Y:F2}, beklenen {want}"); else Log($"MUZE {K} merdiven {v0}->{v1} tamam y {want}"); }
+                        float hi = K == "nhm" ? -15 : -13, lo = K == "nhm" ? -6 : -4; Pl.y = ChunkManager.MUS_Y + .25f; Go(lo, hi, 3.25f); Go(hi, lo, .25f); Pl.x = sx; Pl.z = sz; Pl.y = sy; Pl.enabled = true;
+                        Rig.enabled = false;
+                    }, .2f);
+                    Shot("muze_" + K + "_2genel", .2f);
+                    Do(() => { if (M == null) return; var o = M.P(M.U * .6f, -M.V * .1f); var t2 = M.P(-M.U * .5f, -M.V * .7f); FreeCam(o.x, ChunkManager.MUS_Y + Mathf.Min(5, M.H * .55f), o.y, t2.x, ChunkManager.MUS_Y + 2.2f, t2.y); }, .3f);
+                    Shot("muze_" + K + "_3arka", .2f);
+                    Do(() => { if (M == null) return; Rig.enabled = true; var e = M.ex[0]; var l = M.L(e.at.x, e.at.y); var p = M.P(l.x, l.y + e.r - .3f); Pl.x = p.x; Pl.z = p.y; Rig.yaw = Mathf.Atan2(M.fx, M.fz) + .5f; }, .3f);
+                    Do(() => { if (M == null) return; var it = Pl.Interaction(); if (it.text == null || !it.text.Contains("incele")) Bad("incele istemi yok: " + it.text); else { it.fn(); Log($"MUZE {K} istem: {it.text}"); } }, .4f);
+                    Shot("muze_" + K + "_4incele", .2f);
+                    Do(() =>
+                    {
+                        if (M == null) return; var p = M.P(0, M.V - 1.2f); Pl.x = p.x; Pl.z = p.y; Pl.y = ChunkManager.MUS_Y + .25f; var it = Pl.Interaction(); if (it.text == null || !it.text.Contains("dışarı çık")) { Bad("çıkış istemi yok: " + it.text); return; } it.fn();
+                    }, .5f);
+                    Do(() => { if (M == null) return; if (Pl.ms != "none" || Mathf.Abs(Pl.y - d.y) > .05f) Bad($"çıkışta ms {Pl.ms} y {Pl.y:F2}"); foreach (var c in ChunkManager.I.NearCols(Pl.x, Pl.z)) if (c.Blocks(Pl.y) && c.Contains(Pl.x, Pl.z, .2f)) { Bad("çıkışta engel içinde"); break; } if (M.go) Bad("iç mekân silinmedi"); });
+                }
+                Do(() => Log($"MUZE TOPLAM sorun: {tot}"));
                 return;
             }
             if (scen == "ek2yol")
@@ -2085,6 +2146,167 @@ namespace AsfaltSehir.EditorTools
                     Shot(n);
                 }
                 Do(() => Rig.enabled = true);
+                return;
+            }
+            if (scen == "kivrimveri")
+            {
+                // Tools/curve_avenues.js için engel dökümü: blok türleri (ek simge yapılar dahil), istasyon kesikleri, kapalı parçalar, tramvay durakları
+                Do(() => Teleport(8.5f, 32, 0, .3f, 9), 2);
+                Do(() =>
+                {
+                    var sb = new System.Text.StringBuilder("{\"blocks\":["); bool first = true;
+                    for (int i = City.XI0; i < City.XI1; i++) for (int j = City.ZJ0; j < City.ZJ1; j++)
+                        {
+                            var f = City.GetBlockInfo(i, j); int B01(bool b) => b ? 1 : 0;
+                            // sıradan (cadde girebilir) blok: Normal, dükkânsız, parksız; cadde bloğu zaten caddeli
+                            sb.Append(first ? "" : ",").Append($"[{i},{j},\"{f.kind}\",{B01(f.shop != null)},{B01(f.park)},{B01(ChunkManager.InCommon(i, j))},{B01(Metro.CutsAt(i, j) != null)}]"); first = false;
+                        }
+                    sb.Append("],\"closedH\":["); first = true;
+                    for (int i = City.XI0; i < City.XI1; i++) for (int j = City.ZJ0; j <= City.ZJ1; j++) if (Net.HClosed(i, j)) { sb.Append(first ? "" : ",").Append($"[{i},{j},{(Net.RailH(i, j) || Net.PEDH.Contains((i, j)) ? 1 : 0)}]"); first = false; }
+                    sb.Append("],\"closedV\":["); first = true;
+                    for (int i = City.XI0; i <= City.XI1; i++) for (int j = City.ZJ0; j < City.ZJ1; j++) if (Net.VClosed(i, j)) { sb.Append(first ? "" : ",").Append($"[{i},{j},{(Net.RailV(i, j) || Net.PEDV.Contains((i, j)) ? 1 : 0)}]"); first = false; }
+                    sb.Append("],\"stops\":["); first = true;
+                    foreach (var s in Tramlink.I.stops) { sb.Append(first ? "" : ",").Append(FormattableString.Invariant($"[{s.p.x},{s.p.y}]")); first = false; }
+                    sb.Append("]}"); System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "engeller.json"), sb.ToString()); Log("engeller.json yazıldı");
+                });
+                return;
+            }
+            if (scen == "esya" || scen == "esyafoto")
+            {
+                // sokak eşyası (ChunkManager.StreetProps/Kerb/Street): araç şeridi, otobüs güzergahı ve yaya yürüyüş çizgisi üstünde çarpışma
+                // kutusu var mı; blok kurulum süresi ve köşe sayısı. esyafoto: gündüz/gece görüntüleri.
+                if (scen == "esya")
+                {
+                    int nL = 0, bL = 0, nP = 0, bP = 0, nR = 0, bR = 0, nB = 0, nM = 0, T = 7; double ms = 0, worst = 0; long vP = 0, vE = 0, vAll = 0; var boy = new Dictionary<string, int>(); var ex = new Dictionary<string, int>();
+                    var routes = Traffic.RoutePts().ToList();
+                    string Hit(float x, float z, float m) { foreach (var c in ChunkManager.I.NearCols(x, z)) if (c.h > .4f && c.Blocks(0) && c.Contains(x, z, m)) return FormattableString.Invariant($"({c.cx:F1},{c.cz:F1}) {c.hw * 2:F2}x{c.hd * 2:F2} h {c.h:F2}"); return null; }
+                    void Bad(string k, float x, float z, string w) { ex[k] = ex.TryGetValue(k, out var q) ? q + 1 : 1; if (ex[k] <= 12) Log(FormattableString.Invariant($"ESYA {k} ({x:F1},{z:F1}) kutu {w}")); }
+                    for (int ti = City.XI0 + 3; ti < City.XI1 + 3; ti += T) for (int tj = City.ZJ0 + 3; tj < City.ZJ1 + 3; tj += T)
+                        {
+                            int I = ti, J = tj;
+                            Do(() =>
+                            {
+                                for (int i = I - 4; i <= I + 4; i++) for (int j = J - 4; j <= J + 4; j++)
+                                    {
+                                        if (!City.InMap(i, j)) continue;
+                                        ChunkManager.I.RebuildHash(i, j); double e = ChunkManager.BuildMs;
+                                        if (Mathf.Abs(i - I) > 3 || Mathf.Abs(j - J) > 3) continue;
+                                        ms += e; nB++; if (e > worst) worst = e;
+                                    }
+                                foreach (var mf in ChunkManager.I.GetComponentsInChildren<MeshFilter>()) { if (!mf.sharedMesh) continue; vAll += mf.sharedMesh.vertexCount; if (mf.name == "yol") nM++; if (mf.name == "esya") vE += mf.sharedMesh.vertexCount; if (mf.name == "ufak esya" || mf.name == "yazi") vP += mf.sharedMesh.vertexCount; }
+                                for (int i = I - 3; i <= I + 3; i++) for (int j = J - 3; j <= J + 3; j++)
+                                    {
+                                        if (!City.InMap(i, j)) continue; float B = City.B;
+                                        foreach (bool h in new[] { true, false })
+                                        {
+                                            if (h ? Net.HClosed(i, j) : Net.VClosed(i, j)) continue;
+                                            for (float t = 0; t < B; t += 2) foreach (float o in new[] { -3.5f, 0, 3.5f })
+                                                {
+                                                    float x = h ? i * B + t : i * B + o, z = h ? j * B + o : j * B + t; nL++; var w = Hit(x, z, 1.1f); if (w != null) { bL++; Bad("serit", x, z, w); }
+                                                }
+                                        }
+                                        var f = City.GetBlockInfo(i, j); if (f.kind != City.BlockKind.Normal && f.kind != City.BlockKind.Ave && f.kind != City.BlockKind.Park) continue;
+                                        float a = i * B + City.RW + 1.5f, b = j * B + City.RW + 1.5f, L = B - 2 * City.RW - 3;
+                                        for (int s = 0; s < 4; s++) for (float t = 0; t <= L; t += .5f)
+                                            { float x = s == 0 || s == 2 ? a + t : s == 1 ? a + L : a, z = s == 0 ? b : s == 2 ? b + L : b + t; nP++; var w = Hit(x, z, .22f); if (w != null) { bP++; Bad("yaya", x, z, w); var bk = w.Substring(w.IndexOf(')') + 2).Replace(" h ", "x"); boy[bk] = boy.TryGetValue(bk, out var bq) ? bq + 1 : 1; } }
+                                    }
+                                foreach (var A in Net.AVE) foreach (var g in A.segs)
+                                    {
+                                        if (g.ped) continue; int gi = Mathf.FloorToInt(g.ax / City.B), gj = Mathf.FloorToInt(g.az / City.B); if (Mathf.Abs(gi - I) > 3 || Mathf.Abs(gj - J) > 3) continue;
+                                        for (float t = 0; t < g.len; t += 2) foreach (float o in new[] { -3.5f, 0, 3.5f }) { float x = g.ax + g.dx * t + g.nx * o, z = g.az + g.dz * t + g.nz * o; nL++; var w = Hit(x, z, 1.1f); if (w != null) { bL++; Bad("cadde", x, z, w); } }
+                                    }
+                                foreach (var P in routes) for (int k = 0; k < P.Length / 2; k++)
+                                    {
+                                        int q = (k + 1) % (P.Length / 2); float ax = P[k * 2], az = P[k * 2 + 1], bx = P[q * 2], bz = P[q * 2 + 1], l = CityMath.Hypot(bx - ax, bz - az);
+                                        for (float t = 0; t < l; t += 2) { float x = Mathf.Lerp(ax, bx, t / l), z = Mathf.Lerp(az, bz, t / l); if (Mathf.Abs(Mathf.FloorToInt(x / City.B) - I) > 3 || Mathf.Abs(Mathf.FloorToInt(z / City.B) - J) > 3) continue; nR++; var w = Hit(x, z, 1.35f); if (w != null) { bR++; Bad("hat", x, z, w); } }
+                                    }
+                                Pl.x = (I + .5f) * City.B; Pl.z = (J + .5f) * City.B;
+                            }, .02f);
+                        }
+                    Do(() =>
+                    {
+                        Log($"ESYA SONUC: serit {bL}/{nL}, otobus hatti {bR}/{nR}, yaya cizgisi {bP}/{nP} | park eden araba {ChunkManager.CarN}");
+                        Log($"ESYA kurulum: {nB} blok, ortalama {ms / Mathf.Max(1, nB):F2} ms, en cok {worst:F1} ms; kose/blok: esya {vE / (nM + 1)}, ufak+yazi {vP / (nM + 1)}, toplam {vAll / (nM + 1)}"); Log($"ESYA isaret+yol: {ChunkManager.MarkTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Mathf.Max(1, ChunkManager.MarkN):F2} ms/blok"); Log("ESYA yaya kutu boylari: " + string.Join(" ", boy.OrderByDescending(k => k.Value).Take(24).Select(k => k.Key + "=" + k.Value)));
+                    }, .5f);
+                    return;
+                }
+                // derlenmemiş varyant camgöbeği yer tutucuyla çizilir: her görüntüden önce derlemenin bitmesi beklenir
+                void Ready() { Do(() => { }, .35f); Until("gölgelendirici", () => !ShaderUtil.anythingCompiling, 40); Do(() => { }, .35f); }
+                foreach (var (n, tod, cx, cy, cz, tx, ty, tz) in new[] {
+                    ("es00_goz", .25f, 80f, 1.8f, 2f, 100f, 1f, 9f), ("es01_goz2", .25f, 129f, 1.8f, 72f, 134f, .9f, 95f), ("es02_ust", .25f, 96f, 9f, -6f, 104f, 0f, 6f), ("es03_orta", .25f, 180f, 16f, 120f, 230f, 0f, 175f),
+                    ("es04_banliyo", .25f, -1100f, 1.8f, 1150f, -1080f, 1f, 1158f), ("es05_kavsak", .25f, 112f, 7f, 112f, 131f, 0f, 131f), ("es06_yer", .25f, 101f, 1.1f, 3f, 104f, 0f, 6f), ("es07_yol", .33f, 126.5f, 1.5f, 12f, 124f, .7f, 45f),
+                    ("es08_kaldirim", .33f, 136.6f, 1.7f, 10f, 136f, 1.1f, 40f), ("es09_merkez", .33f, 455f, 1.8f, -140f, 452f, 2f, -100f), ("es10_uzak", .33f, 128f, 3f, 10f, 128f, 1f, 80f),
+                    ("es11_gece", .72f, 126.5f, 1.7f, 12f, 124f, 1.2f, 45f), ("es12_gece2", .72f, 455f, 1.8f, -140f, 452f, 2f, -100f), ("es13_gecekaldirim", .72f, 136.6f, 1.7f, 10f, 136f, 1.3f, 40f) })
+                { Do(() => { Teleport(tx, tz, 0, .3f, 9); Clock.tod = tod; FreeCam(cx, cy, cz, tx, ty, tz); }, .3f); Ready(); Shot(n, .15f); }
+                foreach (var nm in new[] { "Brixton Road", "Regent Street", "Clapham Road" })
+                {
+                    var A = Net.AVE.Find(a => a.name == nm); if (A == null) continue; var q = A.segs[Mathf.Max(0, A.segs.Count / 2 - 5)];
+                    Do(() => { Teleport(q.ax, q.az, 0, .3f, 9); Clock.tod = .3f; FreeCam(q.ax + q.nx * 8.6f, 1.9f, q.az + q.nz * 8.6f, q.ax + q.dx * 20 + q.nx * 6, 1.3f, q.az + q.dz * 20 + q.nz * 6); }, 2f); Shot("es20_" + nm.Replace(' ', '_'), .2f);
+                    Do(() => FreeCam(q.ax - q.dx * 6, 9, q.az - q.dz * 6, q.ax + q.dx * 18, 0, q.az + q.dz * 18), .4f); Shot("es21_" + nm.Replace(' ', '_'), .2f);
+                }
+                // çarşı kenarları: sıra ev ve kule tabanı dükkânları, gündüz ve gece
+                {
+                    int got = 0; bool lo = false, hi = false;
+                    for (int r = 0; r < 12 && got < 2; r++) for (int i = -r; i <= r && got < 2; i++) for (int j = -r; j <= r && got < 2; j++)
+                            {
+                                if (Mathf.Max(Mathf.Abs(i), Mathf.Abs(j)) != r) continue; var f = City.GetBlockInfo(i, j); float d = City.District(i, j);
+                                if (f.kind != City.BlockKind.Normal || f.shop != null || f.park || ChunkManager.Suburb(i, j) || Net.VClosed(i, j) || !ChunkManager.ShopSide(i, j, 2, d) || City.Irr(i, j) > .3f || Metro.CutsAt(i, j) != null) continue;
+                                if (d > .62f ? hi : lo) continue; if (d > .62f) hi = true; else lo = true;
+                                float X = i * City.B, Z = j * City.B; string t = d > .62f ? "kule" : "ev"; got++;
+                                foreach (var (tag, tod) in new[] { ("gun", .3f), ("gece", .72f) })
+                                {
+                                    Do(() => { Teleport(X - 3, Z + 50, 0, .3f, 9); Clock.tod = tod; FreeCam(X + 1, 1.8f, Z + 14, X + 10, 1.9f, Z + 25); Log($"carsi {t} {X:F0},{Z:F0}"); }, .3f); Ready(); Shot($"es25_{t}_{tag}", .15f);
+                                    Do(() => FreeCam(X + 8.4f, 1.8f, Z + 12, X + 9f, 1.7f, Z + 32), .2f); Ready(); Shot($"es26_{t}_{tag}", .15f);
+                                }
+                            }
+                }
+                // en yakın park etmiş arabaya bak
+                Do(() => { Teleport(131, 96, 0, .3f, 9); Clock.tod = .3f; }, 2f);
+                Do(() => { Col best = null; float bd = 1e9f; foreach (var c in ChunkManager.I.NearCols(131, 96)) if (Mathf.Abs(c.hd - 1.98f) < .5f && c.hw > .85f && c.hw < 1 && c.h < 2.2f) { float d = CityMath.Hypot(c.cx - 131, c.cz - 96); if (d < bd) { bd = d; best = c; } }
+                    if (best != null) { float ux = best.c, uz = -best.s, fx = best.s, fz = best.c; float sx = Mathf.Abs(ux) > .5f ? Mathf.Sign(131 - best.cx) : 0; Log($"araba ({best.cx:F1},{best.cz:F1})"); FreeCam(best.cx - ux * 3.6f + fx * 3.4f, 1.6f, best.cz - uz * 3.6f + fz * 3.4f, best.cx, .7f, best.cz); } }, .6f); Shot("es30_araba", .2f);
+                Do(() => Rig.enabled = true);
+                return;
+            }
+            if (scen == "kivrim")
+            {
+                // kıvrımlı caddeler (Tools/curve_avenues.js): şehrin tamamı karo karo kurulur; cadde asfaltına düşen çarpışma kutusu, su,
+                // ek simge yapıların yerleri, blok kurulum süresi; sonra havadan/sokaktan görüntüler ve harita
+                int bad = 0, nPt = 0, nBlk = 0; double ms = 0, worst = 0; var badBy = new Dictionary<string, int>(); const int T = 7;
+                for (int ti = City.XI0 + 3; ti < City.XI1 + 3; ti += T) for (int tj = City.ZJ0 + 3; tj < City.ZJ1 + 3; tj += T)
+                    {
+                        int I = ti, J = tj;
+                        Do(() =>
+                        {
+                            for (int i = I - 3; i <= I + 3; i++) for (int j = J - 3; j <= J + 3; j++)
+                                    if (City.InMap(i, j) && Net.AveIn(i, j) != null) { var sw = System.Diagnostics.Stopwatch.StartNew(); ChunkManager.I.RebuildHash(i, j); double e = sw.Elapsed.TotalMilliseconds; ms += e; nBlk++; worst = Math.Max(worst, e); }
+                            Pl.x = (I + .5f) * City.B; Pl.z = (J + .5f) * City.B;
+                            foreach (var A in Net.AVE) foreach (var g in A.segs)
+                                {
+                                    if (g.ped) continue;
+                                    for (float t = 0; t < g.len; t += 3) foreach (float o in new[] { -5.5f, -3.5f, 0, 3.5f, 5.5f })
+                                        {
+                                            float x = g.ax + g.dx * t + g.nx * o, z = g.az + g.dz * t + g.nz * o;
+                                            if (Mathf.FloorToInt(x / City.B) < I - 3 || Mathf.FloorToInt(x / City.B) > I + 3 || Mathf.FloorToInt(z / City.B) < J - 3 || Mathf.FloorToInt(z / City.B) > J + 3) continue;
+                                            nPt++; bool hit = City.Water(x, z); string why = "su";
+                                            foreach (var c in ChunkManager.I.NearCols(x, z)) if (c.h > .4f && !(c.car && Mathf.Abs(o) > 5) && c.Blocks(0) && c.Contains(x, z, .2f)) { hit = true; why = $"kutu ({c.cx:F1},{c.cz:F1}) {c.hw * 2:F1}×{c.hd * 2:F1} h {c.h:F1}"; break; }
+                                            if (hit) { bad++; if (!badBy.ContainsKey(A.name)) Log($"KIVRIM engel: {A.name} ({x:F0},{z:F0}) yanal {o} {why}"); badBy[A.name] = badBy.TryGetValue(A.name, out var n) ? n + 1 : 1; }
+                                        }
+                                }
+                        }, .02f);
+                    }
+                Do(() =>
+                {
+                    Log($"KIVRIM: {Net.AVE.Count(a => a.curvy)}/{Net.AVE.Count} kıvrımlı, {nPt} nokta, engelli {bad} ({string.Join(", ", badBy.Select(k => k.Key + " " + k.Value))})");
+                    Log($"KIVRIM kurulum: {nBlk} cadde bloğu, ortalama {ms / Mathf.Max(1, nBlk):F2} ms, en çok {worst:F1} ms");
+                    Log("KIVRIM simgeler: " + string.Join(" ", City.LM.Where(k => k.Value[0] == 'x').OrderBy(k => k.Value).Select(k => $"{k.Value}@{k.Key.Item1},{k.Key.Item2}")));
+                }, .5f);
+                foreach (var nm in new[] { "Brixton Road", "Clapham Road", "Denmark Hill", "Edgware Road", "Regent Street", "Stanstead Road", "Denmark Terrace" })
+                {
+                    var A = Net.AVE.Find(a => a.name == nm); if (A == null) continue; var m = A.segs[A.segs.Count / 2]; var q = A.segs[Mathf.Max(0, A.segs.Count / 2 - 5)];
+                    Do(() => { Teleport(m.ax, m.az, 0, .3f, 9); Clock.tod = .25f; FreeCam(m.ax + 40, 130, m.az + 110, m.ax, 0, m.az); }, 1.6f); Shot("kvr_hava_" + nm.Replace(' ', '_'), .2f);
+                    Do(() => FreeCam(q.ax, 3.2f, q.az, q.ax + q.dx * 20, 2.4f, q.az + q.dz * 20), .5f); Shot("kvr_yer_" + nm.Replace(' ', '_'), .2f);
+                }
+                Do(() => { Rig.enabled = true; Teleport(-200, 900, 0, .3f, 9); Object.FindAnyObjectByType<CityMap>().OpenMap(); }, 1.5f); Shot("kvr_harita", .2f);
                 return;
             }
             if (scen == "cikmaz")

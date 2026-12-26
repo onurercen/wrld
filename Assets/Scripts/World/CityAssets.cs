@@ -7,7 +7,7 @@ namespace AsfaltSehir
     public static class CityAssets
     {
         static bool ready;
-        public static Material Road, Marks, Ground, LmGround, Wall, Plain, River, Tree, Bulb, ShopRing, ShopBeam;
+        public static Material Road, Marks, Ground, LmGround, Wall, Plain, River, Tree, Bulb, Prop, Letters, ShopRing, ShopBeam;
         public static Texture2D RoadTex, WinTex;
 
         public static void Init()
@@ -19,7 +19,7 @@ namespace AsfaltSehir
             Road = Mat(Color.white, RoadTex, "AsfaltSehir/CityGround");
             Road.SetFloat("_Mode", 1);   // asfalt ayrıntısı (Unity'ye özel)
             Marks = Mat(Color.white, null, "AsfaltSehir/CityGround");   // şerit işaretleri: köşe rengi; beyaz doku → shader'da "çizgi" (aşınma)
-            Marks.SetFloat("_Mode", 1);
+            Marks.SetFloat("_Mode", 2);
             Ground = Mat(Color.white, null, "AsfaltSehir/CityGround"); // blok zemini: metro merdiven ağızlarında delinir
             // simge yapıların düz renkli yüzeyleri: aynı zemin ayrıntısı (park çimi, meydan taşı), merdiven deliği yok
             LmGround = Mat(Color.white, null, "AsfaltSehir/CityGround"); LmGround.SetFloat("_Holes", 0); LmGround.SetFloat("_MaxY", 1.2f);
@@ -27,6 +27,8 @@ namespace AsfaltSehir
             Plain = Mat(Color.white);   // zemin, çatı, eşyalar: renk köşe renginden gelir
             Tree = Mat(Color.white, null, "AsfaltSehir/CityTree");   // Unity'ye özel: rüzgâr, yaprak kümeleri, AO, ışık geçirgenliği
             Bulb = Mat(Color.white); DayNight.Register(Bulb, "nlamp");   // gece yanar (JS: M.lamp.emissiveIntensity = gece·1,4)
+            Prop = Mat(Color.white, null, "AsfaltSehir/CityProp");   // Unity'ye özel: sokak eşyası, park etmiş arabalar, dükkân önleri (köşe alfası = yüzey türü)
+            Letters = new Material(Shader.Find("AsfaltSehir/SignText")) { mainTexture = SignAtlas.Texture };   // blok başına tek yazı mesh'i
             River = new Material(Shader.Find("AsfaltSehir/CityWater")); // Unity'ye özel: dalgalı, gökyüzünü yansıtan su
             Sky = new Material(Shader.Find("AsfaltSehir/CitySky"));
             // dükkan önü işaretleri (JS: ringM .9 opak, beamM .18 toplamalı)
@@ -75,11 +77,11 @@ namespace AsfaltSehir
         {
             var g = new Canvas(512, 512); var rnd = new System.Random(1);
             g.Fill(0, 0, 512, 512, Hex32(0x3b3e44));
+            // JS'teki renkli (mavi/mor/yeşil) benekler yakında mürekkep lekesi gibi duruyordu: nötr gri. Asıl ayrıntı CityGround'da.
             for (int i = 0; i < 2500; i++)
             {
-                var c = new Color32((byte)(rnd.Next(2) * 255), (byte)(rnd.Next(2) * 255), 255, 255);
-                int x = rnd.Next(512), y = rnd.Next(512);
-                for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) g.Blend(x + a, y + b, c, .04f);
+                byte v = (byte)(rnd.Next(2) * 160);
+                g.Blend(rnd.Next(512), rnd.Next(512), new Color32(v, v, v, 255), .04f);
             }
             // Unity'ye özel: çizgiler artık dokuda değil, yol ağına göre geometri olarak çiziliyor (ChunkManager.Marks.cs).
             // JS'teki doku her kavşağın dört kolunda geçit, her parçada orta/kenar çizgisi çiziyordu (kapalı kollarda ve çapraz caddelerde de).

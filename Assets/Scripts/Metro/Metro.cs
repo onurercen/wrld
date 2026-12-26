@@ -348,7 +348,7 @@ namespace AsfaltSehir
         void Prefetch()
         {
             if (ugAsked || !Landmarks.I) return;
-            bool want = pl.ms != "none" && pl.ms != "bus" && pl.ms != "cable";
+            bool want = pl.ms != "none" && pl.ms != "bus" && pl.ms != "cable" && pl.ms != "mus";
             if (!want) foreach (var A in ACC) if (!A.over && Mathf.Abs(A.kx - pl.x) < 40 && Mathf.Abs(A.kz - pl.z) < 40) { want = true; break; }
             if (!want && Interiors.Home != null && (CityMath.Hypot(pl.x - Interiors.Home.door.x, pl.z - Interiors.Home.door.z) < 40 || CityMath.Hypot(pl.x - Interiors.Cine.door.x, pl.z - Interiors.Cine.door.z) < 40)) want = true;
             if (want) { ugAsked = true; Landmarks.I.LoadUnderground(); }
@@ -362,7 +362,7 @@ namespace AsfaltSehir
         /// <summary>Son uygulanan ortam (-1 henüz yok = sokak). DayNight sokakta gök/ışığı kendisi yönetir.</summary>
         public int EnvMode => envMode;
         Color fogC, ambS, ambE, ambG; float fogN, fogF;
-        public const int ENV_STREET = 0, ENV_UG = 1, ENV_HOME = 2, ENV_CINE = 3;
+        public const int ENV_STREET = 0, ENV_UG = 1, ENV_HOME = 2, ENV_CINE = 3, ENV_MUS = 4;
         /// <summary>mode: sokak / yer altı / ev / sinema; amb: yarım küre ışığı (JS: hemi.intensity — yer altı 1, ev .75, sinema .7 ya da film oynarken salonda .3).</summary>
         public void ApplyEnv(Camera cam, int mode, float amb = 1)
         {

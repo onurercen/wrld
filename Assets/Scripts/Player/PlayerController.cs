@@ -48,7 +48,7 @@ namespace AsfaltSehir
             else if (ms == "cable") { }   // kabin taşır (CableCar.Ride)
             else if (ms == "tram") UpdateTramRide();
             else if (Shift.BusOn) UpdateBusDrive(dt); else if (inCar) UpdateCar(dt); else UpdateFoot(dt);
-            if (ms == "cine") Cinema.Update(dt, this);
+            if (ms == "cine") Cinema.Update(dt, this); else if (ms == "mus") museum?.Tick(dt, x, z);
             Shift.Tick(this, dt);
             Mission.Update(this, dt);
             Economy.Tick(dt);   // tokluk/kafein, dakikalık kira (JS: updBuffs, rentT)
@@ -118,6 +118,15 @@ namespace AsfaltSehir
         }
 
         // ---------- yürüme ----------
+        /// <summary>(ox, oz)'den (x, z)'ye çarpışarak ilerle. Yarıçaptan kısa parçalarla: düşük kare hızında koşarken kutunun içine
+        /// düşüp başka kenarından fırlamasın. fy: ayak yüksekliği (basamaklar için).</summary>
+        void Push(System.Collections.Generic.List<Col> near, float ox, float oz, float fy)
+        {
+            float sx = x - ox, sz = z - oz; int parts = Mathf.Max(1, Mathf.CeilToInt(Hypot(sx, sz) / (Radius * .8f)));
+            x = ox; z = oz;
+            for (int k = 0; k < parts; k++) { x += sx / parts; z += sz / parts; foreach (var c in near) if (c.Blocks(fy)) c.PushOut(ref x, ref z, Radius); }
+        }
+
         void UpdateFoot(float dt)
         {
             if (UpdateSit()) return;
@@ -130,7 +139,7 @@ namespace AsfaltSehir
 
             float ox = x, oz = z;
             x += mx * spd * dt; z += mz * spd * dt;
-            bool plat = ms == "platform", home = ms == "home", cine = ms == "cine";
+            bool plat = ms == "platform", home = ms == "home", cine = ms == "cine", mus = ms == "mus" && museum != null;
 
             if (home)
             {
@@ -145,6 +154,7 @@ namespace AsfaltSehir
                 // bilet yoksa salona geçilmez
                 if (Cinema.ticket < 0 && ox >= C.fx + .9f && x < C.fx + .9f) { x = ox; if (Time.time - cineHint > 2.5f) { cineHint = Time.time; Hud.Toast("Salona girmek için önce büfeden bilet al"); } }
             }
+            else if (mus) { Push(museum.cols, ox, oz, y - ChunkManager.MUS_Y); museum.Clamp(ref x, ref z, Radius); }
             else if (!plat)
             {
                 if (Water(x, z))
@@ -163,12 +173,9 @@ namespace AsfaltSehir
                 { if (A.over) OverToStair(acc); else EnterHall(acc, true); hero.Place(x, y, z, face); return; }
                 ClampPlatform();
             }
-            else if (!home && !cine)
+            else if (!home && !cine && !mus)
             {
-                // yarıçaptan kısa parçalarla ilerle: düşük kare hızında koşarken kutunun içine düşüp başka kenarından fırlamasın
-                float sx = x - ox, sz = z - oz; int parts = Mathf.Max(1, Mathf.CeilToInt(Hypot(sx, sz) / (Radius * .8f))); var near = ChunkManager.I.NearCols(x, z);
-                x = ox; z = oz;
-                for (int k = 0; k < parts; k++) { x += sx / parts; z += sz / parts; foreach (var c in near) if (c.Blocks(y)) c.PushOut(ref x, ref z, Radius); }
+                Push(ChunkManager.I.NearCols(x, z), ox, oz, y);
                 foreach (var c in Cars.all)
                 {
                     if (c.bl) { Traffic.BusPush(c, ref x, ref z, Radius); continue; }
@@ -189,6 +196,7 @@ namespace AsfaltSehir
             if (plat) g = Metro.STN[Metro.ACC[acc].st].y;
             else if (home) g = Interiors.Home.y;
             else if (cine) g = Interiors.CineY(x, z);
+            else if (mus) g = museum.Floor(x, z, y);
             else if (WellAt(x, z, out var wl)) g = Hall.StairY(wl.u);
             else if (OvAt(x, z, out var ov)) g = OvRamp(ov.u, ov.y, ov.h);
             else if (ChunkManager.StadiumFloor(x, z, y, out float sg)) g = sg;

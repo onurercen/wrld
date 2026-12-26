@@ -39,6 +39,33 @@ namespace AsfaltSehir
             t.Add(s); t.Add(s + 1); t.Add(s + 2); t.Add(s); t.Add(s + 2); t.Add(s + 3);
         }
 
+        /// <summary>Köşe köşe UV verilen dörtgen (yazı harfleri, bordür).</summary>
+        public void QuadTex(Vector3 a, Vector3 b, Vector3 cc, Vector3 d, Vector3 nn, Color col, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
+        {
+            int s = p.Count;
+            p.Add(a); p.Add(b); p.Add(cc); p.Add(d);
+            for (int k = 0; k < 4; k++) { n.Add(nn); c.Add(col); }
+            u.Add(ua); u.Add(ub); u.Add(uc); u.Add(ud);
+            t.Add(s); t.Add(s + 1); t.Add(s + 2); t.Add(s); t.Add(s + 2); t.Add(s + 3);
+        }
+
+        /// <summary>CityGround bordür/hissedilir zemin deseni: uv.y = KERBV ya da TACTV, uv.x = kenar boyunca metre (a-d ile b-c kenarları).</summary>
+        public const float KERBV = 3000.5f, TACTV = 4000.5f, GUTV = 5000;
+        public void KerbQuad(Vector3 a, Vector3 b, Vector3 cc, Vector3 d, Vector3 nn, Color col, float ua, float ub, float v = KERBV) =>
+            QuadTex(a, b, cc, d, nn, col, new Vector2(ua, v), new Vector2(ub, v), new Vector2(ub, v), new Vector2(ua, v));
+
+        /// <summary>Düz çokgen disk: merkez o, düzlem eksenleri ex/ey (birim), normal nn = ex × ey yönünde görünür. n köşe.</summary>
+        public void Fan(Vector3 o, Vector3 ex, Vector3 ey, float r, int k, Vector3 nn, Color col, float a0 = 0, float sweep = Mathf.PI * 2)
+        {
+            int s = p.Count; bool full = sweep > 6.28f; int m = full ? k : k + 1;
+            for (int q = 0; q < m; q++)
+            {
+                float a = a0 + sweep * q / k;
+                p.Add(o + ex * (Mathf.Cos(a) * r) + ey * (Mathf.Sin(a) * r)); n.Add(nn); c.Add(col); u.Add(Vector2.zero);
+            }
+            for (int q = 1; q + 1 < m; q++) { t.Add(s); t.Add(s + q); t.Add(s + q + 1); }
+        }
+
         /// <summary>Normali otomatik hesaplanan dörtgen (yüzey yukarı/dışarı bakacak şekilde a,b,c,d saat yönü tersine — Three düzeni).</summary>
         public void QuadAuto(Vector3 a, Vector3 b, Vector3 cc, Vector3 d, Color col, float uw = 0, float vh = 0)
         {
@@ -313,6 +340,16 @@ namespace AsfaltSehir
             return root;
         }
 
+        /// <summary>farM metreden uzakta hiç çizilmeyen mesh (küçük sokak eşyası, yazılar).</summary>
+        public GameObject ToObjectNear(string name, Transform parent, Material mat, float farM, bool castShadow = true)
+        {
+            var go = ToObject(name, parent, mat, castShadow); if (go == null) return null;
+            var lg = go.AddComponent<LODGroup>(); var r = new Renderer[] { go.GetComponent<Renderer>() };
+            lg.SetLODs(new[] { new LOD(.5f, r) }); lg.RecalculateBounds();
+            float t0 = lg.size / (2 * Mathf.Tan(31 * Mathf.Deg2Rad) * farM) / Mathf.Max(.1f, QualitySettings.lodBias);
+            lg.SetLODs(new[] { new LOD(Mathf.Clamp(t0, .002f, .95f), r) }); return go;
+        }
+
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
         // ---------- çokgen döşemeler (JS: slab, slabPred, ivals) ----------
@@ -527,6 +564,21 @@ namespace AsfaltSehir
             }
         }
 
+        /// <summary>Cyl'in ucuz ve yumuşak gölgeli hali (sokak eşyası): yan yüz köşeleri paylaşılır (kenar başına 7 yerine 3 köşe).</summary>
+        public void Tube(float cx, float y0, float cz, float r, float h, Color col, int seg = 8, float rTop = -1, bool cap = true)
+        {
+            if (CutSkip(cx, cz, r, r, y0 + h)) return;
+            float r1 = rTop < 0 ? r : r * rTop, sl = (r - r1) / Mathf.Max(h, 1e-3f); int s = p.Count;
+            for (int k = 0; k <= seg; k++)
+            {
+                float a = k * Mathf.PI * 2 / seg, ca = Mathf.Cos(a), sa = Mathf.Sin(a); var nn = new Vector3(ca, sl, sa).normalized;
+                p.Add(V(cx + ca * r, y0, cz + sa * r)); p.Add(V(cx + ca * r1, y0 + h, cz + sa * r1));
+                for (int q = 0; q < 2; q++) { n.Add(nn); c.Add(col); u.Add(Vector2.zero); }
+            }
+            for (int k = 0; k < seg; k++) { int b = s + k * 2; t.Add(b + 2); t.Add(b); t.Add(b + 1); t.Add(b + 2); t.Add(b + 1); t.Add(b + 3); }
+            if (cap) Fan(V(cx, y0 + h, cz), Vector3.back, Vector3.left, r1, seg, Vector3.up, col, -Mathf.PI / 2);
+        }
+
         /// <summary>Halka (yatay düzlem), iç/dış yarıçap. JS: RingGeometry.</summary>
         public void Ring(float cx, float y, float cz, float r0, float r1, Color col, int seg = 56)
         {
@@ -596,6 +648,8 @@ namespace AsfaltSehir
         /// <summary>Daire çarpışması (JS: {cx,cz,r}).</summary>
         public static Col Circle(float cx, float cz, float r, float h) => new Col { cx = cx, cz = cz, hw = r, hd = r, h = h, round = true };
         public bool round;
+        /// <summary>Yol kenarına park etmiş durağan araba (ChunkManager.ParkedCar); testler yol engellerinden ayırsın diye.</summary>
+        public bool car;
         /// <summary>Üstüne çıkılabilen yüzey (merdiven basamağı, sahanlık), üstü h'de. Yayaya, ayağından en çok CLIMB yüksekse zemin, değilse duvar;
         /// araba ve kamera için her zaman katı. Unity'ye özel.</summary>
         public bool step;

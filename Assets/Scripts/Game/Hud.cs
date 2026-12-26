@@ -13,7 +13,7 @@ namespace AsfaltSehir
         /// <summary>Gösterilecek kısa mesaj (yoksa null).</summary>
         public static string ToastNow => toast != null && Time.time < toastUntil ? toast : null;
 
-        public static void Toast(string s) { toast = s; toastUntil = Time.time + 2.6f; }
+        public static void Toast(string s, float secs = 2.6f) { toast = s; toastUntil = Time.time + secs; }
         /// <summary>Kısa zil sesi (JS: chime → Sfx).</summary>
         public static void Chime() => Sfx.Chime();
 
