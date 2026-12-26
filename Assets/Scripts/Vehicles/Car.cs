@@ -20,7 +20,7 @@ namespace AsfaltSehir
     /// <summary>
     /// Bir araç (JS: makeCar'ın döndürdüğü nesne). Konum/yön şehir koordinatlarında: ileri = (sin h, cos h).
     /// </summary>
-    public class Car
+    public partial class Car
     {
         public GameObject g; public Transform body; public readonly List<Transform> fw = new List<Transform>(), wheels = new List<Transform>(); float roll, rx, rz, rR = .32f; bool rolled;
         public string kind; public CarKind st;
@@ -120,7 +120,7 @@ namespace AsfaltSehir
         {
             if (bike)
             {   // bordüre yakın sürer: arabalar yanından geçebilir
-                float bx = Mathf.Cos(h) * 1.05f, bz = -Mathf.Sin(h) * 1.05f; g.transform.SetPositionAndRotation(Ct.W(x + ox + bx, Net.GY(x, z), z + oz + bz), Ct.Yaw(h)); ped_ += sp * Time.deltaTime * 1.5f; if (rider.Rend.isVisible) rider.Ride(ped_); return;
+                if (Down) FallStep(Mathf.Min(.05f, Time.deltaTime)); var bp = BikeAt; g.transform.SetPositionAndRotation(Ct.W(bp.x, Net.GY(x, z), bp.y), Ct.Yaw(h)); if (Down) return; ped_ += sp * Time.deltaTime * 1.5f; if (rider.Rend.isVisible) rider.Ride(ped_); return;
             }
             g.transform.SetPositionAndRotation(Ct.W(x + ox, Net.GY(x, z), z + oz), Ct.Yaw(h));
             if (wheels.Count == 0) return;

@@ -2284,6 +2284,31 @@ namespace AsfaltSehir.EditorTools
                 { int k = sn++; string only = System.Environment.GetEnvironmentVariable("ASFALT_KARE"); if (k % 2 != (scen == "gorsel1" ? 1 : 0) || (!string.IsNullOrEmpty(only) && System.Array.IndexOf(only.Split(','), n) < 0)) continue; Do(() => { Teleport(px, pz, 0, .3f, 9); Clock.tod = tod; FreeCam(cx, cy, cz, tx, ty, tz); }, .3f); Ready(); Shot($"g{k:00}_{n}", .15f); }
                 Do(() => Log($"GÖRSEL çim öbeği {Foliage.Tufts}, örtü haritası {Foliage.MaskMs:F1} ms, karo {Foliage.TileMs:F1} ms")); return;
             }
+            if (scen == "bisiklet0" || scen == "bisiklet1")
+            {
+                // arabayla bisikletliye çarpma: araba geri sekmez, bisikletli düşer, kalkıp yoluna devam eder; yaya itilmez
+                Car C = null, K = null; int bad = 0; float v0 = 0, vm = 0, t0 = 0, px = 0, pz = 0; void Ck(bool ok, string m) { if (!ok) bad++; Log($"BISIKLET {(ok ? "tamam" : "HATA")}: {m}"); }
+                Do(() => { Clock.tod = .3f; Teleport(-195, 98, 0, .3f, 9); }, 2);
+                int sn = 0; foreach (float V in scen == "bisiklet0" ? new[] { 6f, 14f } : new[] { 28f, -5f, 14f })
+                {
+                    float VV = V; int q = scen == "bisiklet0" ? sn++ : 5;
+                    Until("bisikletli", () => { K = Cars.all.Find(c => c.bike && !c.Down && c.av == null && c.rb == null && Mathf.Abs(c.next.at - (c.dx != 0 ? c.x : c.z)) > 26); if (K == null) Traffic.I.SpawnCar(true, true); return K != null; }, 20);
+                    Do(() =>
+                    {
+                        Rig.enabled = true; if (C == null) { C = Car.Make("sehir", null); C.ai = false; Cars.Add(C); Pl.EnterCar(C); }
+                        foreach (var o in Cars.all.ToArray()) if (o != C && o != K && !o.bl && CityMath.Hypot(o.x - K.x, o.z - K.z) < 40) Cars.Remove(o);
+                        float s = Mathf.Sin(K.h), k = Mathf.Cos(K.h), b = VV > 0 ? -(4 + VV * .3f) : 5.5f; C.x = K.x + s * b; C.z = K.z + k * b; C.h = K.h; C.v = VV; v0 = VV; vm = VV; t0 = Time.time; GameInput.ForceMove = new Vector2(0, VV > 0 ? .3f : -.5f); Rig.yaw = K.h + 2.2f; Rig.pitch = .3f; Rig.dist = 8;
+                    });
+                    Until("çarpma", () => { vm = VV > 0 ? Mathf.Min(vm, C.v) : Mathf.Max(vm, C.v); return K.Down; }, 5);
+                    Do(() => { }, .25f); if (q == 1) Shot("b0_savrulma", .01f);
+                    Do(() => { vm = VV > 0 ? Mathf.Min(vm, C.v) : Mathf.Max(vm, C.v); GameInput.ForceMove = new Vector2(0, 0); GameInput.ForceJump = true; Ck(K.Down, $"hız {VV}: düştü"); Ck(vm * VV > 0 && Mathf.Abs(vm) > Mathf.Abs(VV) * .75f, $"hız {VV}: araba yön değiştirmedi, en düşük {vm:F1}"); }, 1.4f);
+                    if (q < 2) { Do(() => { var w = K.g.transform.position; Rig.enabled = false; FreeCam(w.x + 3.2f, 1.9f, -w.z + 2.6f, w.x, .4f, -w.z); }, .1f); Shot($"b{q + 1}_yerde", .05f); }
+                    if (q == 1) { Do(() => { }, 2.6f); Shot("b3_oturuyor", .05f); Do(() => { }, 1.3f); Shot("b4_kalkiyor", .05f); Do(() => { }, .6f); Shot("b5_biniyor", .05f); }
+                    Until("kalkma", () => !K.Down, 9); Do(() => { px = K.x; pz = K.z; GameInput.ForceJump = false; C.x = K.x - Mathf.Sin(K.h) * 30; C.z = K.z - Mathf.Cos(K.h) * 30; }, 2.5f); Do(() => { float m = CityMath.Hypot(K.x - px, K.z - pz); Ck(m > 1.5f, $"hız {VV}: yoluna devam etti, {m:F1} m"); C.v = 0; }, .3f);
+                }
+                Do(() => { GameInput.ForceMove = null; Rig.enabled = true; Log($"BISIKLET SONUC: hata {bad}"); });
+                return;
+            }
             if (scen == "isikhiz")
             {
                 // kare süresi (ekran kartı dahil): sınır kapalı, dört kalite kademesi × üç görünüm

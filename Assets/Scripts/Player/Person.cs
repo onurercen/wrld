@@ -125,6 +125,22 @@ namespace AsfaltSehir
             float a = -1.05f + .36f * Mathf.Sin(ph), b = -1.05f - .36f * Mathf.Sin(ph); RotX(legL, a); RotX(legR, b); RotX(shinL, 1.1f + .38f * Mathf.Cos(ph)); RotX(shinR, 1.1f - .38f * Mathf.Cos(ph));
         }
 
+        /// <summary>Kalçanın köke göre yeri (m).</summary>
+        public Vector3 Hip => pelvis.localPosition * scale;
+        /// <summary>Sırtüstü serilmiş: kollar açık, bir diz kırık, baş yavaşça döner.</summary>
+        void Lie(float t, float seed)
+        {
+            Rest(); armL.localRotation = Quaternion.Euler(12, 0, -62); armR.localRotation = Quaternion.Euler(20, 0, 38); RotX(foreR, -.9f); RotX(foreL, -.25f); legL.localRotation = Quaternion.Euler(38, 0, -9); RotX(shinL, 1.1f); legR.localRotation = Quaternion.Euler(4, 0, 9); RotX(shinR, .15f);
+            head.localRotation = Quaternion.Euler(6, 24 * Mathf.Sin(t * .9f + seed), 0);
+        }
+        /// <summary>Şimdiki pozdan hedefe k kadar yaklaşır: 0 serilmiş, 1 yerde oturan, 2 ayakta, 3 bisiklette.</summary>
+        public void Toward(float k, int pose, float t, float seed)
+        {
+            var b = smr.bones; var r = new Quaternion[b.Length]; for (int n = 0; n < b.Length; n++) r[n] = b[n].localRotation; var o = pelvis.localPosition;
+            if (pose == 0) Lie(t, seed); else if (pose == 1) Ground(t, seed); else if (pose == 2) Idle(t, seed); else Ride(0);
+            for (int n = 0; n < b.Length; n++) b[n].localRotation = Quaternion.Slerp(r[n], b[n].localRotation, k); pelvis.localPosition = Vector3.Lerp(o, pelvis.localPosition, k);
+        }
+
         public void Place(float x, float y, float z, float face)
         {
             g.transform.SetPositionAndRotation(Ct.W(x, y, z), Ct.Yaw(face));

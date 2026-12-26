@@ -26,6 +26,7 @@ namespace AsfaltSehir
             float ox = c.x, oz = c.z, oh = c.h; c.x += Mathf.Sin(c.h) * c.v * dt; c.z += Mathf.Cos(c.h) * c.v * dt; bool hit = false;
             float e = 5.5f * (c.v < 0 ? -1 : 1), nx = c.x + Mathf.Sin(c.h) * e, nz = c.z + Mathf.Cos(c.h) * e;
             if (Water(nx, nz) || c.x < LX0 || c.x > LX1 || c.z < LZ0 || c.z > LZ1) { c.x = ox; c.z = oz; hit = true; }
+            foreach (var o in Cars.all) if (o.bike && o.RunOver(c.x, c.z, c.h, 5.5f, 1.28f, c.v)) { Sfx.Crash(av * .4f); shake = Mathf.Max(shake, .15f); c.v *= .94f; Shift.Bump("Bisikletliye çarptın!"); }
             var cols = ChunkManager.I.NearCols(c.x, c.z);
             foreach (float k in BUSC)
             {
@@ -33,7 +34,7 @@ namespace AsfaltSehir
                 foreach (var col in cols) any |= col.PushOut(ref px, ref pz, 1.25f);
                 foreach (var o in Cars.all)
                 {
-                    if (o == c || o.ghost > 0) continue;   // takılıp "hayalet" geçen trafik otobüsü itmesin
+                    if (o == c || o.bike || o.ghost > 0) continue;   // takılıp "hayalet" geçen trafik otobüsü itmesin
                     if (o.bl) { any |= Traffic.BusPush(o, ref px, ref pz, 1.25f); continue; }
                     float dx = px - o.x, dz = pz - o.z, d = Hypot(dx, dz);
                     if (d < 2.4f && d > 1e-4f) { px = o.x + dx / d * 2.4f; pz = o.z + dz / d * 2.4f; any = true; }

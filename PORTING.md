@@ -426,3 +426,6 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
 - **Oyun işaretleri**: dükkân ışık sütunu kaldırıldı, giriş halkası ince ve 22 m'den yakında görünür; cephede dükkân rengi `Trade()` ile solgunlaşır (arayüz ve harita parlak rengi kullanmaya devam eder). Evin kapısı, posta kutusu ve levhası gerçek ölçüde. Tuş yardımı 10 sn sonra kaybolur, liste Duraklat menüsündedir.
 - **Asfalt**: `_DetTex` ölçeği 1,9 (~5 mm tane); 23–31 m'lik yeniden serim boyları ve zift dikişi; kırmızı otobüs şeridi tekerlek izinde griye aşınır.
 - **Ağaç taçları** daha çok ve küçük topaktan, ışık tacın bütününe göre; çatal alçakta, dallar görünür. `agaccarp` gövdeyi taban köşesinin UV.x = 2,5 işaretinden bulur: `Geo.Trunk` taban AO'su değişirse test de değişmeli.
+
+### Bisikletliye çarpma (Unity'ye özel, 2026-12-26)
+- `Vehicles/BikeFall.cs`: bisikletli oyuncunun arabasını ve sürdüğü otobüsü itmez (`Car.RunOver`); 1 m/sn'nin üstünde çarpınca düşer, ~7 sn'de kalkıp yoluna döner. Çarpışma, bisikletin çizildiği yere (şerit ortasının 1,05 m sağı, `BikeAt`) göredir. Trafik düşenin arkasında bekler (`Traffic.FallenAhead`). Test: `bisiklet0` / `bisiklet1`.

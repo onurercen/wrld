@@ -297,7 +297,8 @@ namespace AsfaltSehir
             {
                 if (!c.ai) continue;
                 if (c.bl) { if (!c.tram) BusStep(c, dt); continue; }   // tramvayları Tramlink sürer
-                bool blocked = false;
+                if (c.Down) { c.sp = 0; continue; }   // yere düşmüş bisikletli (BikeFall.cs)
+                bool blocked = false, fallen = FallenAhead(c, 10);
                 if (c.ghost > 0) c.ghost -= dt;
                 else
                 {
@@ -305,7 +306,8 @@ namespace AsfaltSehir
                     if (!pl.inCar && pl.ms == "none" && Ahead(c, pl.x, pl.z, 10)) blocked = true;
                 }
                 float rl = c.ghost > 0 ? 99 : RiderAhead(c);   // bisikletlinin arkasında yavaşlar, ~3,5 sn sonra sollar
-                if (blocked || rl < c.max && !c.bike) { if ((c.wait += dt) > 3.5f) { c.ghost = 2.5f; c.wait = 0; } } else c.wait = 0;
+                if (fallen) { blocked = true; c.wait = 0; }   // düşenin üstünden geçmez, kalkmasını bekler
+                else if (blocked || rl < c.max && !c.bike) { if ((c.wait += dt) > 3.5f) { c.ghost = 2.5f; c.wait = 0; } } else c.wait = 0;
                 float tgt = blocked || PedAhead(c, 10) ? 0 : Mathf.Min(c.max, rl); c.sp += Clamp(tgt - c.sp, -22 * dt, 7 * dt);   // Unity'ye özel: geçitteki yayaya yol ver, bisikletlinin arkasında yavaşla
                 if (c.av != null) AveMove(c, dt);
                 else if (c.rb != null) RbMove(c, dt);
@@ -329,10 +331,11 @@ namespace AsfaltSehir
 
         /// <summary>Önde yola inmiş yaya var mı (Peds.Crossers); bekleme sayacına girmez, araç yayanın içinden geçmez.</summary>
         static bool PedAhead(Car c, float len) { foreach (var q in Peds.Crossers) if (Ahead(c, q.x, q.y, len)) return true; return false; }
+        static bool FallenAhead(Car c, float len) { foreach (var o in Cars.all) if (o.bike && o != c && o.Down) { var p = o.BikeAt; if (Ahead(c, p.x, p.y, len)) return true; } return false; }
         /// <summary>Önde bisikletli varsa hız sınırı; yoksa 99.</summary>
         static float RiderAhead(Car c)
         {
-            float m = 99; foreach (var r in Cars.all) if (r.bike && r != c && r.dx * c.dx + r.dz * c.dz > -.3f && Ahead(c, r.x, r.z, c.bl ? 15 : 11)) m = Mathf.Min(m, Mathf.Max(1.5f, r.sp * .9f)); return m;
+            float m = 99; foreach (var r in Cars.all) if (r.bike && !r.Down && r != c && r.dx * c.dx + r.dz * c.dz > -.3f && Ahead(c, r.x, r.z, c.bl ? 15 : 11)) m = Mathf.Min(m, Mathf.Max(1.5f, r.sp * .9f)); return m;
         }
         /// <summary>(x, z) aracın önünde mi: ileri 0..len, yanal 2.2 m içinde.</summary>
         static bool Ahead(Car c, float x, float z, float len)
@@ -479,7 +482,7 @@ namespace AsfaltSehir
                 foreach (var o in Cars.all) if (o != c && !o.bike && Ahead(c, o.x, o.z, 13)) { bl = true; break; }
                 if (!bl && pl && !pl.inCar && pl.ms == "none" && Ahead(c, pl.x, pl.z, 13)) bl = true;
                 if (c.ghost > 0) { c.ghost -= dt; bl = false; } else if (bl) { if ((c.wait += dt) > 4) { c.ghost = 2.5f; c.wait = 0; } } else c.wait = 0;
-                if (bl || PedAhead(c, 13)) v = 0; if (c.ghost <= 0) v = Mathf.Min(v, RiderAhead(c));
+                if (bl || PedAhead(c, 13) || FallenAhead(c, 15)) v = 0; if (c.ghost <= 0) v = Mathf.Min(v, RiderAhead(c));
                 c.sp += Clamp(v - c.sp, -5 * dt, 2.5f * dt); c.s = Mod(c.s + c.sp * dt, R.L);
                 float d2 = Mod(stS - c.s, R.L);
                 if ((d2 < .6f || d2 > R.L - 3) && c.sp < 1) { c.s = stS; c.sp = 0; c.dw = 8; c.cur = c.si; if (me) { Hud.Chime(); Hud.Toast(R.no + " · " + PlayerController.StopName(R, c.si) + " · inmek için kapıya yürü"); } }

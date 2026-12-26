@@ -179,6 +179,7 @@ namespace AsfaltSehir
                 foreach (var c in Cars.all)
                 {
                     if (c.bl) { Traffic.BusPush(c, ref x, ref z, Radius); continue; }
+                    if (c.bike) { if (!c.Down) { var q = c.BikeAt; float ax = x - q.x, az = z - q.y, e = Hypot(ax, az); if (e < .8f && e > 1e-4f) { x = q.x + ax / e * .8f; z = q.y + az / e * .8f; } } continue; }
                     float dx = x - c.x, dz = z - c.z, d = Hypot(dx, dz);
                     if (d < 1.9f && d > 1e-4f) { x = c.x + dx / d * 1.9f; z = c.z + dz / d * 1.9f; }
                 }
@@ -249,6 +250,7 @@ namespace AsfaltSehir
             foreach (var o in Cars.all)
             {
                 if (o == c) continue;
+                if (o.bike) { if (o.RunOver(c.x, c.z, c.h, 2.15f, .95f, c.v)) { Sfx.Crash(Mathf.Abs(c.v) * .4f); shake = Mathf.Max(shake, .15f); c.v *= .88f; } continue; }   // bisikletli arabayı durdurmaz, düşer
                 if (o.bl) { if (Traffic.BusPush(o, ref c.x, ref c.z, 1.1f)) hit = true; continue; }
                 float dx = c.x - o.x, dz = c.z - o.z, d = Hypot(dx, dz);
                 if (d < 2.3f && d > 1e-4f) { c.x = o.x + dx / d * 2.3f; c.z = o.z + dz / d * 2.3f; hit = true; }
