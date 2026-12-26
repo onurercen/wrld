@@ -63,13 +63,14 @@ Shader "AsfaltSehir/CityTree"
             #ifdef UNITY_PASS_FORWARDBASE
             atten *= s.Sun;
             #endif
+            atten = lerp(atten, 1, .14 * s.Leaf);   // yaprak aralarından sızan güneş: taç içi gölge delik deşik
             half nl = dot(s.N2, lightDir);
             half diff = lerp(saturate(nl), saturate(nl * .7 + .3), s.Leaf);   // yaprak: sarmalı ışık, sert kenar yok
             half back = pow(saturate(dot(viewDir, -lightDir)), 3) * s.Leaf * (.35 + .65 * s.Thin);
             #ifdef UNITY_PASS_FORWARDADD
             back *= .25;   // sokak lambası yaprağı içinden yakmasın
             #endif
-            half3 trans = s.Albedo * half3(1.35, 1.6, .55) * back;          // arkadan aydınlanan yaprak sarı-yeşil parlar
+            half3 trans = s.Albedo * half3(1.15, 1.3, .55) * back;          // arkadan aydınlanan yaprak sarı-yeşil parlar
             // güneşe bakmayan yüz tacın kendi gölgesinde (atten≈0) — geçirgenlik gölgeyle tümden sönmesin
             half4 c; float sp = CitySpec(s.N2, lightDir, viewDir, .5) * .035 * saturate(nl) * s.Leaf;   // mumsu yaprak yüzü
             c.rgb = ((s.Albedo * diff + sp) * atten + trans * lerp(.3, 1, atten)) * _LightColor0.rgb; c.a = s.Alpha;
@@ -103,7 +104,7 @@ Shader "AsfaltSehir/CityTree"
             else
             {
                 float big = vnoise3(p * .9), fine = vnoise3(p * 5.3 + 11); c *= .84 + .3 * big; float top = saturate(n.y * .5 + .5);
-                c = lerp(c * fixed3(.9, .97, .93), c * fixed3(1.07, 1.03, .86), saturate(top * .7 + (fine - .5) * .5));
+                c = lerp(c * fixed3(.95, .98, .92), c * fixed3(1.02, 1, .9), saturate(top * .7 + (fine - .5) * .5));
                 if (card > .5) { c *= .45 + .78 * lum; n = normalize(n + float3(tw.x, tw.x * tw.y * 1.5, tw.y) * .75); if (dot(n, V) < 0) n = normalize(n - V * dot(n, V) * 1.1); o.Thin = saturate(ao) * lum; }
                 else
                 {   // içteki dolu kütle: aynı atlasın çit gözü üç düzlemden biriyle döşenir, aralar koyu

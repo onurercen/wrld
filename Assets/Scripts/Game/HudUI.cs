@@ -28,6 +28,7 @@ namespace AsfaltSehir
         CanvasScaler scaler;
         PlayerController pl; CameraRig rig; CityMap map;
 
+        float hintT;
         Pill money, trips, buffs, mission, hint, clock, wp, prompt, speed, radio, toast;
         RectTransform arrow, nitroBar, nitroFill, kLbl, touch, knob;
         RawImage mini; GameObject pauseBtn, overlay; Text ovTitle, ovSub, jumpLbl;
@@ -133,7 +134,8 @@ namespace AsfaltSehir
             var mt = pl && !ovOn ? (Shift.On ? Shift.Text() : Mission.Text(pl)) : null;
             mission.Show(mt != null);
             if (mt != null) { mission.Set(mt); arrow.localEulerAngles = new Vector3(0, 0, -Mission.ArrowAngle(pl, rig ? rig.yaw : 0) * Mathf.Rad2Deg); }
-            hint.Show(!ovOn && Cursor.lockState != CursorLockMode.Locked && Hud.Menu == null && !PauseMenu.Open && !touchOn);
+            if (!ovOn) hintT += Time.unscaledDeltaTime;   // tuş yardımı oyuna girince 10 sn durur; sonra Duraklat menüsünde
+            hint.Show(hintT < 10 && !ovOn && Cursor.lockState != CursorLockMode.Locked && Hud.Menu == null && !PauseMenu.Open && !touchOn);
 
             if (map && map.MiniTex)
             {

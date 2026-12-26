@@ -145,7 +145,7 @@ namespace AsfaltSehir
         // ---------- otobüs şeridi (Unity'ye özel) ----------
         // Londra usulü: kırmızı asfalt, iç kenarda kalın beyaz çizgi (kavşağa girişte kesik), şerit başında "BUS LANE" yazısı.
         // Güzergah noktaları şerit ortasında (eksenden 3,5 m) → kırmızı bant eksenden 2 m'den kenar çizgisine (6,4 m) kadar.
-        static readonly Color cBusLane = Ct.Hex(0x8f2a25);
+        static readonly Color cBusLane = Ct.Hex(0x7d3a33);
         const float BL0 = 2f, BLY = .009f;
         static readonly string[] GLYPH = {
             "B", "110101110101110", "U", "101101101101111", "S", "111100111001111", "L", "100100100100111",

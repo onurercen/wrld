@@ -147,6 +147,8 @@ namespace AsfaltSehir
         }
 
         static Color C(string hex) => Ct.Hex(hex);
+        /// <summary>Dükkân renginin boya hali: arayüzdeki parlak renk cephede solgun ve koyu durur.</summary>
+        static Color Trade(string hex) { Color.RGBToHSV(Ct.Hex(hex), out float h, out float s, out float v); return Color.HSVToRGB(h, s * .72f, v * .5f); }
         static Color C(int hex) => Ct.Hex(hex);
         static readonly Color white = Color.white;
         static readonly Color cWalk = Ct.Hex(0xb9b5ad), cGrass = Ct.Hex(0x5a9a45), cPave = Ct.Hex(0xcfc6b4), cStone = Ct.Hex(0xc9c2b4),
@@ -201,8 +203,8 @@ namespace AsfaltSehir
             if (LogSlow && sw.ElapsedMilliseconds > 8) Debug.Log($"[AsfaltSehir] blok {i},{j} {info.kind}: toplam {sw.ElapsedMilliseconds} ms (bilgi {t0}, yol {t1 - t0}, içerik {t2 - t1}, mesh {sw.ElapsedMilliseconds - t2})");
         }
 
-        /// <summary>Dükkan girişi: yerde renkli halka (2,4–3 m), kafe/restoran dışında 14 m'lik toplamalı ışık sütunu.
-        /// JS: G.ring + S.ringM (opaklık .9), G.beam + S.beamM (opaklık .18, AdditiveBlending).</summary>
+        /// <summary>Dükkan girişi: yerde yalnız yakında görünen ince halka. JS'deki 14 m'lik ışık sütunu yok: sokağı oyun gibi gösteriyordu, yeri haritadaki simge ve E ipucu tutar.
+        /// JS: G.ring + S.ringM.</summary>
         static void ShopMarker(Transform p, Vector2 sp, Net.ShopDef S)
         {
             var c = C(S.col);
@@ -212,18 +214,9 @@ namespace AsfaltSehir
             {
                 float a = k * Mathf.PI * 2 / N, b = (k + 1) * Mathf.PI * 2 / N;
                 Vector3 V(float r, float t) => new Vector3(sp.x + Mathf.Cos(t) * r, .32f, sp.y + Mathf.Sin(t) * r);
-                ring.QuadAuto(V(2.4f, a), V(2.4f, b), V(3, b), V(3, a), c);
+                ring.QuadAuto(V(2.62f, a), V(2.62f, b), V(2.72f, b), V(2.72f, a), c);
             }
-            ring.ToObject("dukkan halkasi", p, CityAssets.ShopRing, false);
-            if (S.eat) return;
-            var beam = new Geo();
-            for (int k = 0; k < 20; k++)
-            {
-                float a = k * Mathf.PI * 2 / 20, b = (k + 1) * Mathf.PI * 2 / 20;
-                Vector3 V(float y, float t) => new Vector3(sp.x + Mathf.Cos(t) * 2.8f, y, sp.y + Mathf.Sin(t) * 2.8f);
-                beam.QuadAuto(V(.25f, a), V(.25f, b), V(14.25f, b), V(14.25f, a), c);
-            }
-            beam.ToObject("dukkan isigi", p, CityAssets.ShopBeam, false);
+            ring.ToObjectNear("dukkan halkasi", p, CityAssets.ShopRing, 22, false);
         }
 
         /// <summary>JS'deki büyük yol düzlemi (y=0, ızgara dokulu) bu bloğun hücresi kadarı; suyun olduğu yerde delik + kıyı duvarı.</summary>
@@ -313,8 +306,8 @@ namespace AsfaltSehir
             else if (info.shop != null && Net.SHOPS[info.shop].eat) { Eatery(x, info.shop); ch.shop = info.shop; ch.shopSpot = Net.ShopSpot(i, j); }
             else if (info.shop != null)
             {
-                var S = Net.SHOPS[info.shop]; float bx0 = ax + 2, bx1 = ax + A - 2, bz0 = az + A * .45f, bz1 = az + A - 1.5f; var c = C(S.col);
-                ShopHall(x, bx0, bz0, bx1, bz1, 9, C(S.wall), c, true);
+                var S = Net.SHOPS[info.shop]; float bx0 = ax + 2, bx1 = ax + A - 2, bz0 = az + A * .45f, bz1 = az + A - 1.5f; var c = Trade(S.col);
+                ShopHall(x, bx0, bz0, bx1, bz1, 9, Color.Lerp(C(S.wall), C(0xd8d0bf), .75f), c, true);
                 x.S.Box(bx0 + 1, 5.3f, bz0 - 1.3f, bx1 - 1, 5.5f, bz0, c);
                 // tabela (JS: G.sign 16×3 düzlem, y 7,4, S.sign = label(ad büyük harf, renk, beyaz)); arkasında ince levha
                 x.S.Box((bx0 + bx1) / 2 - 8, 5.9f, bz0 - .12f, (bx0 + bx1) / 2 + 8, 8.9f, bz0, c);
@@ -938,11 +931,18 @@ namespace AsfaltSehir
             x.S.Gable(24, 32, 14, 12, 0, 7.3f, 10.2f, C("#5b5f66"), wc, true);
             x.S.Box(27, 8, 28, 28.2f, 11.6f, 29.2f, C("#7a3f30"));
             x.cols.Add(Col.AABB(17, 26, 31, 38, 7.3f));
-            BoxC(x.S, 16.95f, 1.45f, 32, .12f, 2.3f, 1.3f, cHdoor); BoxC(x.S, 16.4f, .35f, 32, 1.2f, .2f, 2.2f, cStone); BoxC(x.S, 13, .29f, 32, 6.6f, .04f, 1.6f, cStone);
-            Sign.Make(x.go, "UNTERSCHLUPF", cHdoor, white, 16.9f, 3.15f, 32, -Mathf.PI / 2, 3.4f, .62f, 0);   // JS: kapının üstü, batıya bakar
+            {   // kapı: beyaz kasa, vasistas, altı aynalı koyu yeşil kanat, pirinç kol, posta ağzı, numara
+                var D = new Fr(17, 26, 0, 1, 1, 0); var g = x.pr; Color fr = Hx(0xe4e0d4, .35f), dr = Hx(0x1d3b33, .75f), dk = Hx(0x17302a, .7f), br = Hx(0xb08d45, .8f); const float u = 6;
+                D.Bar(g, u - .66f, u + .66f, -.05f, 0, .3f, 2.95f, fr); D.Bar(g, u - .5f, u + .5f, -.09f, -.04f, .34f, 2.36f, dr); D.Bar(g, u - .5f, u + .5f, -.07f, -.04f, 2.46f, 2.84f, Hx(0x20262b, .9f)); D.Bar(g, u - .78f, u - .62f, -.13f, 0, .3f, 3f, fr); D.Bar(g, u + .62f, u + .78f, -.13f, 0, .3f, 3f, fr); D.Bar(g, u - .86f, u + .86f, -.24f, 0, 3f, 3.14f, fr);
+                foreach (float s in new[] { -.24f, .24f }) foreach (var (a, b) in new[] { (.46f, .98f), (1.2f, 1.72f), (1.82f, 2.24f) }) { D.Bar(g, u + s - .17f, u + s + .17f, -.105f, -.085f, a, b, dk); D.Bar(g, u + s - .13f, u + s + .13f, -.118f, -.1f, a + .04f, b - .04f, dr); }
+                D.Bar(g, u - .14f, u + .14f, -.105f, -.085f, 1.06f, 1.13f, br); D.Bar(g, u + .4f, u + .45f, -.15f, -.085f, 1.18f, 1.24f, br); D.Bar(g, u - .95f - .3f, u - .95f + .02f, -.03f, 0, 1.75f, 1.95f, br);
+            }
+            BoxC(x.S, 16.4f, .35f, 32, 1.2f, .2f, 2.2f, cStone); BoxC(x.S, 13, .29f, 32, 6.6f, .04f, 1.6f, cStone);
+            Sign.Make(x.go, "UNTERSCHLUPF", C("#20302b"), C("#d8cba6"), 16.96f, 3.36f, 32, -Mathf.PI / 2, 1.5f, .27f, 0);   // JS: kapının üstü, batıya bakar; burada küçük ev levhası
             void Hd(float a, float b, float c, float e) { x.T.HedgeAABB(a, b, c, e, .25f, 1, cHedge); x.cols.Add(Col.AABB(a, b, c, e, 1.25f)); }
             Hd(ax, az, ax + .8f, 30.6f); Hd(ax, 33.4f, ax + .8f, az + A); Hd(ax, az, ax + A, az + .8f); Hd(ax, az + A - .8f, ax + A, az + A); Hd(ax + A - .8f, az, ax + A, az + A);
-            BoxC(x.S, 11.6f, .85f, 34.2f, .5f, .6f, .4f, cHdoor); BoxC(x.S, 11.6f, .4f, 34.2f, .12f, .8f, .12f, cPole);
+            {   // direkli posta kutusu: eğimli kapak, mektup ağzı, bayrak yerine pirinç kilit
+                var g = x.pr; Color b = Hx(0x23302c, .55f), l = Hx(0x1a2421, .55f); BoxC(g, 11.6f, .62f, 34.2f, .07f, .78f, .07f, l); BoxC(g, 11.6f, 1.17f, 34.2f, .2f, .36f, .32f, b); BoxC(g, 11.6f, 1.37f, 34.2f, .25f, .04f, .37f, l); BoxC(g, 11.49f, 1.28f, 34.2f, .02f, .025f, .22f, Hx(0x0c0f0e, .2f)); BoxC(g, 11.49f, 1.1f, 34.2f, .02f, .04f, .04f, Hx(0xb08d45, .8f)); }
             Trees(x, new List<Vector4> { new Vector4(13, .25f, 16, .9f), new Vector4(13.5f, .25f, 48, .8f), new Vector4(40, .25f, 15, 1), new Vector4(45, .25f, 47, .9f), new Vector4(37, .25f, 44, .7f) });
         }
 
@@ -954,13 +954,13 @@ namespace AsfaltSehir
         /// <summary>Kafe / restoran: tenteli cephe, masalar, şemsiyeler, oturan müşteriler. JS: eatery.</summary>
         static void Eatery(Ctx x, string t)
         {
-            var S = Net.SHOPS[t]; bool cafe = t == "kafe"; float ax = x.ax, az = x.az, A = x.A; var c = C(S.col);
+            var S = Net.SHOPS[t]; bool cafe = t == "kafe"; float ax = x.ax, az = x.az, A = x.A; var c = Trade(S.col);
             float bx0 = ax + 3, bx1 = ax + A - 3, bz0 = az + A * .45f, bz1 = az + A - 1.5f, h = cafe ? 8.2f : 10.4f;
             ShopHall(x, bx0, bz0, bx1, bz1, h, C(S.wall), c, false); x.cols.Add(Col.AABB(bx0, bz0, bx1, bz1, h));
             var F = x.S;
             F.Box(bx0 + 1.5f, .9f, bz0 - .12f, bx1 - 1.5f, 3.3f, bz0, C(0x1c2531)); F.Box((bx0 + bx1) / 2 - 1, .25f, bz0 - .14f, (bx0 + bx1) / 2 + 1, 3.1f, bz0 - .02f, C(0x4a3424));
-            var st = cafe ? new[] { S.col, "#f4ead8" } : new[] { S.col, "#2c2f35" };
-            int kk = 0; for (float px = bx0 + 1; px < bx1 - 1; px += 1.4f, kk++) F.Box(px, 3.65f, bz0 - 2.4f, Mathf.Min(px + 1.4f, bx1 - 1), 3.95f, bz0, C(st[kk % 2]));
+            var st = cafe ? new[] { c, C("#e6dcc8") } : new[] { c, C("#2c2f35") };
+            int kk = 0; for (float px = bx0 + 1; px < bx1 - 1; px += 1.4f, kk++) F.Box(px, 3.65f, bz0 - 2.4f, Mathf.Min(px + 1.4f, bx1 - 1), 3.95f, bz0, st[kk % 2]);
             // tabela: JS G.sign ×0,8 (12,8×2,4, y 5,6), eatSign(isim, renk) — isim blok hash'inden (Economy.EatInfo)
             F.Box((bx0 + bx1) / 2 - 6.4f, 4.4f, bz0 - .12f, (bx0 + bx1) / 2 + 6.4f, 6.8f, bz0, c);
             Sign.Make(x.go, Economy.EatInfo(x.i, x.j, t).n, c, white, (bx0 + bx1) / 2, 5.6f, bz0 - .14f, Mathf.PI, 12.8f, 2.4f, 0);

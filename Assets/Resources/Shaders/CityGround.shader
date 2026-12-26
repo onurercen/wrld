@@ -62,7 +62,7 @@ Shader "AsfaltSehir/CityGround"
             float3 m = (.9 + .16 * big) * (.95 + .1 * mid);
             m *= lerp(float3(1.03, 1, .96), float3(.97, 1, 1.03), vnoise(w * .02 + 60));      // döküm döküm sıcak/soğuk ton
             // agrega: ~2 cm taneler, açık renkli taşlar; kabartma komşu örnek farkından
-            float fa = saturate(1.5 - px * 34) * near;
+            float fa = saturate(1.6 - px * 60) * near;
             bump = 0;
             float rough = .5;
             UNITY_BRANCH if (fa > .01)
@@ -81,7 +81,9 @@ Shader "AsfaltSehir/CityGround"
             float pd = boxd(pf - off, hs) + (vnoise(w * 5) - .5) * .03;
             float pin = step(ph, .46) * (1 - smoothstep(-px, px, pd));
             float tone = hash12(pc + 21);
-            m *= lerp(1, tone < .6 ? .76 : 1.13, pin);                                         // yeni (koyu) / eski (açık) dolgu
+            m *= lerp(1, tone < .6 ? .66 : 1.2, pin);
+            // yeniden serilmiş boylar: 23-31 m'lik parçalar arasında keskin ton sınırı ve zift dikişi
+            float2 rs = w / float2(31, 23) + .37, rf = abs(frac(rs) - .5); m *= .9 + .2 * hash12(floor(rs) + 41); float js = (.5 - max(rf.x, rf.y)) * 25; m *= 1 - .3 * (1 - smoothstep(.02, .05 + px, js + (vnoise(w * 3) - .5) * .03)) * saturate(1.3 - px * 8);                                         // yeni (koyu) / eski (açık) dolgu
             float seam = step(ph, .46) * (1 - smoothstep(.02 + px * .5, .045 + px, abs(pd))) * saturate(1.3 - px * 12);
             m *= 1 - .42 * seam; gloss += .25 * seam;
             // çatlaklar: bükülmüş gürültünün eş yükselti çizgisi, yalnız yorgun bölgelerde
@@ -103,7 +105,7 @@ Shader "AsfaltSehir/CityGround"
             float oh = hash12(oc + 31);
             float od = length((of - (float2(hash12(oc + 6), hash12(oc + 8)) - .5) * .5) * float2(1, 1.25)) + (vnoise(w * 7) - .5) * .06;
             float oil = step(oh, .11) * (1 - smoothstep(.01 + .04 * hash12(oc + 3), .04 + .09 * hash12(oc + 3), od));
-            m *= 1 - .24 * oil; gloss += .3 * oil;
+            m *= 1 - .4 * oil; gloss += .3 * oil;
             return m;
         }
 
@@ -128,7 +130,7 @@ Shader "AsfaltSehir/CityGround"
             float gloss = 0;
             float2 fwUV = fwidth(IN.uv_MainTex);   // türev dal dışında (çatı deseni kullanır)
             float fwW = length(fwidth(w));          // dünya xz'nin piksel başı değişimi (çakıl)
-            float4 dtA = tex2D(_DetTex, w * .72), dnA = tex2D(_DetN, w * .72), dtF = tex2D(_DetTex, w * 1.55), dnF = tex2D(_DetN, w * 1.55); float vOff = 0;
+            float4 dtA = tex2D(_DetTex, w * 1.9), dnA = tex2D(_DetN, w * 1.9), dtF = tex2D(_DetTex, w * 1.55), dnF = tex2D(_DetN, w * 1.55); float vOff = 0;
             float2 kuv = IN.worldNormal.y > .5 ? w : float2(IN.uv_MainTex.x, IN.worldPos.y); float4 dtK = tex2D(_DetTex, kuv * 1.9);
             float2 bump = 0; float sky = 0;         // sky: sıyırma açısında gök/sis yansıması gücü
 
@@ -236,8 +238,8 @@ Shader "AsfaltSehir/CityGround"
                 float lat = inV > .5 ? dc.x : dc.y, onSt = (inV + inH) * _Lanes;
                 float fadeL = saturate(1 - dist / 220) * onSt;
                 float rut = smoothstep(.5, .08, abs(abs(lat - 3.5) - .8)) * fadeL * (.5 + .5 * fbm(w * .35));
-                am *= 1 - rut * .13; ag += rut * .22; bump *= 1 - rut * .55;
-                am *= 1 - smoothstep(.45, .05, abs(lat - 3.5)) * .09 * fadeL * vnoise(w * .8 + 50);
+                am *= 1 - rut * .2; ag += rut * .22; bump *= 1 - rut * .55;
+                am *= 1 - smoothstep(.45, .05, abs(lat - 3.5)) * .2 * fadeL * vnoise(w * .8 + 50);
                 // oluk kiri yalnız bordür dibindeki şeritte (Geo.GUTV; ChunkManager.KerbPiece çizer) → çapraz caddenin ortasından geçmez
                 float gv = IN.uv_MainTex.y - 5000;
                 float gut = gv < -1 ? 0 : smoothstep(.08, .95, gv + (vnoise(w * 1.1) - .5) * .5 * saturate(gv * 4));
@@ -259,7 +261,7 @@ Shader "AsfaltSehir/CityGround"
                     float thr = .93 - wear * .52, gone = lerp(wear * .4, smoothstep(thr - .07, thr + .07, fch), fa) * paint;
                     float3 asp = fixed3(.231, .243, .267) * am;
                     float3 pt = c * lerp(1, am, .55) * (.86 + .14 * vnoise(w * .7 + 8));
-                    c = paint > .5 ? lerp(pt, asp, saturate(gone + rut * .3)) : c * am * .72;
+                    c = paint > .5 ? lerp(pt, asp, saturate(gone + rut * .3)) : lerp(c * am * .8, float3(.27, .265, .27) * am, smoothstep(.42, .72, rut * .28 + fbm(w * .55 + 13) * .55 + (dtF.a - .5) * .7 + (.5 - dtA.r) * .3 * fa) * .62);   // kırmızı şerit: tekerlek izinde ve yamalarda asfalta aşınmış
                     gloss = lerp(ag, .3, paint * (1 - gone)); bump *= lerp(1, .5, paint);
                 }
                 sky = .16;

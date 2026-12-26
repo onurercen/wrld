@@ -7,7 +7,7 @@ namespace AsfaltSehir
     public static class CityAssets
     {
         static bool ready;
-        public static Material Road, Marks, Ground, LmGround, Wall, Plain, River, Tree, Bulb, Prop, Facade, Rail, Letters, ShopRing, ShopBeam;
+        public static Material Road, Marks, Ground, LmGround, Wall, Plain, River, Tree, Bulb, Prop, Facade, Rail, Letters, ShopRing;
         public static Texture2D RoadTex, WinTex;
 
         public static void Init()
@@ -33,9 +33,7 @@ namespace AsfaltSehir
             River = new Material(Shader.Find("AsfaltSehir/CityWater")); // Unity'ye özel: dalgalı, gökyüzünü yansıtan su
             Sky = new Material(Shader.Find("AsfaltSehir/CitySky"));
             // dükkan önü işaretleri (JS: ringM .9 opak, beamM .18 toplamalı)
-            ShopRing = new Material(Shader.Find("AsfaltSehir/CityGlow")) { color = new Color(1, 1, 1, .9f) };
-            ShopBeam = new Material(Shader.Find("AsfaltSehir/CityGlow")) { color = new Color(1, 1, 1, .18f) };
-            ShopBeam.SetFloat("_Src", (float)UnityEngine.Rendering.BlendMode.One); ShopBeam.SetFloat("_Dst", (float)UnityEngine.Rendering.BlendMode.One); ShopBeam.SetFloat("_Add", 1);
+            ShopRing = new Material(Shader.Find("AsfaltSehir/CityGlow")) { color = new Color(1, 1, 1, .5f) };
         }
 
         public static Material Sky;

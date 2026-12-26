@@ -265,7 +265,7 @@ namespace AsfaltSehir
                 var q = lc + new Vector3(d.x * r * j, d.y * r * j * .86f, d.z * r * j);
                 vp[k] = q;
                 var nTop = (q - cc).normalized;
-                vn[k] = (d + nTop * 1.2f).normalized;
+                vn[k] = (d * .4f + nTop * 1.7f + V(0, .3f, 0)).normalized;
                 float up = Mathf.Clamp01((q.y - (cc.y - R * .85f)) / (R * 1.7f));
                 float outr = Mathf.Clamp01((q - cc).magnitude / R);
                 float ao = Mathf.Lerp(.42f, 1, up) * Mathf.Lerp(.72f, 1, outr);
@@ -313,7 +313,7 @@ namespace AsfaltSehir
             {
                 float yy = 1 - 2 * (k + .5f) / m, q = Mathf.Sqrt(1 - yy * yy), a = off + k * 2.39996f; float h1 = TH(sx + k, sz, seed + 410), h2 = TH(sx, sz + k, seed + 420), h3 = TH(sx + k, sz - k, seed + 430);
                 var d = V(Mathf.Cos(a) * q, yy, Mathf.Sin(a) * q); var o = lc + V(d.x * r, d.y * r * sqy, d.z * r) * (.74f + .26f * h1);
-                var nTop = (o - cc).normalized; var nn = (d + nTop * 1.3f + V(0, .15f, 0)).normalized;
+                var nTop = (o - cc).normalized; var nn = (d * .4f + nTop * 1.7f + V(0, .3f, 0)).normalized;   // ışık topağa değil tacın bütününe göre
                 var side = Vector3.Cross(d, Mathf.Abs(d.y) > .9f ? Vector3.right : Vector3.up).normalized; var up = Vector3.Cross(side, d); float ro = h2 * 6.28f, ti = .35f + .75f * h3;   // dışa eğim
                 var e1 = side * Mathf.Cos(ro) + up * Mathf.Sin(ro); var e2 = (Vector3.Cross(d, e1) * Mathf.Cos(ti) + d * Mathf.Sin(ti)).normalized; float s = hs * (.8f + .4f * h1);
                 float hu = Mathf.Clamp01((o.y - (cc.y - R * .85f)) / (R * 1.7f)), ou = Mathf.Clamp01((o - cc).magnitude / R), ao = Mathf.Lerp(.5f, 1, hu) * Mathf.Lerp(.62f, 1, ou * ou), w = Mathf.Clamp01((o.y - y0) / hTop);
@@ -327,9 +327,9 @@ namespace AsfaltSehir
             Lod ??= new Geo(); Lod2 ??= new Geo(); int k = 0;
             foreach (var (o, r) in crown)
             {
-                var cl = lc * (.94f + .1f * TH(x, z, 50 + k)); cl.a = 1; float big = Mathf.Clamp(r / 1.1f, .7f, 1.8f); int m = Mathf.RoundToInt(17 * Mathf.Sqrt(big) + 4);
-                Lump(o, r * .66f, cc, R, y, hTop, cl, x, z, k, .2f); Leaves(o, r, .88f, m, Mathf.Min(.62f, .3f + .22f * r), cc, R, y, hTop, cl, x, z, k, 0);
-                Lod.Lump(o, r * .7f, cc, R, y, hTop, cl, x, z, k, .2f); Lod.Leaves(o, r, .88f, 7, .3f + .4f * r, cc, R, y, hTop, cl, x, z, k, 0); k++;
+                var cl = lc * (.97f + .06f * TH(x, z, 50 + k)); cl.a = 1; float big = Mathf.Clamp(r / 1.1f, .5f, 1.8f); int m = Mathf.RoundToInt(17 * Mathf.Sqrt(big) + 3);
+                Lump(o, r * .5f, cc, R, y, hTop, cl, x, z, k, .25f); Leaves(o, r, .88f, m, Mathf.Min(.6f, .27f + .24f * r), cc, R, y, hTop, cl, x, z, k, 0);
+                Lod.Lump(o, r * .62f, cc, R, y, hTop, cl, x, z, k, .2f); Lod.Leaves(o, r, .88f, 5, .3f + .4f * r, cc, R, y, hTop, cl, x, z, k, 0); k++;
             }
             Lod2.Lump(cc, .82f * R, cc, R, y, hTop, lc, x, z, 0, .22f); Lod2.Leaves(cc, R * .95f, .9f, 9, .52f * R, cc, R, y, hTop, lc, x, z, 0, 0); crown.Clear();
         }
@@ -350,27 +350,27 @@ namespace AsfaltSehir
         public void Tree(float x, float y, float z, float s, Color trunk, Color leaf)
         {
             float R = 1.8f * s, cy = y + 3.2f * s, hTop = cy + R - y, br = .84f + .24f * TH(x, z, 1), hu = TH(x, z, 2);
-            var lc = leaf * br; lc = hu < .5f ? Color.Lerp(lc, new Color(lc.r * .84f, lc.g * .96f, lc.b * 1.1f), (.5f - hu) * 1.6f) : Color.Lerp(lc, new Color(lc.r * 1.2f, lc.g * 1.06f, lc.b * .74f), (hu - .5f) * 1.6f); lc.a = 1;
-            var tc = Color.Lerp(trunk, new Color(.39f, .365f, .31f), .75f) * (.85f + .25f * TH(x, z, 3)); tc.a = 1; var cc = V(x, cy, z); float a0 = TH(x, z, 4) * Mathf.PI * 2, fork = y + 1.9f * s;
+            var lc = leaf * br; lc = hu < .5f ? Color.Lerp(lc, new Color(lc.r * .84f, lc.g * .96f, lc.b * 1.1f), (.5f - hu) * 1.6f) : Color.Lerp(lc, new Color(lc.r * 1.12f, lc.g * 1.0f, lc.b * .8f), (hu - .5f) * 1.6f); lc.a = 1;
+            var tc = Color.Lerp(trunk, new Color(.39f, .365f, .31f), .75f) * (.85f + .25f * TH(x, z, 3)); tc.a = 1; var cc = V(x, cy, z); float a0 = TH(x, z, 4) * Mathf.PI * 2, fork = y + 1.45f * s;
             var top = V(x + (TH(x, z, 8) - .5f) * .3f * s, fork, z + (TH(x, z, 9) - .5f) * .3f * s);
             Trunk(x, y - .08f, z, .34f * s, .2f * s, .45f * s, 8, tc, a0, hTop, .5f, .85f); Trunk(x, y + .37f * s, z, .2f * s, .15f * s, fork - y - .37f * s, 8, tc, a0, hTop, .85f, .8f);
-            crown.Clear(); crown.Add((cc + V(0, .02f * R, 0), .66f * R)); Limb(V(x, fork - .1f, z), cc + V(0, .2f * R, 0), .13f * s, .05f * s, tc, y, hTop);
-            int lm = 4 + (TH(x, z, 12) > .5f ? 1 : 0);
+            crown.Clear(); crown.Add((cc + V(0, .06f * R, 0), .56f * R)); Limb(V(x, fork - .1f, z), cc + V(0, .2f * R, 0), .14f * s, .05f * s, tc, y, hTop);
+            int lm = 6 + (TH(x, z, 12) > .5f ? 1 : 0);
             for (int k = 0; k < lm; k++)
             {
-                float an = a0 + k * Mathf.PI * 2 / lm + (TH(x, z, 10 + k) - .5f) * .8f, dd = (.5f + .16f * TH(x, z, 20 + k)) * R, dy = (-.3f + .42f * TH(x, z, 30 + k)) * R; var o = cc + V(Mathf.Cos(an) * dd, dy, Mathf.Sin(an) * dd);
-                crown.Add((o, (.4f + .12f * TH(x, z, 40 + k)) * R)); Limb(V(x, fork - .15f, z), Vector3.Lerp(V(x, fork, z), o, .85f), .1f * s, .035f * s, tc, y, hTop);
+                float an = a0 + k * Mathf.PI * 2 / lm + (TH(x, z, 10 + k) - .5f) * .8f, dd = (.5f + .24f * TH(x, z, 20 + k)) * R, dy = (-.2f + .55f * TH(x, z, 30 + k)) * R; var o = cc + V(Mathf.Cos(an) * dd, dy, Mathf.Sin(an) * dd);
+                crown.Add((o, (.3f + .13f * TH(x, z, 40 + k)) * R)); Limb(V(x, fork - .15f, z), Vector3.Lerp(V(x, fork, z), o, .85f), .11f * s, .035f * s, tc, y, hTop);
             }
-            crown.Add((cc + V((TH(x, z, 5) - .5f) * .5f * R, .56f * R, (TH(x, z, 6) - .5f) * .5f * R), .42f * R)); Crown(cc, R, y, hTop, lc, x, z);
+            crown.Add((cc + V((TH(x, z, 5) - .5f) * .5f * R, .58f * R, (TH(x, z, 6) - .5f) * .5f * R), .4f * R)); crown.Add((cc + V((TH(x, z, 15) - .5f) * .9f * R, .42f * R, (TH(x, z, 16) - .5f) * .9f * R), .3f * R)); Crown(cc, R, y, hTop, lc, x, z);
             Lod.Trunk(x, y - .05f, z, .3f * s, .14f * s, 2.3f * s, 5, tc, a0, hTop); Lod2.Trunk(x, y - .05f, z, .28f * s, .14f * s, 2.3f * s, 4, tc, a0, hTop);
         }
 
         /// <summary>Kaldırım ağacı: budanmış yüksek gövde (taç 3 m'nin üstünde), dar taç.</summary>
         public void StreetTree(float x, float y, float z, float s, Color trunk, Color leaf)
         {
-            float R = 1.5f * s, cy = y + 4.35f * s + .3f, hTop = cy + R * 1.2f - y; var cc = V(x, cy, z); float a0 = TH(x, z, 4) * Mathf.PI * 2, br = .88f + .2f * TH(x, z, 1), fork = cy - R * .75f; var lc = leaf * br; lc.a = 1;
-            Trunk(x, y - .05f, z, .19f, .13f, .4f, 8, trunk, a0, hTop, .5f, .85f); Trunk(x, y + .35f, z, .13f, .1f, fork - y - .35f, 8, trunk, a0, hTop, .85f, .8f); crown.Clear(); crown.Add((cc, .68f * R)); crown.Add((cc + V(0, .66f * R, 0), .5f * R)); Limb(V(x, fork - .05f, z), cc + V(0, .5f * R, 0), .09f, .03f, trunk, y, hTop);
-            for (int k = 0; k < 4; k++) { float an = a0 + k * Mathf.PI / 2 + (TH(x, z, 60 + k) - .5f) * .7f; var o = cc + V(Mathf.Cos(an) * .48f * R, (-.28f + .42f * TH(x, z, 30 + k)) * R, Mathf.Sin(an) * .48f * R); crown.Add((o, (.4f + .1f * TH(x, z, 40 + k)) * R)); Limb(V(x, fork - .1f, z), Vector3.Lerp(V(x, fork, z), o, .8f), .06f, .025f, trunk, y, hTop); }
+            float R = 1.5f * s, cy = y + 4.35f * s + .3f, hTop = cy + R * 1.2f - y; var cc = V(x, cy, z); float a0 = TH(x, z, 4) * Mathf.PI * 2, br = .88f + .2f * TH(x, z, 1), fork = cy - R * 1.12f; var lc = leaf * br; lc.a = 1;
+            Trunk(x, y - .05f, z, .19f, .13f, .4f, 8, trunk, a0, hTop, .5f, .85f); Trunk(x, y + .35f, z, .13f, .1f, fork - y - .35f, 8, trunk, a0, hTop, .85f, .8f); crown.Clear(); crown.Add((cc, .56f * R)); crown.Add((cc + V((TH(x, z, 5) - .5f) * .4f * R, .7f * R, (TH(x, z, 6) - .5f) * .4f * R), .42f * R)); Limb(V(x, fork - .05f, z), cc + V(0, .5f * R, 0), .095f, .03f, trunk, y, hTop);
+            for (int k = 0; k < 6; k++) { float an = a0 + k * Mathf.PI / 3 + (TH(x, z, 60 + k) - .5f) * .7f; var o = cc + V(Mathf.Cos(an) * .54f * R, (-.3f + .75f * TH(x, z, 30 + k)) * R, Mathf.Sin(an) * .54f * R); crown.Add((o, (.3f + .13f * TH(x, z, 40 + k)) * R)); Limb(V(x, fork - .1f, z), Vector3.Lerp(V(x, fork, z), o, .85f), .07f, .025f, trunk, y, hTop); }
             Crown(cc, R, y, hTop, lc, x, z); Lod.Trunk(x, y - .05f, z, .16f, .1f, fork - y + .4f, 5, trunk, a0, hTop); Lod2.Trunk(x, y - .05f, z, .16f, .1f, fork - y + .5f, 4, trunk, a0, hTop);
         }
         /// <summary>Çalı topağı.</summary>

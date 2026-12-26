@@ -44,13 +44,13 @@ namespace AsfaltSehir
                     float br = .42f + .24f * lay; for (int k = 0; k < shoots; k++)
                     {
                         float a = (k + lay * .37f + R() * .5f) * 6.2832f / shoots, L = N * reach * (.72f + .28f * R()); if (lay == 0) Twig(cx, cy, C, C, a, L * .92f, 1.7f);
-                        for (float t = .12f; t < 1; t += .085f) foreach (int s in new[] { -1, 1 }) { if (R() < .2f) continue; float x = C + Mathf.Cos(a) * L * t, y = C + Mathf.Sin(a) * L * t; Leaf(cx, cy, x, y, a + s * (.55f + .55f * R()), N * leaf * (.7f + .5f * R()), w, br * (.85f + .3f * R()), false); }
+                        for (float t = .12f; t < 1; t += .062f) foreach (int s in new[] { -1, 1 }) { if (R() < .2f) continue; float x = C + Mathf.Cos(a) * L * t, y = C + Mathf.Sin(a) * L * t; Leaf(cx, cy, x, y, a + s * (.55f + .55f * R()), N * leaf * (.7f + .5f * R()), w, br * (.85f + .3f * R()), false); }
                         Leaf(cx, cy, C + Mathf.Cos(a) * L * .95f, C + Mathf.Sin(a) * L * .95f, a, N * leaf, w, br * 1.1f, false);
                     }
                     for (int k = 0; k < fill; k++) { float a = R() * 6.2832f, q = Mathf.Sqrt(R()) * N * reach * .85f; Leaf(cx, cy, C + Mathf.Cos(a) * q, C + Mathf.Sin(a) * q, R() * 6.2832f, N * leaf * (.7f + .5f * R()), w, br * (.85f + .3f * R()), false); }
                 }
             }
-            Spray(0, 0, 10, .42f, .072f, .29f, 60); Spray(1, 0, 12, .45f, .05f, .32f, 170); Spray(1, 1, 8, .43f, .068f, .26f, 16);
+            Spray(0, 0, 13, .43f, .046f, .32f, 110); Spray(1, 0, 14, .45f, .036f, .36f, 300); Spray(1, 1, 10, .43f, .046f, .3f, 24);
             for (int k = 0; k < 120; k++) { float x = N * (.06f + .88f * R()), c = 1 - Mathf.Abs(x / N - .5f) * 1.1f; Leaf(0, 1, x, 0, Mathf.PI / 2 + (R() - .5f) * .8f, N * (.35f + .6f * R()) * c, .016f + .01f * R(), .5f + .6f * k / 120f * (.7f + .5f * R()), true); }
 
             // boylar: renk örtüyle ağırlıklı küçülür, örtü oranı göz göz korunur
