@@ -14,7 +14,7 @@ namespace AsfaltSehir
         {
             if (ready) return;
             ready = true;
-            RoadTex = MakeRoadTex();
+            Surface.Init(); RoadTex = MakeRoadTex();
             WinTex = MakeWinTex();
             Road = Mat(Color.white, RoadTex, "AsfaltSehir/CityGround");
             Road.SetFloat("_Mode", 1);   // asfalt ayrıntısı (Unity'ye özel)
@@ -22,10 +22,10 @@ namespace AsfaltSehir
             Marks.SetFloat("_Mode", 2);
             Ground = Mat(Color.white, null, "AsfaltSehir/CityGround"); // blok zemini: metro merdiven ağızlarında delinir
             // simge yapıların düz renkli yüzeyleri: aynı zemin ayrıntısı (park çimi, meydan taşı), merdiven deliği yok
-            LmGround = Mat(Color.white, null, "AsfaltSehir/CityGround"); LmGround.SetFloat("_Holes", 0); LmGround.SetFloat("_MaxY", 1.2f);
+            LmGround = Mat(Color.white, null, "AsfaltSehir/CityGround"); LmGround.SetFloat("_Holes", 0); LmGround.SetFloat("_MaxY", 1.2f); LmGround.SetFloat("_Off", 2);
             Wall = Mat(Color.white, WinTex, "AsfaltSehir/CityWall");  // cam yansıması + kirlenme (Unity'ye özel)
             Plain = Mat(Color.white);   // zemin, çatı, eşyalar: renk köşe renginden gelir
-            Tree = Mat(Color.white, null, "AsfaltSehir/CityTree");   // Unity'ye özel: rüzgâr, yaprak kümeleri, AO, ışık geçirgenliği
+            Tree = Mat(Color.white, Foliage.Atlas, "AsfaltSehir/CityTree");   // Unity'ye özel: rüzgâr, yaprak kümeleri, AO, ışık geçirgenliği
             Bulb = Mat(Color.white); DayNight.Register(Bulb, "nlamp");   // gece yanar (JS: M.lamp.emissiveIntensity = gece·1,4)
             Prop = Mat(Color.white, null, "AsfaltSehir/CityProp");   // Unity'ye özel: sokak eşyası, park etmiş arabalar, dükkân önleri (köşe alfası = yüzey türü)
             Facade = Mat(Color.white, null, "AsfaltSehir/CityFacade"); Rail = Mat(Color.white, null, "AsfaltSehir/CityRail");   // Unity'ye özel: bina cepheleri (FacGeo, ChunkManager.Arch.cs)

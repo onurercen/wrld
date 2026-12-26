@@ -40,10 +40,11 @@ namespace AsfaltSehir
             if (hero == null) return;
             if (hero.hat == null)
             {
-                var t = hero.g.transform; var hm = CityAssets.Mat(Ct.Hex(0x1f2a3a));
-                hero.hat = new GameObject("kasket").transform; hero.hat.SetParent(t, false);
-                Person.Bx(hero.hat, .56f, .22f, .56f, hm, 0, 2.3f, 0); Person.Bx(hero.hat, .5f, .06f, .3f, hm, 0, 2.2f, .38f);
-                hero.glasses = Person.Bx(t, .5f, .12f, .05f, CityAssets.Mat(Ct.Hex(0x111111)), 0, 1.95f, .26f);
+                var t = hero.head; var hc = Ct.Hex(0x1f2a3a); var g = new Geo();   // başa bağlı: baş dönünce kasket de döner
+                g.Cyl(0, .168f, -.004f, .1f, .05f, .122f, hc, 14, .93f); g.Cyl(0, .218f, -.006f, .093f, .035f, .113f, hc, 14, .55f); g.Box(-.07f, .166f, .08f, .07f, .178f, .185f, hc);
+                hero.hat = g.ToObject("kasket", t, CityAssets.Plain).transform;
+                var q = new Geo(); var gc = Ct.Hex(0x101113); foreach (int sd in new[] { -1, 1 }) { q.Box(sd * .03f - .025f, .135f, .094f, sd * .03f + .025f, .168f, .104f, gc); q.Box(sd * .077f - .003f, .155f, -.01f, sd * .077f + .003f, .165f, .098f, gc); } q.Box(-.01f, .155f, .098f, .01f, .162f, .106f, gc);
+                hero.glasses = q.ToObject("gozluk", t, CityAssets.Plain).transform;
                 foreach (var o in hero.hat.GetComponentsInChildren<Transform>(true)) o.gameObject.layer = hero.g.layer;
                 hero.glasses.gameObject.layer = hero.g.layer;
             }

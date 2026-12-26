@@ -438,7 +438,7 @@ namespace AsfaltSehir
                 if (seat)
                 {
                     p.g.transform.localPosition = new Vector3(x, -1.62f, -z); p.g.transform.localRotation = Ct.Yaw(x > 0 ? -Mathf.PI / 2 : Mathf.PI / 2);
-                    Person.RotX(p.legL, -1.45f); Person.RotX(p.legR, -1.45f); Person.RotX(p.armL, -.5f); Person.RotX(p.armR, -.5f);
+                    p.Sit();
                 }
                 else { p.g.transform.localPosition = new Vector3(x, F, -z); p.g.transform.localRotation = Ct.Yaw(Random.value * 6.28f); Person.RotX(p.armR, Mathf.PI * .9f); stand.Add(new Vector2(x, z)); }
             }
@@ -457,7 +457,7 @@ namespace AsfaltSehir
                         intDoors.Add((m, dz, lf));
                     }
             foreach (var o in tInt.GetComponentsInChildren<Transform>(true)) o.gameObject.layer = BOTH;
-            foreach (var r in tInt.GetComponentsInChildren<MeshRenderer>(true)) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
+            foreach (var r in tInt.GetComponentsInChildren<Renderer>(true)) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
             return tInt;
         }
 

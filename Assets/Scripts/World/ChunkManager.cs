@@ -19,6 +19,7 @@ namespace AsfaltSehir
             public readonly List<Col> cols = new List<Col>();
             public List<System.Action<Dt>> det; public GameObject near, far;   // cephe üreticileri, yakın/uzak hali (ChunkManager.Arch*.cs)
             public Vector2? shopSpot; public string shop; public bool park;
+            public readonly List<Spot> spots = new List<Spot>();   // insanların işi olduğu yerler (ChunkManager.Life.cs → Vehicles/Life.cs)
             public readonly List<Vector3> lamps = new List<Vector3>();   // sokak lambası ampulleri (şehir koord.; DayNight nokta ışıkları)
         }
 
@@ -141,7 +142,7 @@ namespace AsfaltSehir
             public readonly List<Bld> blds = new List<Bld>(); public readonly List<System.Action<Dt>> det = new List<System.Action<Dt>>(); public readonly List<Vector2> shopAt = new List<Vector2>(); public System.Func<float, float, bool> nearRoad;   // mimari
             public float x0, z0, w, ax, az, A;
             public Transform go;
-            public List<Vector3> lamps;
+            public List<Vector3> lamps; public List<Spot> spots;
             public float R() => r.Next();
         }
 
@@ -149,7 +150,7 @@ namespace AsfaltSehir
         static Color C(int hex) => Ct.Hex(hex);
         static readonly Color white = Color.white;
         static readonly Color cWalk = Ct.Hex(0xb9b5ad), cGrass = Ct.Hex(0x5a9a45), cPave = Ct.Hex(0xcfc6b4), cStone = Ct.Hex(0xc9c2b4),
-            cTrunk = Ct.Hex(0x6b4a2e), cLeaf = Ct.Hex(0x4d8f3a), cPole = Ct.Hex(0x3a3d42), cBallast = Ct.Hex(0x857e73), cMark = Ct.Hex(0xeeeeee),
+            cTrunk = Ct.Hex(0x6b4a2e), cLeaf = Ct.Hex(0x4d8f3a), cHedge = Ct.Hex(0x47743a), cPole = Ct.Hex(0x3a3d42), cBallast = Ct.Hex(0x857e73), cMark = Ct.Hex(0xeeeeee),
             cWater = Ct.Hex(0x4aa3d8), cLamp = Ct.Hex(0xfff3cf), cDark = Ct.Hex(0x1d1d1f), cHdoor = Ct.Hex(0x1f4e8c), cRbRoad = Ct.Hex(0x3b3e44);
         static string[] Pal(float d) => d > .62f ? PAL_DOWN : d > .42f ? PAL_MID : PAL_RES;
         static Color Mul(Color c, float k) { var o = c * k; o.a = 1; return o; }
@@ -163,7 +164,7 @@ namespace AsfaltSehir
             ch.go.transform.SetParent(transform, false);
             chunks[(i, j)] = ch;
 
-            var x = new Ctx { i = i, j = j, r = new Rng(i, j), cols = ch.cols, go = ch.go.transform, lamps = ch.lamps };
+            var x = new Ctx { i = i, j = j, r = new Rng(i, j), cols = ch.cols, go = ch.go.transform, lamps = ch.lamps, spots = ch.spots };
             x.r.Next();
             x.x0 = i * B + RW; x.z0 = j * B + RW; x.w = B - 2 * RW; x.ax = x.x0 + SW; x.az = x.z0 + SW; x.A = x.w - 2 * SW;
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -179,6 +180,7 @@ namespace AsfaltSehir
             Geo.Cuts = Metro.CutsAt(i, j);   // istasyon binası / Overground merdiveni alanı (JS: CUTS)
             try { BuildBlock(x, info, ch); if ((i, j) == NEASDEN) NeasdenSteps(x); if ((i, j) == BRITISH) BritishSteps(x); MuseumSigns(x); PedAveLayer(x); Arch(x, ch); if (Geo.Cuts != null) ClipCols(ch.cols); }   // PedAveLayer: Unity'ye özel yaya caddeleri
             finally { Geo.Cuts = null; }
+            ch.spots.RemoveAll(s => { if (s.act == Act.Sit || s.act == Act.Ground) return false; foreach (var c in ch.cols) if (!c.step && c.Contains(s.x, s.z, .12f)) return true; return false; });   // sonradan konan eşyanın içinde kalan yer
             long t2 = sw.ElapsedMilliseconds;
             if (LogSlow && t2 > 15) Debug.Log($"[AsfaltSehir] yavaş blok {i},{j} {info.kind}{(info.shore ? "/kıyı" : "")}: bilgi {t0} ms, yol {t1 - t0} ms, içerik {t2 - t1} ms");
 
@@ -304,7 +306,7 @@ namespace AsfaltSehir
                 if (bigPark) x.S.Box(x0, .255f, z0, x0 + w, .305f, z0 + w, cGrass);
                 // yapının kendisi: Landmarks.cs (pişirilmiş, sabit); "x" ile başlayanlar Unity'ye özel ek yapılar
                 if (info.lm[0] == 'x') BuildExtra(x, info.lm);
-                else StadiumBuild(x, info.lm);   // Unity'ye özel stadyum gövdeleri (ChunkManager.StadiumBuild.cs)
+                else { StadiumBuild(x, info.lm); Monument(x, info.lm); }   // Unity'ye özel stadyum gövdeleri (ChunkManager.StadiumBuild.cs)
             }
             else if (info.kind == BlockKind.Ave || info.kind == BlockKind.Rb) { if (InCommon(i, j)) { ch.park = true; CommonBlock(x, info); } }
             else if (info.kind == BlockKind.Home) Home(x);
@@ -864,9 +866,12 @@ namespace AsfaltSehir
                     var p = At(f, 0); BoxC(x.S, p.x, .55f, p.y, 2.2f, .6f, 2.2f, cStone);
                     x.cols.Add(Col.AABB(p.x - 1.1f, p.y - 1.1f, p.x + 1.1f, p.y + 1.1f, .85f)); tr.Add(new Vector4(p.x, .85f, p.y, .75f));
                 }
+                bool market = MarketAt(cx, cz); int mk = 0;
                 for (float f = 9.5f; f < L - 4; f += 9) foreach (float o in new[] { -4.2f, 4.2f })
                     {
-                        var p = At(f, o);
+                        var p = At(f, o); float so = Mathf.Sign(o); var F = new Fr(p.x, p.y, hz ? 1 : 0, hz ? 0 : 1, hz ? 0 : so, hz ? so : 0);   // v dışa, −v ortadaki yürüyüşe
+                        if (market) { if (Geo.Cuts == null || !Geo.CutPt(p.x, p.y, 2.2f)) Stall(x, F.At(0, .5f), mk++ + JsRound(Geo.TH(cx, cz, 789) * 6)); continue; }
+                        foreach (int s in new[] { -1, 1 }) AddSpot(x, F, s * .45f, 0, -.19f, F.N(false, -1), "any", s > 0 ? Act.Sit : Act.Sit, 8, 21, .35f); if (f < 10 && o > 0) AddSpot(x, F, 3.4f, -1.5f, .25f, F.N(false, -1), "any", Act.Pigeons, 6.5f, 20, .8f);
                         BoxC(x.S, p.x, .55f, p.y, hz ? 1.8f : .55f, .12f, hz ? .55f : 1.8f, cTrunk); BoxC(x.S, p.x, .4f, p.y, hz ? 1.6f : .4f, .3f, hz ? .4f : 1.6f, cPole);
                         var q = At(f, o + (o > 0 ? .3f : -.3f)); BoxC(x.S, q.x, .85f, q.y, hz ? 1.8f : .08f, .5f, hz ? .08f : 1.8f, cTrunk);
                     }
@@ -935,7 +940,7 @@ namespace AsfaltSehir
             x.cols.Add(Col.AABB(17, 26, 31, 38, 7.3f));
             BoxC(x.S, 16.95f, 1.45f, 32, .12f, 2.3f, 1.3f, cHdoor); BoxC(x.S, 16.4f, .35f, 32, 1.2f, .2f, 2.2f, cStone); BoxC(x.S, 13, .29f, 32, 6.6f, .04f, 1.6f, cStone);
             Sign.Make(x.go, "UNTERSCHLUPF", cHdoor, white, 16.9f, 3.15f, 32, -Mathf.PI / 2, 3.4f, .62f, 0);   // JS: kapının üstü, batıya bakar
-            void Hd(float a, float b, float c, float e) { BoxC(x.S, (a + c) / 2, .75f, (b + e) / 2, c - a, 1, e - b, cLeaf); x.cols.Add(Col.AABB(a, b, c, e, 1.25f)); }
+            void Hd(float a, float b, float c, float e) { x.T.HedgeAABB(a, b, c, e, .25f, 1, cHedge); x.cols.Add(Col.AABB(a, b, c, e, 1.25f)); }
             Hd(ax, az, ax + .8f, 30.6f); Hd(ax, 33.4f, ax + .8f, az + A); Hd(ax, az, ax + A, az + .8f); Hd(ax, az + A - .8f, ax + A, az + A); Hd(ax + A - .8f, az, ax + A, az + A);
             BoxC(x.S, 11.6f, .85f, 34.2f, .5f, .6f, .4f, cHdoor); BoxC(x.S, 11.6f, .4f, 34.2f, .12f, .8f, .12f, cPole);
             Trees(x, new List<Vector4> { new Vector4(13, .25f, 16, .9f), new Vector4(13.5f, .25f, 48, .8f), new Vector4(40, .25f, 15, 1), new Vector4(45, .25f, 47, .9f), new Vector4(37, .25f, 44, .7f) });
@@ -976,10 +981,8 @@ namespace AsfaltSehir
                     F.Box(cx - .3f, .6f, tz - .3f, cx + .3f, .7f, tz + .3f, seat); F.Box(sd > 0 ? cx + .22f : cx - .3f, .7f, tz - .3f, sd > 0 ? cx + .3f : cx - .22f, 1.45f, tz + .3f, seat);
                     if (x.R() < .55f)
                     {
-                        Color sh = C(x.r.Pick(SHIRT)), sk = C(x.r.Pick(SKIN)), pa = C(x.r.Pick(PANTS)); float px = cx + sd * .05f;
-                        F.Box(px - .2f, .75f, tz - .2f, px + .2f, 1.55f, tz + .2f, sh); F.Box(px - .21f, 1.6f, tz - .21f, px + .21f, 2.02f, tz + .21f, sk);
-                        F.Box(px - .23f, 1.98f, tz - .23f, px + .23f, 2.1f, tz + .23f, C(x.r.Pick(HAIR)));
-                        F.Box(Mathf.Min(px, px - sd * .65f), .62f, tz - .19f, Mathf.Max(px, px - sd * .65f), .82f, tz + .19f, pa); F.Box(px - sd * .65f - .1f, .25f, tz - .18f, px - sd * .65f + .1f, .7f, tz + .18f, pa);
+                        x.r.Pick(SHIRT); x.r.Pick(SKIN); x.r.Pick(PANTS);
+                        x.r.Pick(HAIR); x.spots.Add(new Spot { x = cx, y = -.1f, z = tz, face = Mathf.Atan2(-sd, 0), role = "any", act = Act.Sit, h0 = cafe ? 7 : 11.5f, h1 = cafe ? 19 : 23, p = .85f });   // JS'deki kutu müşteri yerine gerçek kişi (Rng sırası aynı)
                         if (x.R() < .6f) F.Box(tx - sd * .35f - .09f, 1.1f, tz - .09f, tx - sd * .35f + .09f, 1.3f, tz + .09f, C(cafe ? 0xf4f1ea : 0xd8d2c4));
                     }
                 }
@@ -1042,6 +1045,7 @@ namespace AsfaltSehir
                 if (Hypot(px - cx, pz - cz) < keep) continue;
                 tr.Add(new Vector4(px, .25f, pz, .8f + x.R() * .6f));
             }
+            ParkDetail(x, hp, lake, tr);   // Unity'ye özel: yollar, çit, tarh, bank, oyun alanı (ChunkManager.Life.cs)
             Trees(x, tr);
         }
 

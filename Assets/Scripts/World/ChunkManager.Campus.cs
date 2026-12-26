@@ -57,6 +57,7 @@ namespace AsfaltSehir
             public void Post(Ctx x, float u, float v, float r, float h) { var p = P(u, v); x.cols.Add(AsfaltSehir.Col.Circle(p.x, p.y, r, h)); }
             public void Cyl(Geo g, float u, float y0, float v, float r, float h, Color c, int seg = 12, float rTop = -1)
             { var p = P(u, v); g.Cyl(p.x, y0, p.y, r, h, r, c, seg, rTop); }
+            public void Hedge(Ctx x, float u0, float v0, float u1, float v1, float y0, float h) { Vector2 a = P(u0, v0), b = P(u1, v1); x.T.HedgeAABB(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y), y0, h, cHedge); }
             public void Tree(Ctx x, float u, float v, float s) { var p = P(u, v); SolidTree(x, p.x, .3f, p.y, s); }
             /// <summary>Ön cepheye (v sabit) dik, dışa bakan tabela.</summary>
             public void Sign(Ctx x, string t, Color bg, Color fg, float u, float y, float v, float w, float h)

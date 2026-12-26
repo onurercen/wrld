@@ -30,6 +30,7 @@ namespace AsfaltSehir
                 case "nlamp": c = Ct.Hex(0xffd890) * n * 1.4f; break;
                 case "nclock": c = Ct.Hex(0xffe9b0) * n * .8f; break;
                 case "ntband": c = Ct.Hex(0xffe7b0) * (under ? .9f : n * .9f); break;
+                case "nbus": c = Ct.Hex(0xffe9c0) * n * .38f; break;
                 case "nhead": c = Ct.Hex(0xfff6d8) * (.3f + n); break;
                 case "ntail": c = Ct.Hex(0xff2020) * (.3f + n * .8f); break;
                 default: return;

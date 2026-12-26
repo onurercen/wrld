@@ -19,7 +19,7 @@ Shader "AsfaltSehir/CityFacade"
         #pragma target 3.5
         #include "CityLight.cginc"
         fixed4 _Color;
-        float _CityNight;
+        float _CityNight; sampler2D _DetTex, _DetN;
 
         struct Input { float4 q0; float4 q1; float4 color : COLOR; float3 worldPos; float3 worldNormal; INTERNAL_DATA };
         void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
@@ -78,7 +78,7 @@ Shader "AsfaltSehir/CityFacade"
                 // ---------------- duvar ----------------
                 float2 q = float2(wp.x + wp.z, wp.y), q2 = float2(wp.x - wp.z, wp.y);
                 float blot = vn(q * .33) * .55 + vn(q2 * 1.6) * .45, streak = vn(float2(q.x * 2.2, wp.y * .16 + seed)), fine = vn(q * 9);
-                al = base;
+                al = base; float4 dt = tex2D(_DetTex, uv * 1.1), dn = tex2D(_DetN, uv * 1.1); float nk = saturate(1.3 - dist / 45); fine = lerp(fine, dt.g, .6); float2 bev = 0;
                 if (mat > .93)
                 {   // tuğla: 22,5 × 7,5 cm, şaşırtmalı örgü; ton farkı, yer yer yenilenmiş bölge
                     float2 b = uv / float2(.225, .075), f = fw0 / float2(.225, .075); float row = floor(b.y); b.x += frac(row * .5);
@@ -88,7 +88,8 @@ Shader "AsfaltSehir/CityFacade"
                     br = lerp(br, al * float3(1.12, 1.02, .9), step(.9, h12(id + 23)) * .6);
                     float3 mc = lerp(al, float3(.6, .57, .52), .7); float patch_ = smoothstep(.66, .7, vn(uv * float2(.22, .3) + seed * 7));
                     float3 pt = lerp(br, mc, mort); pt = lerp(pt, pt * float3(1.1, 1.06, 1.02), patch_);
-                    al = lerp(pt, lerp(al, mc, .16) * .97, far);
+                    float2 fb = frac(b) - .5; bev = smoothstep(float2(.4, .3), float2(.475, .44), abs(fb)) * sign(fb) * (1 - mort) * float2(.5, .6) * (1 - far);   // tuğlanın yuvarlanmış kenarı
+                    pt *= .84 + .32 * dt.g; al = lerp(pt, lerp(al, mc, .16) * .97, far);
                     o.Normal = normalize(float3((va - .5) * .1, (h12(id + 5) - .5) * .1, 1) * float3(1 - far, 1 - far, 1));
                 }
                 else if (mat > .78)
@@ -101,7 +102,7 @@ Shader "AsfaltSehir/CityFacade"
                 {   // kesme taş: 90 × 45 cm bloklar, ince derz, blok blok ton
                     float2 b = uv / float2(.9, .45), f = fw0 / float2(.9, .45); float row = floor(b.y); b.x += frac(row * .5);
                     float2 id = float2(floor(b.x), row); al *= .92 + .14 * h12(id + seed) + .05 * (fine - .5);
-                    al = lerp(al, al * .62, max(ln(b.y, .028, f.y), ln(b.x, .014, f.x)) * .8);
+                    al = lerp(al, al * .62, max(ln(b.y, .028, f.y), ln(b.x, .014, f.x)) * .8); float2 fb = frac(b) - .5; bev = smoothstep(float2(.482, .462), .5, abs(fb)) * sign(fb) * .6 * saturate(1.3 - max(f.x, f.y) * 3);
                 }
                 else if (mat > .48)
                 {   // beton / prekast: 3 m panel derzi, kalıp izi, ankraj noktaları
@@ -114,7 +115,7 @@ Shader "AsfaltSehir/CityFacade"
                 {   // derzli zemin kat sıvası: 38 cm sıralar, 1,1 m bloklar, derin derz
                     float2 b = uv / float2(1.1, .38), f = fw0 / float2(1.1, .38); b.x += frac(floor(b.y) * .5);
                     float2 e = abs(frac(b) - .5); al *= .95 + .06 * fine;
-                    float g1 = max(ln(b.y, .1, f.y), ln(b.x, .036, f.x)); al = lerp(al, al * .55, g1 * .85);
+                    float g1 = max(ln(b.y, .1, f.y), ln(b.x, .036, f.x)); al = lerp(al, al * .55, g1 * .85); float2 fb = frac(b) - .5; bev = smoothstep(float2(.45, .39), .49, abs(fb)) * sign(fb) * .9 * saturate(1.3 - max(f.x, f.y) * 3);
                 }
                 // yıpranma: leke, yağmur izi, yola yakın kir, tepede kurum
                 float porous = mat > .32 && mat < .48 ? .4 : 1;
@@ -122,6 +123,7 @@ Shader "AsfaltSehir/CityFacade"
                 al *= lerp(1, lerp(float3(.66, .63, .58), 1, saturate(wp.y / (1.1 + 1.2 * blot))), porous);
                 al = lerp(al, al * float3(.78, .77, .75), smoothstep(.55, .85, vn(float2(q.x * .7, wp.y * .09 + seed * 3))) * .5 * porous);
                 if (wn.y > .5) al = lerp(al, float3(.36, .35, .32), .35);
+                o.Normal = normalize(float3(o.Normal.xy + bev + (dn.ba * 2 - 1) * (mat > .32 && mat < .48 ? .05 : .3) * nk, o.Normal.z)); rough = lerp(rough, rough * (.86 + .2 * dt.g), nk);
             }
             else
             {
@@ -200,7 +202,7 @@ Shader "AsfaltSehir/CityFacade"
             }
             o.Emission = em;
             if (!tr && IN.q1.x < .5) { float3 T2 = normalize(float3(-wn.z, 1e-4, wn.x)); sn = normalize(wn + (T2 * o.Normal.x + float3(0, o.Normal.y, 0)) * .8); }
-            CityShade(o, wp, sn, al, rough, f0, met, tr);
+            o.N2 = sn; CityShade(o, wp, sn, al, rough, f0, met, tr);
         }
         ENDCG
     }

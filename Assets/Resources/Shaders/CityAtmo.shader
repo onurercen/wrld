@@ -87,7 +87,7 @@ Shader "Hidden/AsfaltSehir/CityAtmo"
                     float den = Cloud(p, true); if (den < .003) continue;
                     float od = 0; for (int l = 1; l <= 5; l++) od += Cloud(p + L * (l * l * 26.), l < 3) * (l * 52. - 26);
                     float s = .02, h = saturate((p.y - CB) / (CT - CB));
-                    float3 Ls = sun * (exp(-od * s) * ph + exp(-od * s * .22) * .034) * (1 - .55 * exp(-den * dt * s * 1.5)) * 1.25 + amb * (.45 + .55 * h);
+                    float3 Ls = sun * (exp(-od * s) * ph + exp(-od * s * .2) * .06) * (1 - .55 * exp(-den * dt * s * 1.5)) * 1.7 + amb * (.6 + .6 * h);
                     float st = exp(-den * s * dt); S += T * Ls * (1 - st); T *= st; if (T < .01) break;
                 }
                 float hz = exp(-t0 / 26000) * smoothstep(.004, .09, d.y); return float4(S * hz, lerp(1, T, hz));   // uzak bulut pusun içinde erir

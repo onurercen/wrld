@@ -1,16 +1,16 @@
 // Thames suyu (Unity'ye özel; JS'de düz renkli MeshPhongMaterial idi).
-// Doku kullanmaz: dünya x/z'de kayan 3 katman gradyan gürültüsünden dalga normali, Fresnel ile gökyüzü yansıması
+// Doku kullanmaz: dünya x/z'de kayan 6 katman gradyan gürültüsünden dalga normali, Fresnel ile gökyüzü yansıması
 // (ufukta sis rengi, yukarıda gök mavisi), güneş parıltısı (köprü/bina gölgesinde söner), derin/sığ renk karışımı, sis.
 Shader "AsfaltSehir/CityWater"
 {
     Properties
     {
-        _Deep ("Derin renk", Color) = (0.17, 0.29, 0.32, 1)
-        _Shallow ("Sığ renk", Color) = (0.30, 0.42, 0.41, 1)
+        _Deep ("Derin renk", Color) = (0.215, 0.235, 0.185, 1)
+        _Shallow ("Sığ renk", Color) = (0.335, 0.33, 0.25, 1)
         _WaveScale ("Dalga ölçeği (m)", Float) = 6
         _WaveSpeed ("Dalga hızı", Float) = 0.6
         _Flow ("Akıntı yönü (x,z m/sn)", Vector) = (0.35, 0, 0.12, 0)
-        _Choppy ("Dalga sertliği", Range(0, 2)) = 0.3
+        _Choppy ("Dalga sertliği", Range(0, 3)) = 1.6
         _Spec ("Parıltı gücü", Float) = 1.4
         _Gloss ("Parıltı keskinliği", Float) = 700
     }
@@ -72,37 +72,28 @@ Shader "AsfaltSehir/CityWater"
 
             float4 frag (v2f i) : SV_Target
             {
-                float t = _Time.y * _WaveSpeed;
-                float2 p = i.wp.xz - _Flow.xz * _Time.y;
-                float dist = distance(_WorldSpaceCameraPos.xz, i.wp.xz);
-
-                // üç katman: büyük salınım, orta dalga, ince kırışıklık (uzakta incesi söner → titreşim yok)
-                float2 g = 0;
-                g += noised(p / (_WaveScale * 2.7) + float2(t * .11, t * .05)).yz / (_WaveScale * 2.7) * .55;
-                g += noised(mul(float2x2(.8, -.6, .6, .8), p) / _WaveScale + float2(-t * .17, t * .13)).yz / _WaveScale * .6;
-                float fine = saturate(1 - dist / 220);
-                g += noised(mul(float2x2(.6, .8, -.8, .6), p) / (_WaveScale * .28) + float2(t * .31, -t * .27)).yz / (_WaveScale * .28) * .3 * fine;
-                float3 n = normalize(float3(-g.x * _WaveScale * _Choppy, 1, -g.y * _WaveScale * _Choppy));
-                // uzakta normali düzleştir (tek piksele birçok dalga düşer)
-                n = normalize(lerp(n, float3(0, 1, 0), saturate(dist / 900)));
-
-                float3 v = normalize(_WorldSpaceCameraPos - i.wp);
-                float3 r = reflect(-v, n);
-                float ndv = saturate(dot(n, v));
-                float fres = .02 + .98 * pow(1 - ndv, 5) * .85;
-                // yansıma: gerçek gök + kıyıdaki binalar; uzakta dalgalar piksele sığmaz → pürüz (daha bulanık gök)
-                r.y = abs(r.y) + .01;
-                float3 sky = SkyAt(normalize(r), 3);
-                float3 v2 = normalize(float3(r.x * .4 - v.x * .6, max(r.y * .4 + v.y * .6, .02), r.z * .4 - v.z * .6)), town = CityEnv(i.wp + float3(0, .4, 0), v2, 3, 1, true);
-                sky = lerp(sky, town, .7);   // kıyı binaları: dalgayla hafif dağılmış
-                // su rengi: bulanık Thames; dik bakınca derin, yatık bakınca biraz daha açık
-                float3 body = ToLin(lerp(_Deep.rgb, _Shallow.rgb, saturate(1 - ndv) * .6 + .15));
-                float3 L = normalize(_WorldSpaceLightPos0.xyz); float sh = SHADOW_ATTENUATION(i) * CitySun(i.wp);
-                body *= _LightColor0.rgb * saturate(L.y) * sh * .8 + _AmbCube[2].rgb;
+                float t = _Time.y * _WaveSpeed; float2 p = i.wp.xz - _Flow.xz * _Time.y; float dist = distance(_WorldSpaceCameraPos, i.wp);
+                // altı katman dalga: her biri kendi yönünde ve hızında (kısa dalga yavaş), öncekinin eğimiyle bükülür → tekrar etmez, tepeler sivri.
+                // Piksele sığmayan katman eğimden çıkıp pürüze geçer: uzakta titremez, güneş yolu genişler.
+                float px = dist * .0012 / max(.12, abs(_WorldSpaceCameraPos.y - i.wp.y) / dist), len = 11, amp = .055, lost = 0; float2 g = 0; float gust = .55 + .9 * saturate(noised(p / 38 + t * .05).x * .9 + .5);
+                float ang = 0;
+                UNITY_LOOP for (int k = 0; k < 6; k++)
+                {
+                    float2x2 M = float2x2(cos(ang), -sin(ang), sin(ang), cos(ang)); float2 u = mul(M, p + g * len * .35) * float2(1, .55) / len + float2(t * .55 / sqrt(len), ang);
+                    float3 d = noised(u); float vis = saturate(1.6 - px * 2.2 / len), a = amp * (k > 1 ? gust : 1); float2 s2 = d.yz * float2(1, .55) * (1 - 1.1 * d.x);
+                    g += mul(s2, M) * a * vis; lost += a * a * (1 - vis * vis) * .3; len *= .5; ang += k % 2 ? 1.1 : -.75; amp *= 1.04;
+                }
+                g *= _Choppy; lost *= _Choppy * _Choppy; float3 n = normalize(float3(-g.x, 1, -g.y));
+                float3 v = normalize(_WorldSpaceCameraPos - i.wp); float ndv = max(dot(n, v), .03), rough = sqrt(.0025 + lost);
+                // dalgalı yüzeyde Fresnel: yatık bakışta görünen yüzler bize dönük olduğundan yansıma hiç tama çıkmaz
+                float fres = .02 + .98 * pow(1 - ndv, 5) / (1 + 14 * rough);
+                float3 r = reflect(-v, n); r.y = abs(r.y) + .02 + rough * .25; r = normalize(r);
+                float3 sky = SkyAt(r, 1.2 + rough * 6), town = CityEnv(i.wp + float3(0, .4, 0), r, 2, 1, true); sky = lerp(sky, town, .85);
+                // gövde: Thames'in bulanık, zeytin-kahve suyu; askıda kil ışığı geri verir
+                float3 L = normalize(_WorldSpaceLightPos0.xyz); float sh = SHADOW_ATTENUATION(i) * CitySun(i.wp); float silt = noised(p / 23 + 7).x * .5 + .5;
+                float3 body = lerp(ToLin(_Deep.rgb), ToLin(_Shallow.rgb), saturate(silt * .7 + g.x * 1.2 + .1)); body *= _LightColor0.rgb * saturate(L.y) * sh * .75 + _AmbCube[2].rgb * .9;
                 float3 col = lerp(body, sky, fres);
-                // güneş yolu: dalga eğimine dağılmış parıltı
-                float f = .02 + .98 * pow(1 - saturate(dot(normalize(L + v), v)), 5);
-                col += _LightColor0.rgb * min(CitySpec(n, L, v, .16 + .1 * saturate(dist / 400)), 25) * f * sh * saturate(dot(n, L));
+                float f = .02 + .98 * pow(1 - saturate(dot(normalize(L + v), v)), 5); col += _LightColor0.rgb * min(CitySpec(n, L, v, clamp(sqrt(rough) * .62, .13, .5)), 40) * f * sh * saturate(dot(n, L));
                 return CityFogged(i.wp, float4(col, 1));
             }
             ENDCG

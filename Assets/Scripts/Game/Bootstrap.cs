@@ -54,6 +54,8 @@ namespace AsfaltSehir
             world.AddComponent<Traffic>();
             world.AddComponent<Tramlink>();   // Unity'ye özel: Wimbledon ↔ Croydon tramvayı
             world.AddComponent<Peds>();
+            world.AddComponent<Foliage>();   // Unity'ye özel: dikili çim
+            world.AddComponent<Life>();   // Unity'ye özel: yerinde duran şehir halkı, duraklar, bisikletliler, güvercinler
             world.AddComponent<DayNight>();   // gece-gündüz (JS: updateSky)
 
             var camGo = new GameObject("Kamera");

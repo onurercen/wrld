@@ -202,7 +202,7 @@ namespace AsfaltSehir
                 Vector3 L = lis.position;
                 foreach (var c in Cars.all)
                 {
-                    if (c.parked || !c.ai || c == pl.pcar || c.g == null) continue;
+                    if (c.parked || c.bike || !c.ai || c == pl.pcar || c.g == null) continue;
                     float d = (c.g.transform.position - L).sqrMagnitude; if (d < 45 * 45) near.Add((d, c));
                 }
                 near.Sort((a, b) => a.d.CompareTo(b.d));

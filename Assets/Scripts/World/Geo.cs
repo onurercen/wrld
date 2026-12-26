@@ -12,13 +12,14 @@ namespace AsfaltSehir
         readonly List<Vector3> p = new List<Vector3>();
         readonly List<Vector3> n = new List<Vector3>();
         readonly List<Vector2> u = new List<Vector2>();
+        readonly List<Vector2> u1 = new List<Vector2>();   // yalnız bitki örtüsü: yaprak atlası konumu
         readonly List<Color> c = new List<Color>();
         readonly List<int> t = new List<int>();
         static readonly System.Random wr = new System.Random(7);
 
         public int VertexCount => p.Count;
         /// <summary>Yeniden kullanım için boşalt (kapasite kalır; blok kurulumunda çöp azalsın diye). Lod da boşalır.</summary>
-        public Geo Clear() { p.Clear(); n.Clear(); u.Clear(); c.Clear(); t.Clear(); Lod?.Clear(); return this; }
+        public Geo Clear() { p.Clear(); n.Clear(); u.Clear(); u1.Clear(); c.Clear(); t.Clear(); Lod?.Clear(); Lod2?.Clear(); return this; }
 
         public void Quad(Vector3 a, Vector3 b, Vector3 cc, Vector3 d, Vector3 nn, float uw, float vh, Color col, float uo = 0)
         {
@@ -220,14 +221,14 @@ namespace AsfaltSehir
 
         // ---------- ağaç (Unity'ye özel; JS: G.trunk silindir + G.leaf ikosahedron, düz renk) ----------
         /// <summary>Uzak görünüm: tek ikosahedronlu sade ağaç. Tree() doldurur; ToObjectLod iki seviyeli LODGroup kurar.</summary>
-        public Geo Lod;
+        public Geo Lod, Lod2;
 
         /// <summary>Normal + UV verilen üçgen (ağaçta UV = (AO, rüzgâr ağırlığı); gövdede AO+2).</summary>
         void TriNU(Vector3 a, Vector3 b, Vector3 cc, Vector3 na, Vector3 nb, Vector3 nc, Color col, Vector2 ua, Vector2 ub, Vector2 uc)
         {
             int s0 = p.Count;
             p.Add(a); p.Add(b); p.Add(cc); n.Add(na); n.Add(nb); n.Add(nc);
-            c.Add(col); c.Add(col); c.Add(col); u.Add(ua); u.Add(ub); u.Add(uc);
+            c.Add(col); c.Add(col); c.Add(col); u.Add(ua); u.Add(ub); u.Add(uc); for (int k = 0; k < 3; k++) u1.Add(new Vector2(-1, 0));   // dolu yüzey; gövde üstüne yazar
             t.Add(s0); t.Add(s0 + 1); t.Add(s0 + 2);
         }
 
@@ -280,64 +281,145 @@ namespace AsfaltSehir
         }
 
         /// <summary>Konik gövde (seg kenarlı), yumuşak normaller. UV.x = 2 + AO (shader'da kabuk).</summary>
-        void Trunk(float x, float y, float z, float r0, float r1, float h, int seg, Color col, float a0, float hTop)
+        void Trunk(float x, float y, float z, float r0, float r1, float h, int seg, Color col, float a0, float hTop, float ao0 = .55f, float ao1 = 1)
         {
             for (int k = 0; k < seg; k++)
             {
                 float a = a0 + k * Mathf.PI * 2 / seg, b = a0 + (k + 1) * Mathf.PI * 2 / seg;
                 Vector3 da = V(Mathf.Cos(a), 0, Mathf.Sin(a)), db = V(Mathf.Cos(b), 0, Mathf.Sin(b));
                 Vector3 p0 = V(x, y, z) + da * r0, p1 = V(x, y, z) + db * r0, p2 = V(x, y + h, z) + db * r1, p3 = V(x, y + h, z) + da * r1;
-                Vector2 u0 = new Vector2(2.55f, 0), u1 = new Vector2(3f, Mathf.Pow(h / hTop, 2));
+                Vector2 u0 = new Vector2(2 + ao0, 0), u1 = new Vector2(2 + ao1, Mathf.Pow(h / hTop, 2));
                 // Three düzeni: dışarıdan bakınca saat yönü tersi
                 TriNU(p0, p3, p2, da, da, db, col, u0, u1, u1);
                 TriNU(p0, p2, p1, da, db, db, col, u0, u1, u0);
+                float ca = a * Mathf.Max(r0, .1f), cb = b * Mathf.Max(r0, .1f); int m = this.u1.Count - 6;
+                this.u1[m] = new Vector2(ca, y); this.u1[m + 1] = new Vector2(ca, y + h); this.u1[m + 2] = new Vector2(cb, y + h); this.u1[m + 3] = new Vector2(ca, y); this.u1[m + 4] = new Vector2(cb, y + h); this.u1[m + 5] = new Vector2(cb, y);
             }
         }
 
-        /// <summary>Ağaç: JS ile aynı ölçüler (gövde 2s, taç merkezi 3,2s, yarıçap 1,8s; çarpışma ayrı). Unity'ye özel:
-        /// yakında 5 topaklı taç + konik gövde (≈110 üçgen), Lod'a tek topak (≈30 üçgen). Ağaç başına ton/şekil konumdan
-        /// gelir (TH), Rng tüketmez. Malzeme CityAssets.Tree (CityTree shader'ı: rüzgâr, yaprak dokusu, ışık geçirgenliği).</summary>
+        /// <summary>Yaprak kartı: merkez o, ışık normali nn, düzlemin iki ekseni (yarı boylar dahil), atlas gözü (Foliage). Çift taraflı.</summary>
+        void Card(Vector3 o, Vector3 nn, Vector3 ex, Vector3 ey, int cell, bool flip, Color col, float ao, float wd)
+        {
+            int s0 = p.Count; p.Add(o - ex - ey); p.Add(o + ex - ey); p.Add(o + ex + ey); p.Add(o - ex + ey); float x0 = cell % 2 * .5f + .004f, y0 = cell / 2 * .5f + .004f, x1 = x0 + .492f, y1 = y0 + .492f; if (flip) (x0, x1) = (x1, x0);
+            u1.Add(new Vector2(x0, y0)); u1.Add(new Vector2(x1, y0)); u1.Add(new Vector2(x1, y1)); u1.Add(new Vector2(x0, y1));
+            for (int k = 0; k < 4; k++) { n.Add(nn); c.Add(col); u.Add(new Vector2(ao, wd)); }
+            t.Add(s0); t.Add(s0 + 1); t.Add(s0 + 2); t.Add(s0); t.Add(s0 + 2); t.Add(s0 + 3);
+        }
+        /// <summary>Topağın yüzeyine dağılmış yaprak kartları. m kart, hs yarı boy; kartlar yüzeye yatık değil: dalların uçları gibi dışa ve yana döner.</summary>
+        void Leaves(Vector3 lc, float r, float sqy, int m, float hs, Vector3 cc, float R, float y0, float hTop, Color col, float sx, float sz, int seed, int cell)
+        {
+            float off = TH(sx, sz, seed * 31 + 400) * 6.28f;
+            for (int k = 0; k < m; k++)
+            {
+                float yy = 1 - 2 * (k + .5f) / m, q = Mathf.Sqrt(1 - yy * yy), a = off + k * 2.39996f; float h1 = TH(sx + k, sz, seed + 410), h2 = TH(sx, sz + k, seed + 420), h3 = TH(sx + k, sz - k, seed + 430);
+                var d = V(Mathf.Cos(a) * q, yy, Mathf.Sin(a) * q); var o = lc + V(d.x * r, d.y * r * sqy, d.z * r) * (.74f + .26f * h1);
+                var nTop = (o - cc).normalized; var nn = (d + nTop * 1.3f + V(0, .15f, 0)).normalized;
+                var side = Vector3.Cross(d, Mathf.Abs(d.y) > .9f ? Vector3.right : Vector3.up).normalized; var up = Vector3.Cross(side, d); float ro = h2 * 6.28f, ti = .35f + .75f * h3;   // dışa eğim
+                var e1 = side * Mathf.Cos(ro) + up * Mathf.Sin(ro); var e2 = (Vector3.Cross(d, e1) * Mathf.Cos(ti) + d * Mathf.Sin(ti)).normalized; float s = hs * (.8f + .4f * h1);
+                float hu = Mathf.Clamp01((o.y - (cc.y - R * .85f)) / (R * 1.7f)), ou = Mathf.Clamp01((o - cc).magnitude / R), ao = Mathf.Lerp(.5f, 1, hu) * Mathf.Lerp(.62f, 1, ou * ou), w = Mathf.Clamp01((o.y - y0) / hTop);
+                var cl = col * (.9f + .2f * h2); cl.a = 1; Card(o, nn, e1 * s, e2 * s, h3 > .8f && cell == 0 ? 3 : cell, h1 > .5f, cl, ao, w * w);
+            }
+        }
+        readonly List<(Vector3 c, float r)> crown = new List<(Vector3, float)>();
+        /// <summary>Taç: topaklar (crown) üç ayrıntı düzeyinde. Yakın: sık kart + içte koyu kütle; orta: az ve iri kart; uzak: tek kütle + birkaç kart.</summary>
+        void Crown(Vector3 cc, float R, float y, float hTop, Color lc, float x, float z)
+        {
+            Lod ??= new Geo(); Lod2 ??= new Geo(); int k = 0;
+            foreach (var (o, r) in crown)
+            {
+                var cl = lc * (.94f + .1f * TH(x, z, 50 + k)); cl.a = 1; float big = Mathf.Clamp(r / 1.1f, .7f, 1.8f); int m = Mathf.RoundToInt(17 * Mathf.Sqrt(big) + 4);
+                Lump(o, r * .66f, cc, R, y, hTop, cl, x, z, k, .2f); Leaves(o, r, .88f, m, Mathf.Min(.62f, .3f + .22f * r), cc, R, y, hTop, cl, x, z, k, 0);
+                Lod.Lump(o, r * .7f, cc, R, y, hTop, cl, x, z, k, .2f); Lod.Leaves(o, r, .88f, 7, .3f + .4f * r, cc, R, y, hTop, cl, x, z, k, 0); k++;
+            }
+            Lod2.Lump(cc, .82f * R, cc, R, y, hTop, lc, x, z, 0, .22f); Lod2.Leaves(cc, R * .95f, .9f, 9, .52f * R, cc, R, y, hTop, lc, x, z, 0, 0); crown.Clear();
+        }
+        /// <summary>Topağa giden dal: gövde ucundan topağın içine, üç kenarlı koni.</summary>
+        void Limb(Vector3 a, Vector3 b, float r0, float r1, Color col, float y0, float hTop)
+        {
+            var d = (b - a).normalized; var s = Vector3.Cross(d, Vector3.up).normalized; var e = Vector3.Cross(s, d); float wa = Mathf.Pow(Mathf.Clamp01((a.y - y0) / hTop), 2), wb = Mathf.Pow(Mathf.Clamp01((b.y - y0) / hTop), 2);
+            for (int k = 0; k < 4; k++)
+            {
+                float q = k * Mathf.PI / 2, w = q + Mathf.PI / 2; var n0 = s * Mathf.Cos(q) + e * Mathf.Sin(q); var n1 = s * Mathf.Cos(w) + e * Mathf.Sin(w); Vector2 ua = new Vector2(2.7f, wa), ub = new Vector2(2.55f, wb);
+                TriNU(a + n0 * r0, b + n0 * r1, b + n1 * r1, n0, n0, n1, col, ua, ub, ub); TriNU(a + n0 * r0, b + n1 * r1, a + n1 * r0, n0, n1, n1, col, ua, ub, ua); int m = u1.Count - 6; float L = (b - a).magnitude;
+                u1[m] = new Vector2(q * .1f, 0); u1[m + 1] = new Vector2(q * .1f, L); u1[m + 2] = new Vector2(w * .1f, L); u1[m + 3] = new Vector2(q * .1f, 0); u1[m + 4] = new Vector2(w * .1f, L); u1[m + 5] = new Vector2(w * .1f, 0);
+            }
+        }
+
+        /// <summary>Ağaç: JS ile aynı yer ve ölçüler (taç merkezi 3,2s, yarıçap 1,8s; çarpışma ayrı). Unity'ye özel: dallanan gövde,
+        /// yaprak kartlarından taç, üç ayrıntı düzeyi. Ağaç başına ton/şekil konumdan gelir (TH), Rng tüketmez.</summary>
         public void Tree(float x, float y, float z, float s, Color trunk, Color leaf)
         {
-            float R = 1.8f * s, cy = y + 3.2f * s, hTop = cy + R - y;
-            // ağaç başına ton: parlaklık ±%10, sarıya ya da maviye hafif kayma
-            float br = .9f + .2f * TH(x, z, 1), hu = TH(x, z, 2);
-            var lc = leaf * br; lc = hu < .5f ? Color.Lerp(lc, new Color(lc.r * .88f, lc.g * .98f, lc.b * 1.08f), (.5f - hu) * 1.2f)
-                                              : Color.Lerp(lc, new Color(lc.r * 1.14f, lc.g * 1.06f, lc.b * .78f), (hu - .5f) * 1.2f);
-            lc.a = 1;
-            var tc = trunk * (.9f + .2f * TH(x, z, 3)); tc.a = 1;
-            var cc = V(x, cy, z);
-            float a0 = TH(x, z, 4) * Mathf.PI * 2;
-            Trunk(x, y - .05f, z, .3f * s, .16f * s, 2.5f * s, 6, tc, a0, hTop);
-            Lump(cc + V(0, .05f * R, 0), .74f * R, cc, R, y, hTop, lc, x, z, 0, .16f);
-            for (int k = 0; k < 3; k++)
+            float R = 1.8f * s, cy = y + 3.2f * s, hTop = cy + R - y, br = .84f + .24f * TH(x, z, 1), hu = TH(x, z, 2);
+            var lc = leaf * br; lc = hu < .5f ? Color.Lerp(lc, new Color(lc.r * .84f, lc.g * .96f, lc.b * 1.1f), (.5f - hu) * 1.6f) : Color.Lerp(lc, new Color(lc.r * 1.2f, lc.g * 1.06f, lc.b * .74f), (hu - .5f) * 1.6f); lc.a = 1;
+            var tc = Color.Lerp(trunk, new Color(.39f, .365f, .31f), .75f) * (.85f + .25f * TH(x, z, 3)); tc.a = 1; var cc = V(x, cy, z); float a0 = TH(x, z, 4) * Mathf.PI * 2, fork = y + 1.9f * s;
+            var top = V(x + (TH(x, z, 8) - .5f) * .3f * s, fork, z + (TH(x, z, 9) - .5f) * .3f * s);
+            Trunk(x, y - .08f, z, .34f * s, .2f * s, .45f * s, 8, tc, a0, hTop, .5f, .85f); Trunk(x, y + .37f * s, z, .2f * s, .15f * s, fork - y - .37f * s, 8, tc, a0, hTop, .85f, .8f);
+            crown.Clear(); crown.Add((cc + V(0, .02f * R, 0), .66f * R)); Limb(V(x, fork - .1f, z), cc + V(0, .2f * R, 0), .13f * s, .05f * s, tc, y, hTop);
+            int lm = 4 + (TH(x, z, 12) > .5f ? 1 : 0);
+            for (int k = 0; k < lm; k++)
             {
-                float an = a0 + k * Mathf.PI * 2 / 3 + (TH(x, z, 10 + k) - .5f) * .9f;
-                float dd = (.42f + .14f * TH(x, z, 20 + k)) * R, dy = (-.22f + .3f * TH(x, z, 30 + k)) * R;
-                Lump(cc + V(Mathf.Cos(an) * dd, dy, Mathf.Sin(an) * dd), (.5f + .1f * TH(x, z, 40 + k)) * R, cc, R, y, hTop, lc * (.94f + .1f * TH(x, z, 50 + k)), x, z, k + 1, .2f);
+                float an = a0 + k * Mathf.PI * 2 / lm + (TH(x, z, 10 + k) - .5f) * .8f, dd = (.5f + .16f * TH(x, z, 20 + k)) * R, dy = (-.3f + .42f * TH(x, z, 30 + k)) * R; var o = cc + V(Mathf.Cos(an) * dd, dy, Mathf.Sin(an) * dd);
+                crown.Add((o, (.4f + .12f * TH(x, z, 40 + k)) * R)); Limb(V(x, fork - .15f, z), Vector3.Lerp(V(x, fork, z), o, .85f), .1f * s, .035f * s, tc, y, hTop);
             }
-            Lump(cc + V((TH(x, z, 5) - .5f) * .3f * R, .5f * R, (TH(x, z, 6) - .5f) * .3f * R), .46f * R, cc, R, y, hTop, lc * 1.04f, x, z, 4, .2f);
-
-            Lod ??= new Geo();
-            Lod.Trunk(x, y - .05f, z, .3f * s, .16f * s, 2.2f * s, 5, tc, a0, hTop);
-            Lod.Lump(cc + V(0, .08f * R, 0), .98f * R, cc, R, y, hTop, lc, x, z, 0, .1f);
+            crown.Add((cc + V((TH(x, z, 5) - .5f) * .5f * R, .56f * R, (TH(x, z, 6) - .5f) * .5f * R), .42f * R)); Crown(cc, R, y, hTop, lc, x, z);
+            Lod.Trunk(x, y - .05f, z, .3f * s, .14f * s, 2.3f * s, 5, tc, a0, hTop); Lod2.Trunk(x, y - .05f, z, .28f * s, .14f * s, 2.3f * s, 4, tc, a0, hTop);
         }
 
-        /// <summary>Ağaç Geo'su için: yakın (bu) + uzak (Lod) iki seviyeli LODGroup; geçiş ≈ farM metrede, tüm grup birlikte.</summary>
+        /// <summary>Kaldırım ağacı: budanmış yüksek gövde (taç 3 m'nin üstünde), dar taç.</summary>
+        public void StreetTree(float x, float y, float z, float s, Color trunk, Color leaf)
+        {
+            float R = 1.5f * s, cy = y + 4.35f * s + .3f, hTop = cy + R * 1.2f - y; var cc = V(x, cy, z); float a0 = TH(x, z, 4) * Mathf.PI * 2, br = .88f + .2f * TH(x, z, 1), fork = cy - R * .75f; var lc = leaf * br; lc.a = 1;
+            Trunk(x, y - .05f, z, .19f, .13f, .4f, 8, trunk, a0, hTop, .5f, .85f); Trunk(x, y + .35f, z, .13f, .1f, fork - y - .35f, 8, trunk, a0, hTop, .85f, .8f); crown.Clear(); crown.Add((cc, .68f * R)); crown.Add((cc + V(0, .66f * R, 0), .5f * R)); Limb(V(x, fork - .05f, z), cc + V(0, .5f * R, 0), .09f, .03f, trunk, y, hTop);
+            for (int k = 0; k < 4; k++) { float an = a0 + k * Mathf.PI / 2 + (TH(x, z, 60 + k) - .5f) * .7f; var o = cc + V(Mathf.Cos(an) * .48f * R, (-.28f + .42f * TH(x, z, 30 + k)) * R, Mathf.Sin(an) * .48f * R); crown.Add((o, (.4f + .1f * TH(x, z, 40 + k)) * R)); Limb(V(x, fork - .1f, z), Vector3.Lerp(V(x, fork, z), o, .8f), .06f, .025f, trunk, y, hTop); }
+            Crown(cc, R, y, hTop, lc, x, z); Lod.Trunk(x, y - .05f, z, .16f, .1f, fork - y + .4f, 5, trunk, a0, hTop); Lod2.Trunk(x, y - .05f, z, .16f, .1f, fork - y + .5f, 4, trunk, a0, hTop);
+        }
+        /// <summary>Çalı topağı.</summary>
+        public void Bush(float x, float y, float z, float r, float h, Color leaf)
+        {
+            Lod ??= new Geo(); Lod2 ??= new Geo(); var o = V(x, y, z); float R = Mathf.Max(r, h); var lc = leaf * (.88f + .22f * TH(x, z, 7)); lc.a = 1; Lump(o, R * .72f, o, r * 1.1f, y - h, h * 9, lc, x, z, 0, .2f); Leaves(o, R * .95f, .9f, 15, .24f + .2f * R, o, R, y - h, h * 9, lc, x, z, 0, 1);
+            Lod.Lump(o, R * .85f, o, r * 1.1f, y - h, h * 9, lc, x, z, 0, .2f); Lod.Leaves(o, R, .9f, 4, .6f * R, o, R, y - h, h * 9, lc, x, z, 0, 1); Lod2.Lump(o, R, o, r * 1.1f, y - h, h * 9, lc, x, z, 0, .1f);
+        }
+        /// <summary>Küçük bitki (saksı, pencere önü, tarh): yalnız kartlar; m kart, hs yarı boy. Ayrıntı düzeyi yok.</summary>
+        public void Sprig(float x, float y, float z, float r, float h, int m, float hs, Color leaf, int cell = 1)
+        { var o = V(x, y, z); leaf.a = 1; Leaves(o, r, h / r, m, hs, o, Mathf.Max(r, h), y - h, h * 14, leaf, x, z, 3, cell); }
+        /// <summary>Tarh öbeği: altta yaprak, üstte çiçek rengi kartlar; orta uzaklıkta tek kart, uzakta yok.</summary>
+        public void Flower(float x, float y, float z, float r, Color leaf, Color bloom)
+        { Lod ??= new Geo(); Lod2 ??= new Geo(); Sprig(x, y, z, r, r * .7f, 7, r * .85f, leaf); Sprig(x, y + r * .55f, z, r * .75f, r * .4f, 5, r * .5f, bloom); Lod.Sprig(x, y, z, r * .6f, r * .5f, 2, r * 1.3f, leaf); Lod.Sprig(x, y + r * .6f, z, r * .5f, r * .3f, 2, r * .8f, bloom); }
+        /// <summary>Budanmış çit: içte dolu gövde, yüzlerinde sık küçük yaprak kartları (kutu gibi durmaz ama hizalı kalır). a: yön (x ekseni → u).</summary>
+        public void Hedge(float cx, float cz, float w, float d, float a, float y0, float h, Color leaf)
+        {
+            Lod ??= new Geo(); Lod2 ??= new Geo(); leaf.a = 1; float ca = Mathf.Cos(a), sa = Mathf.Sin(a); Vector3 U = V(ca, 0, -sa), W = V(sa, 0, ca), C = V(cx, y0, cz);
+            void Core(Geo g, float ins, float ao)
+            {
+                float hw = w / 2 - ins, hd = d / 2 - ins, H = h - ins;
+                void F(Vector3 o, Vector3 ex, Vector3 ey, Vector3 nn, bool side) { Vector2 lo = new Vector2(side ? ao * .55f : ao, 0), hi = new Vector2(ao, 0); g.TriNU(o - ex - ey, o + ex - ey, o + ex + ey, nn, nn, nn, leaf, lo, lo, hi); g.TriNU(o - ex - ey, o + ex + ey, o - ex + ey, nn, nn, nn, leaf, lo, hi, hi); }
+                var up = V(0, H / 2, 0); F(C + W * hd + up, U * hw, up, W, true); F(C - W * hd + up, -U * hw, up, -W, true); F(C + U * hw + up, -W * hd, up, U, true); F(C - U * hw + up, W * hd, up, -U, true); F(C + V(0, H, 0), U * hw, -W * hd, Vector3.up, false);
+            }
+            Core(this, .1f, .62f); Core(Lod, .03f, 1.25f); Core(Lod2, 0, 1.3f);
+            void Face(Vector3 o, Vector3 ex, Vector3 ey, float lx, float ly, Vector3 nn)
+            {
+                const float st = .4f; int nx = Mathf.Max(1, Mathf.RoundToInt(lx / st)), ny = Mathf.Max(1, Mathf.RoundToInt(ly / st));
+                for (int i = 0; i < nx; i++) for (int j = 0; j < ny; j++)
+                    {
+                        float h1 = TH(cx + i * .7f + nn.x * 9, cz + j * .7f + nn.z * 9, 440), h2 = TH(cx + j + nn.x * 5, cz + i * .7f + nn.y * 9, 441), h3 = TH(cx - i, cz - j * .5f + nn.z * 5, 442); var q = o + ex * ((i + .5f + (h1 - .5f) * .6f) / nx - .5f) * lx + ey * ((j + .5f + (h2 - .5f) * .6f) / ny - .5f) * ly - nn * (.03f + .06f * h3);
+                        float ro = h2 * 6.28f, ti = (h3 - .3f) * .7f; var e1 = ex * Mathf.Cos(ro) + ey * Mathf.Sin(ro); var e2 = Vector3.Cross(nn, e1) * Mathf.Cos(ti) + nn * Mathf.Sin(ti); float s = .3f + .06f * h1, up = Mathf.Clamp01((q.y - y0) / h); var cl = leaf * (.86f + .28f * h1); cl.a = 1;
+                        Card(q, (nn + V(0, .35f, 0) + (V(h1, h2, h3) - V(.5f, .5f, .5f)) * .4f).normalized, e1 * s, e2 * s, 1, h2 > .5f, cl, Mathf.Lerp(.55f, 1, up), .06f * up);
+                    }
+            }
+            var m = V(0, h / 2, 0); Face(C + W * (d / 2) + m, U, Vector3.up, w, h, W); Face(C - W * (d / 2) + m, U, Vector3.up, w, h, -W); Face(C + U * (w / 2) + m, W, Vector3.up, d, h, U); Face(C - U * (w / 2) + m, W, Vector3.up, d, h, -U); Face(C + V(0, h, 0), U, W, w, d, Vector3.up);
+        }
+        public void HedgeAABB(float x0, float z0, float x1, float z1, float y0, float h, Color leaf) => Hedge((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0, y0, h, leaf);
+
+        /// <summary>Bitki Geo'su için üç seviyeli LODGroup: yakın ≈ farM/2 metreye kadar, orta farM·1,4'e kadar, sonrası uzak. Tüm grup birlikte geçer.</summary>
         public GameObject ToObjectLod(string name, Transform parent, Material mat, float farM = 130)
         {
-            if (Lod == null) return ToObject(name, parent, mat);
-            var root = new GameObject(name); root.transform.SetParent(parent, false);
-            var g0 = ToObject("yakin", root.transform, mat); var g1 = Lod.ToObject("uzak", root.transform, mat);
-            if (g0 == null || g1 == null) return root;
-            var lg = root.AddComponent<LODGroup>();
-            var r0 = new Renderer[] { g0.GetComponent<Renderer>() }; var r1 = new Renderer[] { g1.GetComponent<Renderer>() };
-            lg.SetLODs(new[] { new LOD(.5f, r0), new LOD(.001f, r1) });
-            lg.RecalculateBounds();
+            if (Lod == null || Lod2 == null) return ToObject(name, parent, mat);
+            var root = new GameObject(name); root.transform.SetParent(parent, false); var gs = new[] { ToObject("yakin", root.transform, mat), Lod.ToObject("orta", root.transform, mat), Lod2.ToObject("uzak", root.transform, mat) };
+            if (gs[0] == null || gs[1] == null || gs[2] == null) return root; var lg = root.AddComponent<LODGroup>(); LOD L(float h, int k) => new LOD(h, new Renderer[] { gs[k].GetComponent<Renderer>() });
+            lg.SetLODs(new[] { L(.5f, 0), L(.1f, 1), L(.001f, 2) }); lg.RecalculateBounds();
             // göreli yükseklik = boyut / (2·tan(fov/2)·mesafe); kamera fov 62°
-            float t0 = lg.size / (2 * Mathf.Tan(31 * Mathf.Deg2Rad) * farM) / Mathf.Max(.1f, QualitySettings.lodBias);
-            lg.SetLODs(new[] { new LOD(Mathf.Clamp(t0, .002f, .95f), r0), new LOD(.0005f, r1) });
-            return root;
+            float T(float m) => lg.size / (2 * Mathf.Tan(31 * Mathf.Deg2Rad) * m) / Mathf.Max(.1f, QualitySettings.lodBias); float t0 = Mathf.Clamp(T(farM * .58f), .004f, .95f), t1 = Mathf.Min(T(farM * 1.4f), t0 * .8f);
+            lg.SetLODs(new[] { L(t0, 0), L(t1, 1), L(.0005f, 2) }); return root;
         }
 
         /// <summary>farM metreden uzakta hiç çizilmeyen mesh (küçük sokak eşyası, yazılar).</summary>
@@ -614,7 +696,7 @@ namespace AsfaltSehir
             // z'yi çevirmek görüntüyü Three ile aynı tutar; ama Three'de ön yüz saat yönü tersi (CCW),
             // Unity'de saat yönü (CW) olduğundan üçgen sırası ters çevrilir.
             for (int k = 0; k < t.Count; k += 3) { sT.Add(t[k]); sT.Add(t[k + 2]); sT.Add(t[k + 1]); }
-            m.SetVertices(sP); m.SetNormals(sN); m.SetUVs(0, u); m.SetColors(c); m.SetTriangles(sT, 0, false);
+            m.SetVertices(sP); m.SetNormals(sN); m.SetUVs(0, u); if (u1.Count == p.Count) m.SetUVs(1, u1); m.SetColors(c); m.SetTriangles(sT, 0, false);
             m.RecalculateBounds();
             return m;
         }

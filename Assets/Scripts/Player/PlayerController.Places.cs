@@ -82,7 +82,7 @@ namespace AsfaltSehir
             GameInput.Move(out float il);
             if (il > .3f || GameInput.Jump) { StandBar(); return false; }
             var S = sit; x = S.x; z = S.z; y = S.y - .8f; vy = 0; ground = true; face = S.face;
-            Person.RotX(hero.legL, -1.45f); Person.RotX(hero.legR, -1.45f); Person.RotX(hero.armL, -.45f); Person.RotX(hero.armR, -.45f);
+            hero.Sit();
             hero.Place(x, y, z, face); return true;
         }
 

@@ -195,7 +195,7 @@ namespace AsfaltSehir
                 H.ppl.Add(new Walker { p = p, side = side, u = side == 0 ? -9 - rnd() * 6 : side == 1 ? -18 - rnd() * 11 : uc0 + rnd() * (-uc0 - 2), v = side == 2 ? .9f + rnd() * 1.4f : v0 - 1.5f + rnd() * (H1 - v0), sp = 1.1f + rnd() * .6f, dir = rnd() < .5f ? 1 : -1, ph = rnd() * 6 });
             }
             foreach (var o in g.GetComponentsInChildren<Transform>(true)) o.gameObject.layer = Metro.UL;
-            foreach (var r in g.GetComponentsInChildren<MeshRenderer>(true)) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
+            foreach (var r in g.GetComponentsInChildren<Renderer>(true)) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
             return H;
         }
 

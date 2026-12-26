@@ -29,6 +29,7 @@ namespace AsfaltSehir
             public Vector2 P(float u, float v) => new Vector2(ox + ux * u + vx * v, oz + uz * u + vz * v);
             public Vector3 P3(float u, float v, float y) => new Vector3(ox + ux * u + vx * v, y, oz + uz * u + vz * v);
             public float Ang => Mathf.Atan2(-uz, ux);
+            public Fr Up() => this;
             public Fr At(float u, float v) { var p = P(u, v); return new Fr(p.x, p.y, ux, uz, vx, vz); }
             public void Box(Geo g, float u0, float u1, float v0, float v1, float y0, float y1, Color c)
             {
@@ -62,108 +63,6 @@ namespace AsfaltSehir
             g.Fan(o, new Vector3(n.y, 0, -n.x), Vector3.up, r, k, new Vector3(n.x, 0, n.y), c, a0);
         static Vector3 Off(Vector3 o, Vector2 n, float d) => new Vector3(o.x + n.x * d, o.y, o.z + n.y * d);
         static void Txt(Ctx x, string s, Vector3 o, Vector2 n, float w, float h, Color c) => SignAtlas.Text(x.tx, s, o, n.x, n.y, w, h, c);
-
-        // =====================================================================
-        //  park etmiş arabalar (durağan: Cars.all'da değil, trafik kararlarını etkilemez; çarpışma kutusu var)
-        // =====================================================================
-        struct CarShape { public float L, W, H, belt, hood, g0, g1, r0, r1; public bool van, cab; }   // L yarı boy; g0/g1 cam altı arka/ön, r0/r1 tavan arka/ön (ileri +)
-        static readonly CarShape[] CARS = {
-            new CarShape { L = 1.98f, W = .87f, H = 1.47f, belt = .93f, hood = .86f, g0 = -1.86f, g1 = 1.05f, r0 = -1.5f, r1 = .3f },     // hatchback
-            new CarShape { L = 2.28f, W = .9f, H = 1.44f, belt = .92f, hood = .85f, g0 = -1.6f, g1 = 1.12f, r0 = -.85f, r1 = .3f },       // sedan
-            new CarShape { L = 2.2f, W = .93f, H = 1.68f, belt = 1.06f, hood = 1f, g0 = -2.05f, g1 = 1.15f, r0 = -1.75f, r1 = .4f },      // SUV
-            new CarShape { L = 2.45f, W = .95f, H = 2.1f, belt = 1.12f, hood = 1.05f, g0 = -2.4f, g1 = 1.65f, r0 = -2.36f, r1 = .95f, van = true },
-            new CarShape { L = 2.27f, W = .9f, H = 1.82f, belt = 1.05f, hood = .97f, g0 = -2.02f, g1 = 1f, r0 = -1.8f, r1 = .42f, cab = true } };
-        static readonly int[] CARCOL = { 0xd9dadb, 0x17191c, 0x8f959b, 0x4e545b, 0xc9cdd0, 0x1f2f4a, 0x26282b, 0x7a1f22, 0x5d6b78, 0xe6e4df, 0x31483c, 0x9a8f7c };
-        /// <summary>Test sayacı: çizilen park etmiş araba.</summary>
-        public static int CarN;
-        const string PLL = "ABCDEFGHJKLMNOPRSTUVWXY";
-
-        /// <summary>(cx, cz) merkezli, (fx, fz) yönüne bakan araba. Boy 4–4,9 m, tekerlek yarıçapı ,32 (oyundaki arabalarla aynı ölçek).</summary>
-        static void ParkedCar(Ctx x, float cx, float cz, float fx, float fz, int seed)
-        {
-            CarN++; var g = x.pr; float Hs(int k) => Geo.TH(cx, cz, 700 + seed * 17 + k);
-            float t = Hs(0); var S = CARS[t < .4f ? 0 : t < .64f ? 1 : t < .86f ? 2 : t < .95f ? 3 : 4];
-            var body = S.cab ? Hx(0x111214, PAINT) : S.van && Hs(1) < .7f ? Hx(0xdcdcda, PAINT) : Hx(CARCOL[(int)(Hs(1) * CARCOL.Length)], PAINT);
-            float dust = .9f + .12f * Hs(2); body = new Color(body.r * dust, body.g * dust, body.b * dust, PAINT + .22f * Hs(3));   // kimi cilalı, kimi tozlu
-            float rx = fz, rz = -fx;   // sağ
-            Vector3 V3(float r, float y, float f) => new Vector3(cx + rx * r + fx * f, y, cz + rz * r + fz * f);
-            // dörtgeni m noktasından dışarı bakacak şekilde çevir
-            void Q(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col)
-            {
-                var n = Vector3.Cross(b - a, c - a); var mid = (a + b + c + d) / 4 - V3(0, .7f, 0);
-                if (Vector3.Dot(n, mid) < 0) g.QuadAuto(a, d, c, b, col); else g.QuadAuto(a, b, c, d, col);
-            }
-            // ---- alt gövde: istasyonlar (ileri, alt, üst, yarı genişlik) ----
-            float L = S.L, W = S.W, b0 = S.belt, hd = S.hood;
-            float[] sf = { -L, -L + .12f, S.g0 + .05f, S.g1 - .05f, L - .22f, L }, sb = { .36f, .24f, .2f, .2f, .24f, .34f },
-                st = { b0 - .2f, b0 - .02f, b0, hd + .03f, hd - .13f, hd - .3f }, sw = { W - .09f, W - .02f, W, W, W - .04f, W - .15f };
-            for (int k = 0; k < 5; k++)
-            {
-                Q(V3(-sw[k], st[k], sf[k]), V3(sw[k], st[k], sf[k]), V3(sw[k + 1], st[k + 1], sf[k + 1]), V3(-sw[k + 1], st[k + 1], sf[k + 1]), body);
-                foreach (int sd in new[] { -1, 1 })
-                    Q(V3(sd * sw[k], sb[k], sf[k]), V3(sd * sw[k + 1], sb[k + 1], sf[k + 1]), V3(sd * sw[k + 1], st[k + 1], sf[k + 1]), V3(sd * sw[k], st[k], sf[k]), body);
-            }
-            Q(V3(-sw[0], sb[0], -L), V3(sw[0], sb[0], -L), V3(sw[0], st[0], -L), V3(-sw[0], st[0], -L), body);
-            Q(V3(-sw[5], sb[5], L), V3(sw[5], sb[5], L), V3(sw[5], st[5], L), V3(-sw[5], st[5], L), body);
-            // ---- kabin: önce boyalı yüzler, üstüne içeri çekilmiş camlar (direkler kendiliğinden kalır) ----
-            float gw = W - .05f, rw = S.van ? W - .12f : W - .2f, yb = b0 - .01f, yr = S.H;
-            Vector3 A0 = V3(-gw, yb, S.g0), A1 = V3(gw, yb, S.g0), B0 = V3(-gw, yb, S.g1), B1 = V3(gw, yb, S.g1),
-                C0 = V3(-rw, yr, S.r0), C1 = V3(rw, yr, S.r0), D0 = V3(-rw, yr, S.r1), D1 = V3(rw, yr, S.r1);
-            void Win(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float u0, float u1, float w0, float w1, Color col)   // a-b alt, d-c üst kenar
-            {
-                Vector3 Bi(float u, float w) => Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(d, c, u), w);
-                var n = Vector3.Cross(b - a, d - a).normalized; if (Vector3.Dot(n, (a + b + c + d) / 4 - V3(0, .7f, 0)) < 0) n = -n;
-                Q(Bi(u0, w0) + n * .008f, Bi(u1, w0) + n * .008f, Bi(u1, w1) + n * .008f, Bi(u0, w1) + n * .008f, col);
-            }
-            Q(A0, A1, C1, C0, body); Q(B0, B1, D1, D0, body); Q(C0, C1, D1, D0, body); Q(A0, B0, D0, C0, body); Q(A1, B1, D1, C1, body);
-            Win(B0, B1, D1, D0, .05f, .95f, .06f, .93f, pGlass); if (!S.van) Win(A0, A1, C1, C0, .07f, .93f, .14f, .9f, pGlass);
-            foreach (int sd in new[] { -1, 1 })
-            {
-                Vector3 a = sd < 0 ? A0 : A1, b = sd < 0 ? B0 : B1, c = sd < 0 ? D0 : D1, d = sd < 0 ? C0 : C1;
-                if (S.van) Win(a, b, c, d, .66f, .95f, .1f, .8f, pGlass);
-                else { Win(a, b, c, d, .1f, .49f, .08f, .88f, pGlass); Win(a, b, c, d, .53f, .94f, .08f, .88f, pGlass); }
-                // eşik ve kapı derzleri
-                float o = sd * (W + .004f);
-                Q(V3(o, .2f, -L + .95f), V3(o, .2f, L - 1f), V3(o, .3f, L - 1f), V3(o, .3f, -L + .95f), pBlack);
-                foreach (float df in S.van ? new[] { .55f } : new[] { -.75f, .16f, 1f }) Q(V3(o, .32f, df), V3(o, .32f, df + .015f), V3(o, b0 - .06f, df + .015f), V3(o, b0 - .06f, df), pBlack);
-                // ayna
-                Vector3 m0 = V3(sd * (W + .02f), b0 + .02f, S.g1 - .42f), m1 = V3(sd * (W + .17f), b0 + .02f, S.g1 - .42f), my = Vector3.up * .13f, mf = new Vector3(fx, 0, fz) * .1f;
-                g.QuadAuto(sd < 0 ? m0 : m1, sd < 0 ? m1 : m0, (sd < 0 ? m1 : m0) + my, (sd < 0 ? m0 : m1) + my, pGlass);
-                Q(m0 + mf, m1 + mf, m1 + mf + my, m0 + mf + my, body); Q(m0 + my, m1 + my, m1 + mf + my, m0 + mf + my, body); Q(m1, m1 + mf, m1 + mf + my, m1 + my, body);
-                // tekerlekler: çamurluk boşluğu, lastik, jant, yere değen sırt
-                foreach (float wf in new[] { -L + .74f, L - .8f })
-                {
-                    var o3 = V3(sd * (W + .002f), .33f, wf); var ex = new Vector3(fx, 0, fz) * -sd; var nn = new Vector3(rx, 0, rz) * sd; const float R = .32f;
-                    g.Fan(o3, ex, Vector3.up, .385f, 10, nn, pTyre, -.35f, Mathf.PI + .7f);
-                    g.Fan(o3 + nn * .006f - Vector3.up * .01f, ex, Vector3.up, R, 12, nn, pTyre);
-                    g.Fan(o3 + nn * .012f - Vector3.up * .01f, ex, Vector3.up, .205f, 10, nn, pRim);
-                    g.Fan(o3 + nn * .016f - Vector3.up * .01f, ex, Vector3.up, .06f, 6, nn, pBlack);
-                    for (int k = 0; k < 4; k++)
-                    {
-                        float a0 = Mathf.PI * (1.12f + .19f * k), a1 = a0 + Mathf.PI * .19f; var c0 = o3 - Vector3.up * .01f;
-                        Vector3 T(float an, float inn) => c0 + ex * (Mathf.Cos(an) * R) + Vector3.up * (Mathf.Sin(an) * R) - nn * inn;
-                        g.QuadAuto(T(a0, 0), T(a0, .2f), T(a1, .2f), T(a1, 0), pTyre);
-                    }
-                }
-            }
-            // ---- farlar, stoplar, ızgara, tamponlar, plaka ----
-            Vector2 F = new Vector2(fx, fz);
-            foreach (int sd in new[] { -1, 1 })
-            {
-                Panel(g, V3(sd * (W - .33f), hd - .37f, L + .006f), F, .3f, .13f, Hx(0xd6dbe0, GLASS));
-                Panel(g, V3(sd * (W - .23f), b0 - .3f, -L - .006f), -F, .22f, S.van ? .34f : .16f, Hx(0x8e1015, GLASS));
-            }
-            Panel(g, V3(0, hd - .41f, L + .006f), F, .7f, .15f, pBlack); Panel(g, V3(0, .42f, L + .008f), F, 1.25f, .13f, pBlack); Panel(g, V3(0, .42f, -L - .008f), -F, 1.3f, .1f, pBlack);
-            string pl = $"{PLL[(int)(Hs(4) * PLL.Length)]}{PLL[(int)(Hs(5) * PLL.Length)]}{(int)(Hs(6) * 2) * 50 + 14 + (int)(Hs(7) * 11)} {PLL[(int)(Hs(8) * PLL.Length)]}{PLL[(int)(Hs(9) * PLL.Length)]}{PLL[(int)(Hs(10) * PLL.Length)]}";
-            Panel(g, V3(0, .43f, L + .014f), F, .52f, .11f, pWhite); Txt(x, pl, V3(0, .43f, L + .02f), F, .47f, .07f, pTyre);
-            Panel(g, V3(0, .6f, -L - .014f), -F, .52f, .11f, Hx(0xe2b81c, .8f)); Txt(x, pl, V3(0, .6f, -L - .02f), -F, .47f, .07f, pTyre);
-            if (S.cab)
-            {
-                float a = Mathf.Atan2(-rz, rx); var p = V3(0, 0, .28f); g.OBox(p.x, p.z, .55f, .14f, a, yr, yr + .15f, Hx(0xf2a51d, NIGHTLIT));
-                Txt(x, "TAXI", V3(0, yr + .075f, .355f), F, .45f, .09f, pTyre);
-            }
-            var hit = Col.OBB(cx, cz, W + .03f, L, Mathf.Atan2(-rz, rx), yr); hit.car = true; x.cols.Add(hit);
-        }
 
         // =====================================================================
         //  aydınlatma direkleri
@@ -333,8 +232,8 @@ namespace AsfaltSehir
         static void ShopFront(Ctx x, Fr F, float w, int seed)
         {
             float Hs(int k) => Geo.TH(F.ox, F.oz, 500 + seed * 13 + k);
-            var g = x.pr; int ci = (int)(Hs(0) * SHOPC.Length); var c = Hx(SHOPC[ci], .75f); bool light = ci == 7; var ink = light ? Hx(0x23231f) : Hx(0xf3ead2); string name = SHOPN[(int)(Hs(1) * SHOPN.Length)];
-            float kind = Hs(6); if (kind > .56f && w > 3) { if (ShopModern(x, F, w, c, ink, name, kind, Hs(7), Hs(8))) return; }
+            var g = x.pr; int ci = (int)(Hs(0) * SHOPC.Length); var c = Hx(SHOPC[ci], .75f); bool light = ci == 7; var ink = light ? Hx(0x23231f) : Hx(0xf3ead2); string name = ShopName(Hs(1)); float kind = Hs(6); if (kind >= .78f && kind < .9f) name = PUBN[(int)(Hs(1) * PUBN.Length)];   // karolu cephe birahanedir
+            if (kind > .56f && w > 3) { if (ShopModern(x, F, w, c, ink, name, kind, Hs(7), Hs(8), seed)) return; }
             const float D = -.24f; float y0 = .25f, yt = 3.5f, dw = 1f, du = Hs(2) < .5f ? .4f : w - .4f - dw;
             F.Bar(g, 0, .24f, D - .04f, 0, y0, yt, c); F.Bar(g, w - .24f, w, D - .04f, 0, y0, yt, c);                         // pilastrlar
             float a = .24f, b = w - .24f;
@@ -350,6 +249,7 @@ namespace AsfaltSehir
             // kapı
             F.Front(g, du, du + dw, D + .16f, y0, 2.82f, Hx(0x20262b, SHOPGL)); foreach (float q in new[] { du - .05f, du + dw - .02f }) F.Bar(g, q, q + .07f, D, D + .18f, y0, 2.82f, c);
             F.Front(g, du, du + dw, D + .15f, y0, .55f, c); F.Bar(g, du + dw - .16f, du + dw - .13f, D + .09f, D + .16f, 1f, 1.5f, pChrome); F.Front(g, du, du + dw, D + .15f, 2.32f, 2.4f, c);
+            ShopGoods(x, F, w, du + dw / 2, name, seed);
             // alınlık ve saçak
             F.Bar(g, 0, w, D - .06f, 0, 2.82f, 3.4f, c); F.Box(g, -.02f, w + .02f, D - .16f, 0, 3.4f, 3.5f, Mul2(c, .85f));
             Txt(x, name, F.P3(w / 2, D - .068f, 3.11f), F.N(false, -1), w - .7f, .26f, ink);
@@ -372,7 +272,7 @@ namespace AsfaltSehir
             }
         }
         /// <summary>Geleneksel ahşap vitrin dışındaki dükkânlar: çağdaş boydan cam, karolu birahane/fırın cephesi, kepengi inik dükkân.</summary>
-        static bool ShopModern(Ctx x, Fr F, float w, Color c, Color ink, string name, float kind, float r1, float r2)
+        static bool ShopModern(Ctx x, Fr F, float w, Color c, Color ink, string name, float kind, float r1, float r2, int seed)
         {
             var g = x.pr; const float y0 = .25f; var N = F.N(false, -1); var gl = Hx(0x20262b, SHOPGL);
             if (kind < .78f)
@@ -382,6 +282,7 @@ namespace AsfaltSehir
                 F.Bar(g, .18f, du, -.1f, 0, y0, y0 + .14f, fr); F.Bar(g, du + dw, w - .18f, -.1f, 0, y0, y0 + .14f, fr); foreach (float u in new[] { du, du + dw / 2, du + dw }) F.Bar(g, u - .035f, u + .035f, -.1f, 0, y0, 2.95f, fr); for (float u = du - 1.7f; u > .6f; u -= 1.7f) F.Bar(g, u - .02f, u + .02f, -.09f, 0, y0, 2.95f, fr);
                 F.Bar(g, du + dw / 2 - .1f, du + dw / 2 - .07f, -.16f, -.04f, 1f, 1.7f, pChrome); F.Box(g, .02f, w - .02f, -.2f, 0, 2.95f, 3.75f, pn); bool dark = pn.grayscale < .5f;
                 float tw = Mathf.Min(w - .8f, name.Length * .24f); Txt(x, name, F.P3(r2 < .5f ? .4f + tw / 2 : w / 2, -.208f, 3.36f), N, tw, .3f, dark ? Hx(0xf6f2e6) : Hx(0x202326));
+                ShopGoods(x, F, w, du + dw / 2, name, seed);
                 // camda afiş ve indirim şeridi
                 if (r1 > .3f && du > 1.4f) { F.Front(g, .4f, 1.0f, -.068f, 1.2f, 2.05f, Hx(r2 < .4f ? 0xd9b43a : r2 < .7f ? 0xc8473d : 0x5b86a8)); F.Front(g, .46f, .94f, -.072f, 1.7f, 1.95f, Hx(0xf0ece0)); }
                 return true;
@@ -398,7 +299,7 @@ namespace AsfaltSehir
                 }
                 F.Bar(g, w - .14f, w, -.2f, -.1f, y0, 3f, Mul2(tile, .8f)); F.Box(g, 0, w, -.26f, 0, 3f, 3.55f, Mul2(tile, .7f)); F.Box(g, -.02f, w + .02f, -.34f, 0, 3.55f, 3.66f, tr); Txt(x, name, F.P3(w / 2, -.268f, 3.28f), N, w - .9f, .28f, Hx(0xe7cf8e));
                 for (int k = 0; k < nb; k++) { float u = (k + .5f) * st; F.Box(g, u - .015f, u + .015f, -.62f, -.3f, 3.78f, 3.81f, pBlack); F.Box(g, u - .07f, u + .07f, -.7f, -.56f, 3.7f, 3.8f, Hx(0xffe2a8, NIGHTLIT)); }
-                F.Box(g, w - .36f, w - .3f, -1.1f, 0, 4.72f, 4.77f, pBlack); F.Box(g, w - .37f, w - .29f, -1.05f, -.35f, 3.85f, 4.7f, Mul2(tile, .9f)); return true;
+                F.Box(g, w - .36f, w - .3f, -1.1f, 0, 4.72f, 4.77f, pBlack); F.Box(g, w - .37f, w - .29f, -1.05f, -.35f, 3.85f, 4.7f, Mul2(tile, .9f)); ShopGoods(x, F, w, (kd + .5f) * st, name, seed); return true;
             }
             // kepenk inik: oluklu çelik, üstünde soluk tabela
             var sh = Hx(r1 < .5f ? 0x8c9094 : 0x5f6d70, .75f); F.Bar(g, 0, .2f, -.2f, 0, y0, 3.5f, Mul2(c, .8f)); F.Bar(g, w - .2f, w, -.2f, 0, y0, 3.5f, Mul2(c, .8f)); int ns = 14; for (int k = 0; k < ns; k++) { float a = y0 + 2.6f * k / ns, b = y0 + 2.6f * (k + 1) / ns; F.Front(g, .2f, w - .2f, k % 2 == 0 ? -.06f : -.09f, a, b, Mul2(sh, k % 2 == 0 ? .82f : 1)); }
@@ -412,7 +313,7 @@ namespace AsfaltSehir
         {
             if (Geo.Cuts != null) for (float u = 0; u <= len; u += 2) { var p = F.P(u, -.2f); if (Geo.CutPt(p.x, p.y, 1.2f)) return; }
             x.shopAt.Add(F.P(len / 2, 0));   // cephe zemin katı boş bırakılır (ChunkManager.Arch.cs)
-            int n = Mathf.Max(1, Mathf.RoundToInt(len / 6.5f)); float w = len / n; for (int k = 0; k < n; k++) ShopFront(x, F.At(k * w + .08f, 0), w - .16f, k);
+            lastShop = null; int n = Mathf.Max(1, Mathf.RoundToInt(len / 6.5f)); float w = len / n; for (int k = 0; k < n; k++) ShopFront(x, F.At(k * w + .08f, 0), w - .16f, k);
         }
         /// <summary>Blok kenarı çarşı mı: yoğun semtte çoğu kenar, orta yoğunlukta yarısı, seyrek yerde tek tük mahalle dükkânı.</summary>
         static bool ShopSide(Ctx x, int side, float d) => ShopSide(x.i, x.j, side, d);
@@ -451,7 +352,7 @@ namespace AsfaltSehir
             }
             for (int k = 0; k < 4; k++) F.Box(g, -.95f, .95f, -.25f + k * .11f, -.16f + k * .11f, .69f, .725f, pWood);
             for (int k = 0; k < 3; k++) F.Box(g, -.95f, .95f, .12f, .15f, .8f + k * .13f, .9f + k * .13f, pWood);
-            x.cols.Add(F.Hit(-.95f, .95f, -.27f, .22f, 1.18f));
+            x.cols.Add(F.Hit(-.95f, .95f, -.27f, .22f, 1.18f)); foreach (int s in new[] { -1, 1 }) AddSpot(x, F, s * .45f, 0, -.085f, F.N(false, -1), s > 0 ? "any" : "old", Act.Sit, 8, 20, .4f);
         }
         static void BikeRack(Ctx x, Fr F)
         {
@@ -514,7 +415,7 @@ namespace AsfaltSehir
         static void Planter(Ctx x, Fr F)
         {
             var g = x.pd; F.Box(g, -.6f, .6f, -.28f, .28f, .25f, .8f, Hx(0x4a4d4c, .8f)); F.Box(g, -.55f, .55f, -.23f, .23f, .8f, .81f, pSoil);
-            for (int k = 0; k < 4; k++) { float h = Geo.TH(F.ox + k, F.oz, 695); var p = F.P(-.42f + k * .28f, (h - .5f) * .1f); x.pd.Tube(p.x, .8f, p.y, .12f, .2f, Hx(0x3f6a35), 6, 1.7f); x.pd.Tube(p.x, 1f, p.y, .2f, .16f + h * .14f, h < .5f ? Hx(0x4d7d3c) : Hx(0x5b8a45), 6, .3f); }
+            for (int k = 0; k < 4; k++) { float h = Geo.TH(F.ox + k, F.oz, 695); var p = F.P(-.42f + k * .28f, (h - .5f) * .1f); x.T.Bush(p.x, .98f + h * .06f, p.y, .2f, .2f + h * .1f, h < .5f ? Ct.Hex(0x4d7d3c) : Ct.Hex(0x5b8a45)); }
             x.cols.Add(F.Hit(-.6f, .6f, -.28f, .28f, 1.1f));
         }
         static void PostBox(Ctx x, Fr F)

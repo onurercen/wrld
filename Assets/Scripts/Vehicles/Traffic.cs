@@ -42,7 +42,7 @@ namespace AsfaltSehir
         {
             pl = FindAnyObjectByType<PlayerController>();
             LoadBuses(); MakeLinks();
-            for (int k = 0; k < MaxCars; k++) SpawnCar(true);
+            for (int k = 0; k < MaxCars; k++) SpawnCar(true); for (int k = 0; k < 5; k++) SpawnCar(true, true);
         }
 
         void Update()
@@ -54,7 +54,8 @@ namespace AsfaltSehir
             {
                 manage = 0;
                 for (int n = Cars.all.Count - 1; n >= 0; n--) { var c = Cars.all[n]; if (c != pl.pcar && !c.bl && Hypot(c.x - pl.x, c.z - pl.z) > 290) Cars.Remove(c); }
-                int ai = 0; foreach (var c in Cars.all) if (c.ai && !c.bl) ai++;
+                int ai = 0, bk = 0; foreach (var c in Cars.all) if (c.ai && !c.bl) { if (c.bike) bk++; else ai++; }
+                if (bk < JsRound(6 * Peds.Busy(Clock.Minutes / 60))) SpawnCar(false, true);
                 if (ai < MaxCars) SpawnCar(false);
             }
             Cars.SyncAll(dt);
@@ -232,10 +233,10 @@ namespace AsfaltSehir
         //  doğma / güncelleme
         // =====================================================================
         /// <summary>Oyuncunun 70–260 m çevresinde (near: 20 m'den) yeni bir araba. JS: spawnCar.</summary>
-        public Car SpawnCar(bool near)
+        public Car SpawnCar(bool near, bool bike = false)
         {
             float px0 = pl.x, pz0 = pl.z;
-            if (Random.value < .3f)
+            if (!bike && Random.value < .3f)
                 for (int tries = 0; tries < 8; tries++)
                 {
                     int k = (int)(Random.value * Net.AVE.Count); var A = Net.AVE[k];
@@ -257,7 +258,7 @@ namespace AsfaltSehir
                 var ln = LaneOf(d); float x = ni * B + d.x * t + ln.x * LANE, z = nj * B + d.y * t + ln.y * LANE, dist = Hypot(x - px0, z - pz0);
                 if (dist < (near ? 20 : 70) || dist > 260) continue;
                 if (Crowded(x, z)) continue;
-                var c = Car.Make("sehir", null, Random.value < .2f); c.g.transform.SetParent(root, false);
+                var c = bike ? Car.MakeBike() : Car.Make("sehir", null, Random.value < .2f); c.g.transform.SetParent(root, false);
                 c.x = x; c.z = z; SetDir(c, d); c.h = Mathf.Atan2(d.x, d.y); c.sp = c.max;
                 PlanNext(c);
                 return Cars.Add(c);
@@ -300,11 +301,12 @@ namespace AsfaltSehir
                 if (c.ghost > 0) c.ghost -= dt;
                 else
                 {
-                    foreach (var o in Cars.all) if (o != c && Ahead(c, o.x, o.z, 10)) { blocked = true; break; }
+                    foreach (var o in Cars.all) if (o != c && !o.bike && Ahead(c, o.x, o.z, 10)) { blocked = true; break; }
                     if (!pl.inCar && pl.ms == "none" && Ahead(c, pl.x, pl.z, 10)) blocked = true;
                 }
-                if (blocked) { if ((c.wait += dt) > 3.5f) { c.ghost = 2.5f; c.wait = 0; } } else c.wait = 0;
-                float tgt = blocked ? 0 : c.max; c.sp += Clamp(tgt - c.sp, -22 * dt, 7 * dt);
+                float rl = c.ghost > 0 ? 99 : RiderAhead(c);   // bisikletlinin arkasında yavaşlar, ~3,5 sn sonra sollar
+                if (blocked || rl < c.max && !c.bike) { if ((c.wait += dt) > 3.5f) { c.ghost = 2.5f; c.wait = 0; } } else c.wait = 0;
+                float tgt = blocked || PedAhead(c, 10) ? 0 : Mathf.Min(c.max, rl); c.sp += Clamp(tgt - c.sp, -22 * dt, 7 * dt);   // Unity'ye özel: geçitteki yayaya yol ver, bisikletlinin arkasında yavaşla
                 if (c.av != null) AveMove(c, dt);
                 else if (c.rb != null) RbMove(c, dt);
                 else
@@ -325,6 +327,13 @@ namespace AsfaltSehir
             }
         }
 
+        /// <summary>Önde yola inmiş yaya var mı (Peds.Crossers); bekleme sayacına girmez, araç yayanın içinden geçmez.</summary>
+        static bool PedAhead(Car c, float len) { foreach (var q in Peds.Crossers) if (Ahead(c, q.x, q.y, len)) return true; return false; }
+        /// <summary>Önde bisikletli varsa hız sınırı; yoksa 99.</summary>
+        static float RiderAhead(Car c)
+        {
+            float m = 99; foreach (var r in Cars.all) if (r.bike && r != c && r.dx * c.dx + r.dz * c.dz > -.3f && Ahead(c, r.x, r.z, c.bl ? 15 : 11)) m = Mathf.Min(m, Mathf.Max(1.5f, r.sp * .9f)); return m;
+        }
         /// <summary>(x, z) aracın önünde mi: ileri 0..len, yanal 2.2 m içinde.</summary>
         static bool Ahead(Car c, float x, float z, float len)
         {
@@ -335,7 +344,7 @@ namespace AsfaltSehir
         // =====================================================================
         //  hat otobüsleri
         // =====================================================================
-        static Mesh busBody;
+        static (Mesh paint, Mesh detail, Mesh glass, Mesh text) busM; static Material busGlass;
 
         // ---------- otobüs şeritleri (Unity'ye özel) ----------
         static HashSet<(bool, int, int, int)> busLanes;
@@ -419,24 +428,11 @@ namespace AsfaltSehir
             var Ln = BLINES[li];
             var c = new Car { kind = "bus", st = CarKind.All["bus"], bl = true, li = li, max = 10, g = new GameObject("Otobüs " + Ln.no) };
             c.g.transform.SetParent(root, false);
-            if (busBody == null)
-            {
-                var U = new Geo(); string RD = "#c8102e", GL = "#1d2630";
-                void bx(float x0, float y0, float z0, float x1, float y1, float z1, string col) => U.Box(x0, y0, z0, x1, y1, z1, Ct.Hex(col));
-                bx(-1.25f, .3f, -5.4f, 1.25f, .75f, 5.4f, "#1a1a1a"); bx(-1.25f, .75f, -5.4f, 1.25f, 4.3f, 5.4f, RD); bx(-1.18f, 4.3f, -5.3f, 1.18f, 4.4f, 5.3f, RD);
-                foreach (int sd in new[] { -1, 1 })
-                {
-                    float x0 = sd > 0 ? 1.25f : -1.29f, x1 = sd > 0 ? 1.29f : -1.25f;
-                    bx(x0, 1.35f, -4.9f, x1, 2.2f, 3.2f, GL); bx(x0, 2.9f, -5, x1, 3.9f, 5, GL); bx(x0, 2.42f, -5.2f, x1, 2.52f, 5.2f, "#e8e2d0");
-                }
-                bx(-1.15f, 1.2f, 5.4f, 1.15f, 2.35f, 5.44f, GL); bx(-1.15f, 2.9f, 5.4f, 1.15f, 3.95f, 5.44f, GL); bx(-1.1f, 1.5f, -5.44f, 1.1f, 2.2f, -5.4f, GL); bx(-1.1f, 3, -5.44f, 1.1f, 3.8f, -5.4f, GL);
-                foreach (var (z0, z1) in new[] { (3.4f, 4.6f), (-.3f, .9f) }) { bx(1.25f, .45f, z0, 1.31f, 2.25f, z1, "#e0b400"); bx(1.31f, .55f, z0 + .08f, 1.33f, 2.15f, z1 - .08f, GL); }
-                bx(-1.22f, .55f, 5.4f, 1.22f, .8f, 5.5f, "#2a2a2a"); bx(-1.22f, .55f, -5.5f, 1.22f, .8f, -5.4f, "#2a2a2a");
-                busBody = U.ToMesh();
+            if (!busGlass)
+            {   // Unity'ye özel: ayrıntılı gövde (ChunkManager.CarModel.cs), gece içi aydınlık camlar
+                busM = ChunkManager.BusMesh(); busGlass = CityAssets.Mat(Ct.Hex(0x1a2128)); busGlass.SetFloat("_Rough", .05f); busGlass.SetFloat("_F0", .06f); DayNight.Register(busGlass, "nbus");
             }
-            var body = new GameObject("govde"); body.transform.SetParent(c.g.transform, false);
-            body.AddComponent<MeshFilter>().sharedMesh = busBody; body.AddComponent<MeshRenderer>().sharedMaterial = CityAssets.Plain;
-            c.body = body.transform;
+            c.body = Car.Part(c.g.transform, "govde", busM.paint, Car.MatFor(0xb5121f)); Car.Part(c.g.transform, "ayrinti", busM.detail, CityAssets.Prop); Car.Part(c.g.transform, "cam", busM.glass, busGlass, false); Car.Part(c.g.transform, "yazi", busM.text, CityAssets.Letters, false);
             var dm = SignMat(li);
             foreach (var (x, z, ry, w) in new[] { (0f, 5.46f, 0f, 2f), (0f, -5.46f, Mathf.PI, 2f), (1.32f, 2.6f, Mathf.PI / 2, 1.7f) })
             {
@@ -446,7 +442,7 @@ namespace AsfaltSehir
                 p.transform.localPosition = new Vector3(x, y, -z); p.transform.localRotation = Ct.Yaw(ry); p.transform.localScale = new Vector3(w, .34f, 1);
                 var mr = p.GetComponent<MeshRenderer>(); mr.sharedMaterial = dm; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            foreach (var (x, z) in new[] { (-1.15f, 3.6f), (1.15f, 3.6f), (-1.15f, -3.3f), (1.15f, -3.3f) }) Car.Wheel(c.g.transform, x, .5f, z, 1.3f);
+            c.Wheels(.48f, (-1.12f, 3.6f), (1.12f, 3.6f), (-1.12f, -3.3f), (1.12f, -3.3f));
             foreach (float x in new[] { -.8f, .8f }) { Person.Bx(c.g.transform, .42f, .18f, .08f, Car.head, x, 1, 5.47f); Person.Bx(c.g.transform, .42f, .18f, .08f, Car.tail, x, 1, -5.47f); }
             return c;
         }
@@ -480,10 +476,10 @@ namespace AsfaltSehir
                 float v = Mathf.Min(10, Mathf.Sqrt(2 * 2.2f * Mathf.Max(0, ds - .3f)));
                 for (int k = 0; k < R.slow.Length; k += 2) { float dq = Mod(R.slow[k] - c.s, R.L); if (dq < 35) v = Mathf.Min(v, Mathf.Sqrt(R.slow[k + 1] * R.slow[k + 1] + 4.4f * dq)); }
                 bool bl = false;
-                foreach (var o in Cars.all) if (o != c && Ahead(c, o.x, o.z, 13)) { bl = true; break; }
+                foreach (var o in Cars.all) if (o != c && !o.bike && Ahead(c, o.x, o.z, 13)) { bl = true; break; }
                 if (!bl && pl && !pl.inCar && pl.ms == "none" && Ahead(c, pl.x, pl.z, 13)) bl = true;
                 if (c.ghost > 0) { c.ghost -= dt; bl = false; } else if (bl) { if ((c.wait += dt) > 4) { c.ghost = 2.5f; c.wait = 0; } } else c.wait = 0;
-                if (bl) v = 0;
+                if (bl || PedAhead(c, 13)) v = 0; if (c.ghost <= 0) v = Mathf.Min(v, RiderAhead(c));
                 c.sp += Clamp(v - c.sp, -5 * dt, 2.5f * dt); c.s = Mod(c.s + c.sp * dt, R.L);
                 float d2 = Mod(stS - c.s, R.L);
                 if ((d2 < .6f || d2 > R.L - 3) && c.sp < 1) { c.s = stS; c.sp = 0; c.dw = 8; c.cur = c.si; if (me) { Hud.Chime(); Hud.Toast(R.no + " · " + PlayerController.StopName(R, c.si) + " · inmek için kapıya yürü"); } }

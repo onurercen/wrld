@@ -52,8 +52,8 @@ namespace AsfaltSehir
             public Vector2 P(float u, float v) { float c = Mathf.Cos(a), s = Mathf.Sin(a); return new Vector2(cx + u * c + v * s, cz - u * s + v * c); }
         }
         /// <summary>Cephe üretiminin hedefi: uzak ya da yakın. p yalnız yakında dolu (CityProp malzemesi).</summary>
-        public class Dt { public FacGeo g, r; public Geo p; public bool near; }
-        static readonly Dt dFar = new Dt { g = new FacGeo(), r = new FacGeo() }, dNear = new Dt { g = new FacGeo(), r = new FacGeo(), p = new Geo(), near = true };
+        public class Dt { public FacGeo g, r; public Geo p, lf; public bool near; }
+        static readonly Dt dFar = new Dt { g = new FacGeo(), r = new FacGeo() }, dNear = new Dt { g = new FacGeo(), r = new FacGeo(), p = new Geo(), lf = new Geo(), near = true };
         static readonly FacGeo facS = new FacGeo();   // her zaman çizilen: avlu ve komşu duvarları, bacalar, çatı pencereleri, kuleler
 
         static Color Mt(Color c, float mat) { c.a = mat; return c; }
@@ -317,7 +317,7 @@ namespace AsfaltSehir
                         {
                             float u0 = pit * k + .12f, u1 = pit * (k + 1) - .12f, vb = b.st == CONT ? -1.25f : -1.05f; bool solid = H(13) < .35f; var rl = solid ? (Color)Ct.Hex(b.st == POST ? (H(14) < .5f ? 0x9fb0ae : 0xc2b59b) : 0x6d6a66) : (Color)fIron;
                             FB(g, F, u0, u1, vb, 0, ya - .16f, ya + .02f, b.trim, seed); RailBox(t.r, F, u0 + .03f, u1 - .03f, vb + .04f, 0, ya, 1.1f, rl, solid ? 3 : 0);
-                            if (near && Hw(fl, k + 9) < .5f) Clutter(t.p, F, u0 + .2f, u1 - .2f, vb + .2f, ya + .02f, Hw(fl, k + 5));
+                            if (near && Hw(fl, k + 9) < .5f) Clutter(t, F, u0 + .2f, u1 - .2f, vb + .2f, ya + .02f, Hw(fl, k + 5));
                         }
             }
             if (bayA >= 0) { BayWin(t, b, F, pit * (bayA + .5f), Mathf.Min(pit - .35f, 3f), bdep, bf0, bf1, H(15)); if (bayB >= 0) BayWin(t, b, F, pit * (bayB + .5f), Mathf.Min(pit - .35f, 3f), bdep, bf0, bf1, H(15)); }
@@ -375,13 +375,13 @@ namespace AsfaltSehir
             }
             // çiçeklik
             if (b.st <= MANS && !o.blind && o.id > .9f && fl > 0 && t.p != null)
-            { F.Box(t.p, o.u0 + .08f, o.u1 - .08f, -.2f, -.03f, o.y0, o.y0 + .17f, Hx(0x4a4038)); int m = Mathf.Max(3, (int)(w / .2f)); for (int k = 0; k < m; k++) { float u = o.u0 + .14f + (w - .28f) * k / (m - 1), hh = .12f + .12f * Geo.TH(u, o.y0, 77); F.Box(t.p, u - .07f, u + .07f, -.2f, -.05f, o.y0 + .15f, o.y0 + .15f + hh, k % 3 == 1 ? Hx(hv < .5f ? 0xb8433f : 0xc98fb0) : Hx(0x4d7a3c)); } }
+            { F.Box(t.p, o.u0 + .08f, o.u1 - .08f, -.2f, -.03f, o.y0, o.y0 + .17f, Hx(0x4a4038)); int m = Mathf.Max(3, (int)(w / .2f)); for (int k = 0; k < m; k++) { float u = o.u0 + .14f + (w - .28f) * k / (m - 1), hh = .12f + .12f * Geo.TH(u, o.y0, 77); var q = F.P(u, -.13f); if (t.lf != null) t.lf.Sprig(q.x, o.y0 + .15f + hh * .5f, q.y, .1f, hh * .6f, 5, .1f, k % 3 == 1 ? Ct.Hex(hv < .5f ? 0xc2433f : 0xd08fb8) : Ct.Hex(0x4d7a3c)); } }
         }
 
         /// <summary>Balkondaki eşya: saksı, sandalye, bisiklet yerine kutu; her balkon aynı durmasın.</summary>
-        static void Clutter(Geo p, Fr F, float u0, float u1, float v, float y, float r)
+        static void Clutter(Dt t, Fr F, float u0, float u1, float v, float y, float r)
         {
-            float u = Mathf.Lerp(u0, u1, r); F.Cyl(p, u, v + .1f, y, .15f, .28f, Hx(0x9a5a3f), 7, 1.2f); F.Box(p, u - .2f, u + .2f, v - .05f, v + .25f, y + .26f, y + .62f + r * .3f, Hx(0x47703a));
+            var p = t.p; float u = Mathf.Lerp(u0, u1, r); F.Cyl(p, u, v + .1f, y, .15f, .28f, Hx(0x9a5a3f), 7, 1.2f); { var q = F.P(u, v + .1f); t.lf.Sprig(q.x, y + .48f + r * .12f, q.y, .2f, .22f + r * .14f, 14, .17f, Ct.Hex(0x4b783c), r > .6f ? 0 : 1); }
             if (r > .25f) { float s = Mathf.Lerp(u1 - .3f, u0 + .3f, r); F.Box(p, s - .22f, s + .22f, v + .15f, v + .55f, y + .4f, y + .45f, Hx(0x8b6b48)); F.Box(p, s - .22f, s + .22f, v + .52f, v + .56f, y, y + .85f, Hx(0x8b6b48)); }
         }
 
@@ -508,7 +508,7 @@ namespace AsfaltSehir
                 else
                 {
                     FB(t.g, F, u0, u1, o - .11f, o + .11f, y, y + .72f, Mt(b.wall, FacGeo.BRICK), sd, 7); FB(t.g, F, u0 - .02f, u1 + .02f, o - .15f, o + .15f, y + .72f, y + .8f, Mt(b.trim, FacGeo.STONE), sd); FB(t.g, F, u0, u1, o + .11f, o + .12f, y, y + .72f, Mt(b.wall, FacGeo.BRICK), sd, 0);
-                    if (H(36) < .6f && f.set > 1.5f) { int m = Mathf.Max(1, (int)((u1 - u0) / .8f)); for (int k = 0; k < m; k++) { float u = u0 + (u1 - u0) * (k + .5f) / m, hh = .95f + .5f * Geo.TH(F.ox + u, F.oz, 97), w = (u1 - u0) / m * .55f; F.Box(p, u - w, u + w, o + .16f, o + .62f, y, y + hh, Hx(k % 2 == 0 ? 0x3f6632 : 0x4a7339)); } }
+                    if (H(36) < .6f && f.set > 1.5f) { int m = Mathf.Max(1, (int)((u1 - u0) / .8f)); for (int k = 0; k < m; k++) { float u = u0 + (u1 - u0) * (k + .5f) / m, hh = .95f + .5f * Geo.TH(F.ox + u, F.oz, 97), w = (u1 - u0) / m * .55f; if (t.lf == null) { F.Box(p, u - w, u + w, o + .16f, o + .62f, y, y + hh, Hx(0x3f6632)); continue; } var q = F.P(u, o + .4f); var gc = Ct.Hex(k % 2 == 0 ? 0x44703a : 0x4f7a3e); if (H(40) < .5f) t.lf.Hedge(q.x, q.y, w * 1.9f, .48f, F.Ang, y, hh, gc); else t.lf.Bush(q.x, y + hh * .5f, q.y, .42f, hh * .5f, gc); } }
                 }
             }
             Seg(0, a); Seg(e, L); foreach (float u in new[] { a, e }) if (ud >= 0) FB(t.g, F, u - .13f, u + .13f, o - .14f, o + .14f, y, y + (iron ? 1.45f : 1.05f), iron ? Mt(Ct.Hex(0x1b1d1f), FacGeo.METAL) : Mt(b.trim, FacGeo.STONE), sd, 15);

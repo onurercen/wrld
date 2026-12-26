@@ -82,7 +82,7 @@ namespace AsfaltSehir
         Car NearestCar()
         {
             Car best = null; float bd = 4.5f;
-            foreach (var c in Cars.all) { if (c.bl) continue; float d = Hypot(c.x - x, c.z - z); if (d < bd) { bd = d; best = c; } }
+            foreach (var c in Cars.all) { if (c.bl || c.bike) continue; float d = Hypot(c.x - x, c.z - z); if (d < bd) { bd = d; best = c; } }
             return best;
         }
 

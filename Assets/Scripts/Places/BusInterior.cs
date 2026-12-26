@@ -66,12 +66,12 @@ namespace AsfaltSehir
             {
                 var p = Person.Make(gt, ChunkManager.Pick(ChunkManager.SHIRT), ChunkManager.Pick(ChunkManager.PANTS), ChunkManager.Pick(ChunkManager.SKIN), ChunkManager.Pick(ChunkManager.HAIR), true);
                 p.g.transform.localScale = Vector3.one * s; p.g.transform.localPosition = new Vector3(x, y - .8f * s, -z);
-                Person.RotX(p.legL, -1.45f); Person.RotX(p.legR, -1.45f); Person.RotX(p.armL, -.5f); Person.RotX(p.armR, -.5f);
+                p.Sit();
             }
             sit(-.78f, F1 + .5f, 4.45f, .95f);
             seats.Clear();
             for (int k = 0; k < all.Count; k++) { var s = all[k]; if (CityMath.Hash(k * 7 + 1, k * 3 - 2) < .33) sit(s.x, s.y, s.z + .05f); else seats.Add(s); }
-            foreach (var r in g.GetComponentsInChildren<MeshRenderer>(true)) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
+            foreach (var r in g.GetComponentsInChildren<Renderer>(true)) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
             return g;
         }
 

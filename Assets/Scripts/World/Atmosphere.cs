@@ -97,7 +97,7 @@ namespace AsfaltSehir
         {
             Hook(light); Shader.SetGlobalFloat("_CityOut", 1);
             bool day = S.y > -.012f; var L = day ? S : -S; var T = Trans(.05f, Mathf.Max(S.y, 0)) * SUN;
-            var sc = day ? T * Mathf.SmoothStep(0, 1, (S.y + .012f) / .05f) : new Vector3(.42f, .56f, 1) * (.0085f * Mathf.SmoothStep(0, 1, (-S.y - .012f) / .15f));
+            var sc = day ? T * 1.22f * Mathf.SmoothStep(0, 1, (S.y + .012f) / .05f) : new Vector3(.42f, .56f, 1) * (.0085f * Mathf.SmoothStep(0, 1, (-S.y - .012f) / .15f));
             SunTint = new Color(T.x, T.y, T.z);
             light.color = Color.white; float mx = Mathf.Max(sc.x, Mathf.Max(sc.y, sc.z), 1e-5f); light.color = new Color(sc.x / mx, sc.y / mx, sc.z / mx); light.intensity = mx;
             Shader.SetGlobalVector("_CitySunDir", L); Shader.SetGlobalVector("_CitySunCol", sc);
@@ -115,14 +115,14 @@ namespace AsfaltSehir
                 for (int k = 0; k < 6; k++) { float g = Lum(cube[k]); cube[k] = Vector4.Lerp(cube[k], new Vector4(g, g, g, 0), .3f); }   // çevredeki yüzeyler arası sekme göğün mavisini kırar
                 Shader.SetGlobalVectorArray("_AmbCube", cube);
             }
-            float avg = Lum(sc) * Mathf.Max(L.y, 0) * .55f + Lum(cube[2]) * .8f; float ex = Mathf.Clamp(1.42f / Mathf.Pow(avg + 1e-5f, .6f), 1.1f, 9);
+            float avg = Lum(sc) * Mathf.Max(L.y, 0) * .55f + Lum(cube[2]) * .8f; float ex = Mathf.Clamp(Mathf.Lerp(1.78f, 1.42f, night) / Mathf.Pow(avg + 1e-5f, .6f), 1.1f, 9);
             Exposure = jump || Time.unscaledDeltaTime <= 0 ? ex : Mathf.Lerp(Exposure, ex, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 2.5f));
             Globals(Mathf.Lerp(.72f, .85f, night) / Exposure);
             float low = 1 - Mathf.Clamp01(Mathf.Abs(S.y) * 4); wind += Time.deltaTime * 7;
             Shader.SetGlobalVector("_CloudP", new Vector4(wind + 2600, wind * .35f + 900, COVER, day ? .62f * Mathf.Clamp01(S.y * 6) : 0));
             Shader.SetGlobalFloat("_ShFar", light.shadows == LightShadows.None ? 1e5f : QualitySettings.shadowDistance);
             GI(L, jump); Clouds(S, jump);
-            Shader.SetGlobalVector("_HazeP", new Vector4(1 / Mathf.Lerp(560, 400, Mathf.Max(low, night * .6f)), B * CR * .98f, 0, cloudF));
+            Shader.SetGlobalVector("_HazeP", new Vector4(1 / Mathf.Lerp(820, 420, Mathf.Max(low, night * .6f)), B * CR * .98f, 0, cloudF));
             post.SetVector("_Grade", new Vector4(1.24f, 1.12f, Mathf.Lerp(.008f, .022f, low * (1 - night)), Mathf.Lerp(.35f, 1, night)));
         }
 

@@ -369,7 +369,7 @@ namespace AsfaltSehir
             foreach (int s in new[] { -1, 1 })
             {
                 foreach (float v in new[] { 13f, 19f }) { R.Box(S, s * 3.6f - .5f, .3f, v - .5f, s * 3.6f + .5f, 1.6f, v + .5f, stone); R.Cyl(S, s * 3.6f, 1.6f, v, .3f, .9f, stone, 10, 2); R.Col(x, s * 3.6f - .5f, v - .5f, s * 3.6f + .5f, v + .5f, 2.5f); }
-                R.Box(S, s * 11 - 5, .3f, 12, s * 11 + 5, 1.2f, 12.7f, C("#3f7a35")); R.Col(x, s * 11 - 5, 12, s * 11 + 5, 12.7f, 1.2f);
+                R.Hedge(x, s * 11 - 5, 12, s * 11 + 5, 12.7f, .3f, .9f); R.Col(x, s * 11 - 5, 12, s * 11 + 5, 12.7f, 1.2f);
                 foreach (float v in new[] { -16f, -6, 4, 18 }) R.Tree(x, s * 17, v, 1.3f);
             }
             R.Sign(x, "CHISWICK HOUSE", stone, C("#2b2b2b"), 0, 11.25f, 4.35f, 7.5f, .8f);
@@ -430,7 +430,7 @@ namespace AsfaltSehir
             R.Box(S, -1.9f, .3f, -.5f, 1.9f, .35f, 22, gravel);
             foreach (int s in new[] { -1, 1 })
             {
-                R.Box(S, s * 11.5f - 7, .3f, 11.5f, s * 11.5f + 7, 1, 12, C("#3f7a35")); R.Col(x, s * 11.5f - 7, 11.5f, s * 11.5f + 7, 12, 1);
+                R.Hedge(x, s * 11.5f - 7, 11.5f, s * 11.5f + 7, 12, .3f, .7f); R.Col(x, s * 11.5f - 7, 11.5f, s * 11.5f + 7, 12, 1);
                 foreach (float u in new[] { 6f, 12, 18 }) { R.Cyl(S, s * u, .3f, 17, 1.3f, 4.6f, C("#2f6b33"), 10, .08f); R.Col(x, s * u - .8f, 16.2f, s * u + .8f, 17.8f, 4); }   // budanmış porsuklar
             }
             R.Sign(x, "HAMPTON COURT PALACE", stone, C("#2b2b2b"), 0, 6.3f, 8.12f, 7, .8f);

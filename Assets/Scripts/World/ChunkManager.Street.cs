@@ -133,6 +133,7 @@ namespace AsfaltSehir
                     if (Free(T(4.1f), 2.6f, .8f) && !suburb | e == 0) NamePlate(x, F.At(T(4.1f), shop ? 2.35f : 2.6f), StreetName(alongX, alongX ? J : I, alongX ? i : j));
                 }
 
+                if (!ave && TreeStreet(alongX, I, J)) foreach (float t in new[] { 9.6f, 21f, 33.6f, 39.6f }) if (Free(t, .7f, .9f) && !(bay && Mathf.Abs(t - w / 2 - 2.2f) < 1)) StreetTree(x, F.At(t, .7f));   // yuvaların arasına
                 // eşya yuvaları: köşelerden 6,5 m içeride, 6 m arayla; ortadaki lambanın yanı boş
                 int k = 0; float H() => Geo.TH(F.ox + side * 7.1f, F.oz, 307 + k++);
                 float vi = shop ? .66f : 2.45f;                    // iri eşya: vitrin varsa bordür yanında, yoksa bina dibinde (yürüyüş çizgisi 1,5 m boş)
@@ -158,9 +159,10 @@ namespace AsfaltSehir
                         if (shop) { if (Free(tt, 2.28f, .5f)) ABoard(x, F.At(tt, 2.28f), side); }
                         else if (Free(tt, 2.5f, .9f)) { if (dn < .5f) Wheelies(x, F.At(tt, 2.5f), r2); else Planter(x, F.At(tt, 2.5f)); }
                     }
-                    else if (r < .89f) { if (Free(tt, .62f, .8f)) { if (bay) PayMachine(x, F.At(tt, .62f)); else Planter(x, F.At(tt, .62f)); } }
+                    else if (r < .89f) { if (Free(tt, .62f, .8f)) { if (bay) { if (r2 < .5f) EvCharger(x, F.At(tt, .4f)); else PayMachine(x, F.At(tt, .62f)); } else Planter(x, F.At(tt, .62f)); } }
                     else if (r < .93f && !suburb && Free(tt, .6f, 1f)) Bags(x, F.At(tt - .4f, .6f), 2 + (int)(r2 * 2.9f));
                 }
+                Stories(x, F, w, suburb, shop, Free);
                 // kaldırım kapakları (telekom, su vanası, çöp kovası izi değil): yüzeye gömülü
                 for (int q = 0; q < 3; q++)
                 {

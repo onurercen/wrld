@@ -33,8 +33,9 @@ Shader "AsfaltSehir/CityProp"
         {
             float a = IN.color.a; float3 c = IN.color.rgb * _Color.rgb, wp = IN.worldPos;
             float3 n = normalize(IN.worldNormal), v = normalize(_WorldSpaceCameraPos - wp);
-            float2 q = float2(wp.x + wp.z, wp.y);
-            float blot = vnoise(q * 1.3) * .6 + vnoise(float2(wp.x - wp.z, wp.y) * 5.1) * .4;
+            float3 op = mul(unity_WorldToObject, float4(wp, 1)).xyz;               // bloklarda dünya ile aynı; giden arabada leke yüzmesin
+            float2 q = float2(op.x + op.z, op.y);
+            float blot = vnoise(q * 1.3) * .6 + vnoise(float2(op.x - op.z, op.y) * 5.1) * .4;
             float low = 1 - saturate(wp.y / .9);                                   // yerden sıçrayan kir
             float3 em = 0; float rough = .82, f0 = .04, met = 0; bool tr = false;
             if (a < .05) { em = ToLin(c) * _CityUnl; c *= .25; }

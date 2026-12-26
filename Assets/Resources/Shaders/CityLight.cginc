@@ -19,7 +19,7 @@ float _CityOut;         // 1 sokak, 0 yer altı / iç mekân
 float _CityExp, _CityUnl; // pozlama; ışıksız yüzeylerin (tabela, ekran, lamba) parlaklığı
 float _CityAOn, _ShFar;
 
-struct CityOut { float3 Albedo; float3 Normal; float3 Emission; half Rough; half F0; half Sun; half Leaf; half Thin; half2 Bump; fixed Alpha; };
+struct CityOut { float3 Albedo; float3 Normal; float3 Emission; half Rough; half F0; half Sun; half Leaf; half Thin; half2 Bump; float3 N2; fixed Alpha; };   // N2: doluysa ışığın kullanacağı dünya normali ( o.Normal yazmak teğet uzayı ister)
 
 float3 ToLin(float3 c) { c = max(c, 0); return c * (c * (c * .305306011 + .682171111) + .012522878); }
 
@@ -133,7 +133,7 @@ half4 LightingCity (CityOut s, half3 l, half3 v, half atten)
     #ifdef UNITY_PASS_FORWARDBASE
     atten *= s.Sun;
     #endif
-    float3 N = normalize(s.Normal + half3(s.Bump.x, 0, s.Bump.y)); float nl = saturate(dot(N, l));
+    float3 N = dot(s.N2, s.N2) > .1 ? normalize(s.N2) : normalize(s.Normal + half3(s.Bump.x, 0, s.Bump.y)); float nl = saturate(dot(N, l));
     float3 h = normalize(l + v); float f = s.F0 + (1 - s.F0) * pow(1 - saturate(dot(l, h)), 5);
     float4 c; c.rgb = (s.Albedo + CitySpec(N, l, v, s.Rough) * f) * nl * _LightColor0.rgb * atten; c.a = s.Alpha; return c;
 }

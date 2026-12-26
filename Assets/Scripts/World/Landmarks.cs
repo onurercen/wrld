@@ -71,7 +71,7 @@ namespace AsfaltSehir
             }
 
             this.eyeT = eyeT; this.cwT = cwT;
-            var (nObj, nTri) = LoadFile("Landmarks/Landmarks", transform);
+            low.Clear(); var (nObj, nTri) = LoadFile("Landmarks/Landmarks", transform); rp = null; rc = null; rt = null;
             int nTree = BuildTrees(info.trees);
             ugRoot = new GameObject("Yer altı (metro)").transform; ugRoot.SetParent(transform, false);
             int nSpr = 0;
@@ -134,7 +134,7 @@ namespace AsfaltSehir
                     {
                         string cell = Str(br);
                         var mesh = ReadMesh(br, tex >= 0, dbl, out int tris);
-                        nTri += tris;
+                        nTri += tris; if (root == transform && cell != "eye" && cell != "cwlight" && !unlit && alpha >= 1) KeepLow();
                         Transform parent = cell == "eye" ? eyeT : cell == "cwlight" ? cwT : root;
                         var go = new GameObject(cell + " " + (unlit ? "isiksiz" : alpha < 1 ? "saydam" : "duz") + (tex >= 0 ? " doku" + tex : ""));
                         go.transform.SetParent(parent, false);
@@ -366,6 +366,21 @@ namespace AsfaltSehir
 
         /// <summary>Three koordinatındaki indeksli mesh'i Unity'ye çevirir: z ters, üçgen sırası ters;
         /// çift yüzlüyse ters normalli köşe kopyaları ve özgün sıralı (Unity'de arka) üçgenler eklenir.</summary>
+        // ---------- çim örtüsü için alçak yatay yüzeyler (Foliage): blok başına üçgen + renk ----------
+        public struct LowTri { public Vector3 a, b, c; public Color32 col; }
+        static readonly Dictionary<(int, int), List<LowTri>> low = new Dictionary<(int, int), List<LowTri>>(); static Vector3[] rp; static Color32[] rc; static int[] rt;
+        public static List<LowTri> Low(int i, int j) => low.TryGetValue((i, j), out var l) ? l : null;
+        public static bool HasLow(int i, int j) => low.ContainsKey((i, j));
+        static void KeepLow()
+        {
+            for (int k = 0; k < rt.Length; k += 3)
+            {
+                Vector3 a = rp[rt[k]], b = rp[rt[k + 1]], c = rp[rt[k + 2]]; if (a.y < 0 || a.y > 3.5f || b.y > 3.5f || c.y > 3.5f) continue; var n = Vector3.Cross(b - a, c - a); if (n.y < .7f * n.magnitude || n.y < .02f) continue;
+                int i0 = Mathf.FloorToInt(Mathf.Min(a.x, b.x, c.x) / City.B), i1 = Mathf.FloorToInt(Mathf.Max(a.x, b.x, c.x) / City.B), j0 = Mathf.FloorToInt(-Mathf.Max(a.z, b.z, c.z) / City.B), j1 = Mathf.FloorToInt(-Mathf.Min(a.z, b.z, c.z) / City.B); if ((i1 - i0) * (j1 - j0) > 400) continue;
+                for (int i = i0; i <= i1; i++) for (int j = j0; j <= j1; j++) { if (!low.TryGetValue((i, j), out var l)) low[(i, j)] = l = new List<LowTri>(); l.Add(new LowTri { a = a, b = b, c = c, col = rc[rt[k]] }); }
+            }
+        }
+
         static Mesh ReadMesh(BinaryReader br, bool uv, bool dbl, out int tris)
         {
             int n = (int)br.ReadUInt32(), vm = dbl ? n * 2 : n;
@@ -382,7 +397,7 @@ namespace AsfaltSehir
                 for (int k = 0; k < n; k++) { p[n + k] = p[k]; nr[n + k] = -nr[k]; cl[n + k] = cl[k]; if (uv) u[n + k] = u[k]; }
                 for (int k = 0; k < m; k += 3) { t[m + k] = t[k] + n; t[m + k + 1] = t[k + 2] + n; t[m + k + 2] = t[k + 1] + n; }
             }
-            tris = t.Length / 3;
+            tris = t.Length / 3; rp = p; rc = cl; rt = t;
             var mesh = new Mesh { indexFormat = vm > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.vertices = p; mesh.normals = nr; mesh.colors32 = cl; if (uv) mesh.uv = u;
             mesh.triangles = t;

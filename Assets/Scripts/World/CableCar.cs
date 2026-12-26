@@ -138,7 +138,7 @@ namespace AsfaltSehir
             var c = cabs[pl.cab]; var t = c.g;
             var seat = t.TransformPoint(new Vector3(0, -FLOOR + .42f - .8f, .78f));   // arka sıraya oturmuş (Unity yerel z = −şehir z), yüzü gidiş yönüne
             pl.x = seat.x; pl.z = -seat.z; pl.y = seat.y; pl.vy = 0;
-            Person.RotX(pl.hero.legL, -1.45f); Person.RotX(pl.hero.legR, -1.45f); Person.RotX(pl.hero.armL, -.45f); Person.RotX(pl.hero.armR, -.45f);
+            pl.hero.Sit();
             pl.hero.g.transform.SetPositionAndRotation(seat, t.rotation);
             int dest = 1 - rideFrom; float a = AlightS(dest);
             if (c.s >= a && c.s < a + 6)

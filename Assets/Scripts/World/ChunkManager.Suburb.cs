@@ -43,6 +43,7 @@ namespace AsfaltSehir
                 var m = P((u0 + u1) / 2, (v0 + v1) / 2);
                 g.OBox(m.x, m.y, Mathf.Abs(u1 - u0), Mathf.Abs(v1 - v0), Ang, y0, y1, c, top, tc);
             }
+            public void Hedge(Geo g, float u0, float v0, float u1, float v1, float y0, float h, Color c) { var m = P((u0 + u1) / 2, (v0 + v1) / 2); g.Hedge(m.x, m.y, Mathf.Abs(u1 - u0), Mathf.Abs(v1 - v0), Ang, y0, h, c); }
             public void Hip(Geo g, float u0, float v0, float u1, float v1, float y1, float y2, Color c)
             {
                 var m = P((u0 + u1) / 2, (v0 + v1) / 2);
@@ -171,7 +172,7 @@ namespace AsfaltSehir
                     void Front(float f0, float f1)
                     {
                         if (f1 - f0 < .3f) return;
-                        if (hedge) F.Box(S, f0, .15f, f1, .85f, .25f, 1.15f, cLeaf); else { F.Box(S, f0, .25f, f1, .55f, .25f, .75f, brick); F.Box(S, f0 - .03f, .22f, f1 + .03f, .58f, .75f, .82f, cStone); }
+                        if (hedge) F.Hedge(x.T, f0, .15f, f1, .85f, .25f, .9f, cHedge); else { F.Box(S, f0, .25f, f1, .55f, .25f, .75f, brick); F.Box(S, f0 - .03f, .22f, f1 + .03f, .58f, .75f, .82f, cStone); }
                         x.cols.Add(F.Col(f0, .15f, f1, .85f, hedge ? 1.15f : .82f));
                     }
                     Front(e0, du0 - .1f); Front(du1 + .1f, e1);

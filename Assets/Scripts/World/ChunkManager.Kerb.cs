@@ -90,6 +90,7 @@ namespace AsfaltSehir
                 for (int k = 0; k < 5; k++)
                 {
                     float u = s0 + BAY0 + 3 + k * 6, v = c + sg * PARKV, px = alongX ? u : v, pz = alongX ? v : u, h = Geo.TH(px, pz, 751);
+                    { var F = new Fr(alongX ? u : c + sg * RW, alongX ? c + sg * RW : u, alongX ? 1 : 0, alongX ? 0 : 1, alongX ? 0 : sg, alongX ? sg : 0); if (BayScene(x, F, k, alongX ? s0 + 32 : v, alongX ? v : s0 + 32, Suburb(x.i, x.j), District(x.i, x.j), dir)) continue; }
                     if (h > .7f) continue;
                     float j1 = (Geo.TH(px, pz, 752) - .5f) * .7f, j2 = (Geo.TH(px, pz, 753) - .5f) * .16f, an = (Geo.TH(px, pz, 754) - .5f) * .05f, f = Geo.TH(px, pz, 755) < .86f ? dir : -dir;
                     float fu = Mathf.Cos(an) * f, fv = Mathf.Sin(an) * f; u += j1; v += j2;

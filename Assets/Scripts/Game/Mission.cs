@@ -239,9 +239,7 @@ namespace AsfaltSehir
             var root = new GameObject("Gorev").transform;
             mkP = Marker(root, Ct.Hex(0xffc928), out ringP); mkD = Marker(root, Ct.Hex(0x3ee07a), out ringD);
             fare = Person.Make(root, 0xe8a33d, 0x2d3a55, 0xd8a47f, 0x2b1d14); fare.g.SetActive(false);
-            vip = Person.Make(root, 0x15171c, 0x15171c, 0xe0b08c, 0x3a2a1c); vip.g.SetActive(false);   // koyu takım, beyaz gömlek, kırmızı kravat
-            Person.Bx(vip.g.transform, .22f, .5f, .02f, CityAssets.Mat(Color.white), 0, 1.38f, .205f); Person.Bx(vip.g.transform, .07f, .42f, .02f, CityAssets.Mat(Ct.Hex(0xb01c2e)), 0, 1.38f, .22f);
-            Person.Bx(vip.g.transform, .5f, .1f, .04f, CityAssets.Mat(Ct.Hex(0x08090b)), 0, 1.95f, .27f);   // güneş gözlüğü
+            vip = Person.Make(root, Look.Vip()); vip.g.SetActive(false);   // koyu takım, beyaz gömlek, kırmızı kravat, güneş gözlüğü
             parcel = new GameObject("Paket"); parcel.transform.SetParent(root, false); parcel.SetActive(false);
             Material card = CityAssets.Mat(Ct.Hex(0xb98a56)), tape = CityAssets.Mat(Ct.Hex(0xe6d3a8));
             Person.Bx(parcel.transform, 1.1f, .8f, .9f, card, 0, .4f, 0); Person.Bx(parcel.transform, .16f, .82f, .92f, tape, 0, .4f, 0);

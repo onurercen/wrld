@@ -1,29 +1,32 @@
-// Unity'ye özel ağaç malzemesi (JS: M.leaf / M.trunk düz Phong). Geo.Tree köşe verisi:
-//   renk = ağaç başına ton, uv.x = AO (yaprak 0..1; gövde 2 + AO), uv.y = rüzgâr ağırlığı (gövde dibi 0 → tepe 1).
-// Yaprak: dünya konumunda 3B gürültüyle yaprak kümeleri, tepede güneşte sararan / altta serin ton, sarmalı (wrap) ışık,
-// güneşe karşı bakınca yapraktan sızan ışık (translucency). Gövde: dikey kabuk çizgileri.
-// Rüzgâr: köşe gölgelendiricide yavaş salınım + hamle + yaprak titremesi; konumun sürekli fonksiyonu → topaklar arası çatlak yok.
-// addshadow: gölge de aynı salınımla düşer.
+// Ağaç, çalı, çit ve çim (Unity'ye özel). Köşe verisi (Geo.Card/Lump/Trunk, Foliage.Tile):
+//   renk = ton, uv0.x = AO (yaprak 0..1; gövde 2 + AO; çim −1), uv0.y = rüzgâr ağırlığı, uv1 = atlas konumu (x < −.5: dolu iç kütle; gövdede metre).
+// Yaprak kartları Foliage.Atlas'tan: örtü MSAA'ya bağlanır (AlphaToMask), kenar titremez; yaprak başına eğim ışıkta parıldar.
+// Işık: tacın küresel normali + yaprak eğimi, arkadan gelen güneş yapraktan sızar. Gölge ve derinlik geçişinde yalnız örtü hesaplanır.
 Shader "AsfaltSehir/CityTree"
 {
     Properties
     {
         _Color ("Renk", Color) = (1,1,1,1)
         _Wind ("Rüzgâr", Range(0, 2)) = 1
+        _MainTex ("Yaprak atlası", 2D) = "white" {}
     }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
         LOD 200
+        Cull Off
+        AlphaToMask On
         CGPROGRAM
-        #pragma surface surf Tree vertex:vert finalcolor:Fog noambient novertexlights nofog nolightmap nodynlightmap nodirlightmap noshadowmask fullforwardshadows addshadow exclude_path:deferred exclude_path:prepass
+        #pragma surface surf Tree vertex:vert finalcolor:Fog noambient novertexlights nofog nolightmap nodynlightmap nodirlightmap noshadowmask fullforwardshadows addshadow keepalpha exclude_path:deferred exclude_path:prepass
         #pragma multi_compile_instancing
         #pragma target 3.0
         #include "CityLight.cginc"
+        #include "CityLawn.cginc"
+        sampler2D _MainTex; float4 _MainTex_TexelSize; float _GrassFar;
         fixed4 _Color;
         float _Wind;
 
-        struct Input { float4 color : COLOR; float2 tuv; float3 worldPos; float3 worldNormal; };
+        struct Input { float4 color : COLOR; float2 tuv; float2 luv; float3 worldPos; float3 worldNormal; };
         void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
 
         float hash13(float3 p) { p = frac(p * .1031); p += dot(p, p.zyx + 31.32); return frac((p.x + p.y) * p.z); }
@@ -42,7 +45,12 @@ Shader "AsfaltSehir/CityTree"
             float ph = dot(wp.xz, float2(.043, .061));                       // komşu ağaçlar biraz farklı fazda
             float gust = .55 + .45 * sin(t * .27 + wp.x * .011 + wp.z * .007); // geniş ölçekli hamle
             float2 sway = float2(sin(t * 1.05 + ph * 6.2832), cos(t * .81 + ph * 5.3)) * .11 * gust;
-            float leaf = step(v.texcoord.x, 1.5);
+            float leaf = step(v.texcoord.x, 1.5); o.luv = v.texcoord1.xy;
+            if (v.texcoord.x < -.5)
+            {   // çim: uzakta yere gömülerek biter; rüzgâr hafif dalga olarak geçer
+                float k = saturate((_GrassFar - distance(wp, _WorldSpaceCameraPos)) / (_GrassFar * .35)); wp.y -= (1 - k) * .2;
+                wp.xz += v.texcoord.y * float2(.035, .02) * (sin(t * 1.9 + wp.x * .7 + wp.z * .5) + .5 * sin(t * 4.3 + wp.x * 2.1)) * gust; v.vertex.xyz = mul(unity_WorldToObject, float4(wp, 1)).xyz; o.tuv = v.texcoord.xy; return;
+            }
             float fl = sin(t * 6.3 + dot(wp, float3(3.1, 2.3, 2.7))) * .03 * leaf * (.5 + gust);
             wp.xz += sway * w + fl * w * .6;
             wp.y += fl * w;
@@ -55,47 +63,58 @@ Shader "AsfaltSehir/CityTree"
             #ifdef UNITY_PASS_FORWARDBASE
             atten *= s.Sun;
             #endif
-            half nl = dot(s.Normal, lightDir);
+            half nl = dot(s.N2, lightDir);
             half diff = lerp(saturate(nl), saturate(nl * .7 + .3), s.Leaf);   // yaprak: sarmalı ışık, sert kenar yok
             half back = pow(saturate(dot(viewDir, -lightDir)), 3) * s.Leaf * (.35 + .65 * s.Thin);
             #ifdef UNITY_PASS_FORWARDADD
             back *= .25;   // sokak lambası yaprağı içinden yakmasın
             #endif
-            half3 trans = s.Albedo * half3(1.5, 1.9, .5) * back * 1.3;          // arkadan aydınlanan yaprak sarı-yeşil parlar
+            half3 trans = s.Albedo * half3(1.35, 1.6, .55) * back;          // arkadan aydınlanan yaprak sarı-yeşil parlar
             // güneşe bakmayan yüz tacın kendi gölgesinde (atten≈0) — geçirgenlik gölgeyle tümden sönmesin
-            half4 c; c.rgb = (s.Albedo * diff * atten + trans * lerp(.3, 1, atten)) * _LightColor0.rgb; c.a = 1;
+            half4 c; float sp = CitySpec(s.N2, lightDir, viewDir, .5) * .035 * saturate(nl) * s.Leaf;   // mumsu yaprak yüzü
+            c.rgb = ((s.Albedo * diff + sp) * atten + trans * lerp(.3, 1, atten)) * _LightColor0.rgb; c.a = s.Alpha;
             return c;
         }
 
         void surf(Input IN, inout CityOut o)
         {
-            float bark = step(1.5, IN.tuv.x);
-            float ao = IN.tuv.x - 2 * bark;
-            fixed3 c = IN.color.rgb * _Color.rgb;
-            float3 p = IN.worldPos;
-            float near = saturate(1 - distance(_WorldSpaceCameraPos, p) / 110);   // ince ayrıntı uzakta söner
-            if (bark < .5)
+            float bark = step(1.5, IN.tuv.x), grass = step(IN.tuv.x, -.5), card = (1 - bark) * step(-.5, IN.luv.x); float3 p = IN.worldPos; float2 tw = 0; float lum = 1; o.Alpha = 1;
+            float2 dx = ddx(IN.luv), dy = ddy(IN.luv);
+            if (card > .5)
             {
-                float big = vnoise3(p * .9), fine = vnoise3(p * 5.3 + 11), leafs = vnoise3(p * 13 + 3);
-                c *= .86 + .26 * big;                                         // geniş ton
-                c *= lerp(1, .82 + .36 * fine, near);                         // yaprak kümeleri
-                c *= lerp(1, .9 + .2 * leafs, near * near);                   // tek tek yaprak pırıltısı (yalnız yakında)
-                float top = saturate(IN.worldNormal.y * .5 + .5);
-                c = lerp(c * fixed3(.86, .95, 1.06), c * fixed3(1.12, 1.07, .84), top);
-                c *= ao;
-                o.Leaf = 1; o.Thin = saturate(ao);
+                float4 t = tex2Dgrad(_MainTex, IN.luv, dx, dy); float2 q = IN.luv * _MainTex_TexelSize.zw;
+                float3 fn = normalize(cross(ddy(p), ddx(p))); float ed = grass > .5 ? 1 : smoothstep(.06, .3, abs(dot(fn, normalize(_WorldSpaceCameraPos - p))));   // yandan bakılan kart çizgiye dönmeden erir
+                float a = saturate((t.a * ed - .5) / max(fwidth(t.a), 1e-3) + .5); clip(a - .06); o.Alpha = a; lum = t.r; tw = t.gb * 2 - 1;
+            }
+            #ifdef UNITY_PASS_SHADOWCASTER
+            return;
+            #endif
+            float ao = IN.tuv.x - 2 * bark; fixed3 c = IN.color.rgb * _Color.rgb; float dist = distance(_WorldSpaceCameraPos, p), near = saturate(1 - dist / 110); float3 n = normalize(IN.worldNormal), V = normalize(_WorldSpaceCameraPos - p); float rough = .55, fl = 0;
+            if (bark > .5)
+            {   // kabuk: dikey yarıklar, levha levha soyulmuş açık lekeler (Londra çınarı), dipte yosun
+                float2 b = IN.luv; float cr = vnoise3(float3(b.x * 13, b.y * 2.2, 3)), fine = vnoise3(float3(b.x * 40, b.y * 9, 7)), pl = smoothstep(.55, .62, vnoise3(float3(b.x * 3.1, b.y * 1.7, 21)));
+                c = lerp(c, c * 1.5 + .06, pl * .6); c *= (.62 + .5 * cr) * (.86 + .28 * fine) * ao; float moss = smoothstep(.5, .8, vnoise3(p * 2.3 + 5)) * saturate(1.2 - p.y * .5); c = lerp(c, fixed3(.24, .29, .14), moss * .4);
+                float3 T = normalize(float3(-n.z, 1e-4, n.x)); n = normalize(n + (T * (cr - .5) * .9 + float3(0, fine - .5, 0) * .4) * near); rough = .92; o.Leaf = 0; o.Thin = 0;
+            }
+            else if (grass > .5)
+            {
+                float dry; c = LawnTone(c, p.xz, dry); c *= (.5 + .75 * lum) * lerp(.7, 1.12, IN.tuv.y); n = normalize(float3(tw.x * .35, 1, tw.y * .35)); o.Leaf = .8; o.Thin = IN.tuv.y * .7; rough = .6; ao = lerp(.55, 1, IN.tuv.y);
             }
             else
             {
-                float streak = vnoise3(float3(p.x * 9, p.y * 1.1, p.z * 9));
-                float moss = smoothstep(.55, .8, vnoise3(p * 2.3 + 5)) * saturate(1.2 - (p.y) * .4);
-                c *= (.78 + .34 * streak) * ao;
-                c = lerp(c, fixed3(.26, .32, .16), moss * .35);
-                o.Leaf = 0; o.Thin = 0;
+                float big = vnoise3(p * .9), fine = vnoise3(p * 5.3 + 11); c *= .84 + .3 * big; float top = saturate(n.y * .5 + .5);
+                c = lerp(c * fixed3(.9, .97, .93), c * fixed3(1.07, 1.03, .86), saturate(top * .7 + (fine - .5) * .5));
+                if (card > .5) { c *= .45 + .78 * lum; n = normalize(n + float3(tw.x, tw.x * tw.y * 1.5, tw.y) * .75); if (dot(n, V) < 0) n = normalize(n - V * dot(n, V) * 1.1); o.Thin = saturate(ao) * lum; }
+                else
+                {   // içteki dolu kütle: aynı atlasın çit gözü üç düzlemden biriyle döşenir, aralar koyu
+                    float3 an = abs(n); float2 q = (an.y > max(an.x, an.z) ? p.xz : an.x > an.z ? p.zy : p.xy) / .95; float2 e = abs(frac(q * .5) * 2 - 1); float4 t = tex2Dlod(_MainTex, float4(.56 + e.x * .38, .06 + e.y * .38, 0, clamp(log2(max(length(fwidth(q)), 1e-4) * 200), 0, 6)));
+                    c *= lerp(.2, .4 + .7 * t.r, saturate(t.a * 1.3)); n = normalize(n + float3(t.g - .5, 0, t.b - .5) * 1.2); o.Thin = 0;
+                }                           // içteki dolu kütle: gölgeli yaprak yığını
+                c *= ao; o.Leaf = 1;
             }
-            half lf = o.Leaf, th = o.Thin;
-            CityShade(o, p, normalize(IN.worldNormal), c, lf > .5 ? .62 : .9, .035, 0, false);
-            o.Emission += lf * o.Albedo * _AmbCube[2].rgb * half3(.9, 1.1, .4) * .18 * th;   // taç içinden süzülen gök ışığı
+            half lf = o.Leaf, th = o.Thin, al = o.Alpha; o.N2 = n;
+            CityShade(o, p, n, c, rough, .035, 0, false); o.Alpha = al;
+            o.Emission += lf * o.Albedo * _AmbCube[2].rgb * half3(.9, 1.1, .4) * .22 * th;   // taç içinden süzülen gök ışığı
         }
         ENDCG
     }

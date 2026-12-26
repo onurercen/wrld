@@ -22,7 +22,7 @@ namespace AsfaltSehir
             var p = Person.Make(g.transform, ChunkManager.Pick(ChunkManager.SHIRT), ChunkManager.Pick(ChunkManager.PANTS), ChunkManager.Pick(ChunkManager.SKIN), ChunkManager.Pick(ChunkManager.HAIR), true);
             int layer = Metro.LINES[st.line].over ? Metro.BOTH : Metro.UL;
             foreach (var o in p.g.GetComponentsInChildren<Transform>(true)) o.gameObject.layer = layer;
-            foreach (var r in p.g.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            foreach (var r in p.g.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var q = new Q { p = p, sd = sd, al = al, la = la, mode = mode, tal = tal ?? al, ph = Rnd * 6, sp = .9f + Rnd * .5f };
             ppl.Add(q); return q;
         }
@@ -87,7 +87,7 @@ namespace AsfaltSehir
                 else
                 {
                     q.p.Place(x, st.y, z, Mathf.Atan2(-N.x * q.sd, -N.z * q.sd)); q.p.Animate(0, 0);
-                    q.p.armL.localRotation = Quaternion.Euler(0, 0, .05f * Mathf.Sin(q.t * 1.3f + q.ph) * Mathf.Rad2Deg);
+                    q.p.Idle(q.t, q.ph);
                 }
             }
         }
