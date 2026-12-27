@@ -8,7 +8,7 @@ UNITY_DECLARE_TEX2DARRAY_NOSAMPLER(_PbrC); UNITY_DECLARE_TEX2DARRAY_NOSAMPLER(_P
 #define DET(uv) UNITY_SAMPLE_TEX2D(_DetTex, uv)
 #define DETN(uv) UNITY_SAMPLE_TEX2D_SAMPLER(_DetN, _DetTex, uv)
 float4 _PbrA[16], _PbrB[16];   // A: ortalama renk, renk gücü · B: 1/boy (1/m), ortalama pürüz, normal gücü, ortalama AO
-float4 _PbrZ;                  // pilot semt: merkez (Unity x, z), yarıçap (0: kapalı), ayrıntının bittiği uzaklık
+float4 _PbrZ;                  // uygulandığı bölge: merkez (Unity x, z), yarıçap (bütün şehir: çok büyük; 0: kapalı), ayrıntının bittiği uzaklık
 // katman sırası = kutuphane.json'da dizi=1 olanların sırası (Pbr.cs denetler)
 #define P_RED 0
 #define P_OLD 1
@@ -47,6 +47,11 @@ Pbr PbrTap(int L, float2 uv, float2 dx, float2 dy)
 #endif
 }
 Pbr PbrLerp(Pbr a, Pbr b, float t) { a.k = lerp(a.k, b.k, t); a.n = lerp(a.n, b.n, t); a.r = lerp(a.r, b.r, t); a.ao = lerp(a.ao, b.ao, t); return a; }
+/// Tuğla: her 8 sıra taramanın başka yerinden (tam sıra ve tam tuğla kayar, geçiş yatay derzde kalır): geniş duvarda döşeme tekrarı görünmez. uv metre, y=0 derz.
+Pbr PbrBrick(int L, float2 uv, float2 dx, float2 dy, float seed)
+{
+    float b = floor(uv.y / .6) + floor(seed * 511) * 7; float2 h = frac(sin(b * float2(127.1, 269.5)) * 437.585); return PbrTap(L, uv + floor(h * float2(48, 24)) * float2(.225, .075), dx, dy);
+}
 /// Desensiz yüzey (sıva, beton, asfalt): v (yumuşak gürültü 0..1) değiştikçe dokunun başka yerine geçer; döşeme tekrarı görünmez. Geçiş dışında tek örnek.
 Pbr PbrFree(int L, float2 uv, float2 dx, float2 dy, float v)
 {

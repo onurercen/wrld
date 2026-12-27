@@ -376,7 +376,7 @@ Shader "AsfaltSehir/CityGround"
                     float2 g = u / float2(.225, .075), fg = fu / float2(.225, .075); float row = floor(g.y); g.x += frac(row * .5); float2 id = float2(floor(g.x), row), f = abs(frac(g) - .5); float far = saturate(max(fg.x * 2.2, fg.y) * 1.5 - .45);
                     float mo = max(smoothstep(.435 - fg.y, .435 + fg.y, f.y), smoothstep(.475 - fg.x, .475 + fg.x, f.x)); float3 br = c * (.8 + .36 * hash12(id)) * (.85 + .3 * dt.g); c = lerp(lerp(br, lerp(c, float3(.6, .57, .52), .65), mo), lerp(c, float3(.6, .57, .52), .1), far);
                     wallN = (T * (dn.b * 2 - 1) + float3(0, dn.a * 2 - 1, 0)) * .25 * (1 - far) * near; lmRough = .9;
-                    UNITY_BRANCH if (Pk > .003) { Pbr s = PbrTap(P_OLD, u, udx, udy); c = lerp(c, lerp(b0, float3(.6, .57, .52), .1) * s.k, Pk); wallN = lerp(wallN, T * s.n.x + float3(0, s.n.y, 0), Pk); PbrR = s.r * Pk; MatAO = lerp(1, s.ao, Pk); }
+                    UNITY_BRANCH if (Pk > .003) { Pbr s = PbrBrick(P_OLD, u, udx, udy, .37); c = lerp(c, lerp(b0, float3(.6, .57, .52), .1) * s.k, Pk); wallN = lerp(wallN, T * s.n.x + float3(0, s.n.y, 0), Pk); PbrR = s.r * Pk; MatAO = lerp(1, s.ao, Pk); }
                 }
                 else if (mx > .42 && sat < .5)
                 {   // kesme taş: 1,2 × 0,5 m blok, ince derz, blok blok ton

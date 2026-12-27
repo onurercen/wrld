@@ -126,7 +126,7 @@ Shader "AsfaltSehir/CityFacade"
                     Pbr s; float hs = h12(float2(seed * 71.3, 5.1)); float2 so = float2(hs, h12(float2(seed * 43.7, 8.3))) * 40;
                     if (mat > .93)
                     {
-                        float lum = dot(base, float3(.3, .59, .11)); s = PbrTap(lum < .33 && base.r - base.b < .12 ? P_DARK : base.r < base.g * 1.45 ? P_LONDON : hs < .5 ? P_RED : P_OLD, uv + so, px_, py_);
+                        float lum = dot(base, float3(.3, .59, .11)); s = PbrBrick(lum < .33 && base.r - base.b < .12 ? P_DARK : base.r < base.g * 1.45 ? P_LONDON : hs < .5 ? P_RED : P_OLD, uv, px_, py_, hs);
                         float3 fl = lerp(base, float3(.6, .57, .52), .112) * .97; fl *= lerp(1, float3(1.1, 1.06, 1.02), smoothstep(.66, .7, vn(uv * float2(.22, .3) + seed * 7)));   // uzak tuğla tonu ve yenilenmiş bölge
                         al = lerp(al, fl * s.k, pk); bev *= 1 - pk; o.Normal.xy *= 1 - pk;
                     }

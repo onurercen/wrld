@@ -8,15 +8,15 @@ namespace AsfaltSehir
 {
     /// <summary>
     /// Taranmış (CC0) malzeme kütüphanesi: Resources/Pbr → üç Texture2DArray (CityPbr.cginc). Dokuların ayarı Assets/Editor/PbrImport.cs, üretimi Tools/pbr_kutuphane.py.
-    /// Diziye yalnız dizi=1 malzemeler girer (ekran kartında ~1K × 13 × 3); ötekiler Assets/PbrYedek'te bekler: build'e girmez, bellek tutmaz. Şimdilik yalnız pilot semtte; Düşük kalitede kapalı.
+    /// Diziye yalnız dizi=1 malzemeler girer (ekran kartında ~1K × 13 × 3); ötekiler Assets/PbrYedek'te bekler: build'e girmez, bellek tutmaz. Bütün şehirde; Düşük kalitede kapalı.
     /// </summary>
     public static class Pbr
     {
         [Serializable] public class Mat { public string ad; public float boy, normal, renk, puruz, ao; public int dizi; public float[] ort; }
         [Serializable] class Lib { public Mat[] malzemeler; }
         static readonly string[] Order = { "tugla_kirmizi", "tugla_eski", "tugla_londra", "tugla_koyu", "beton_duz", "beton_eski", "siva_boyali", "siva_eski", "tas_yuzey", "asfalt_temiz", "asfalt_eski", "kaldirim_plaka", "granit" };   // CityPbr.cginc P_*
-        /// <summary>Pilot semt (şehir x, z, yarıçap m) ve ayrıntının bittiği uzaklık.</summary>
-        public static Vector4 Zone = new Vector4(-180, -75, 260, 130);
+        /// <summary>Uygulandığı bölge (şehir x, z, yarıçap m; bütün şehir) ve ayrıntının bittiği uzaklık (m).</summary>
+        public static Vector4 Zone = new Vector4(0, 0, 1e6f, 130);
         public static bool On = Array.IndexOf(Environment.GetCommandLineArgs(), "-pbrKapali") < 0;   // sınama: dokular hiç yüklenmeden çalışma
         public static Mat[] Used { get; private set; }
         static bool ready;

@@ -1,8 +1,8 @@
 {"malzemeler":[
-{"ad": "tugla_kirmizi", "boy": 1.8, "dizi": 1, "normal": 1, "renk": 0.8, "puruz": 0.6274, "ao": 0.9547, "ort": [0.632, 0.4382, 0.3441], "aoVar": 1, "kaynak": "https://ambientcg.com/view?id=Bricks101", "lisans": "CC0 1.0"},
-{"ad": "tugla_eski", "boy": 1.5, "dizi": 1, "normal": 1, "renk": 0.8, "puruz": 0.9232, "ao": 0.9277, "ort": [0.5574, 0.4023, 0.3139], "aoVar": 1, "kaynak": "https://polyhaven.com/a/red_brick", "lisans": "CC0 1.0"},
-{"ad": "tugla_londra", "boy": 1.2, "dizi": 1, "normal": 1, "renk": 0.9, "puruz": 0.8206, "ao": 1.0, "ort": [0.5278, 0.4246, 0.3365], "aoVar": 1, "kaynak": "https://polyhaven.com/a/factory_brick", "lisans": "CC0 1.0"},
-{"ad": "tugla_koyu", "boy": 1.05, "dizi": 1, "normal": 1, "renk": 0.8, "puruz": 0.5317, "ao": 0.7802, "ort": [0.4166, 0.327, 0.2945], "aoVar": 1, "kaynak": "https://polyhaven.com/a/red_brick_03", "lisans": "CC0 1.0"},
+{"ad": "tugla_kirmizi", "boy": 1.8, "dizi": 1, "normal": 1, "renk": 0.8, "puruz": 0.6274, "ao": 0.9547, "ort": [0.6308, 0.4382, 0.3439], "aoVar": 1, "kaynak": "https://ambientcg.com/view?id=Bricks101", "lisans": "CC0 1.0"},
+{"ad": "tugla_eski", "boy": 1.5, "dizi": 1, "normal": 1, "renk": 0.8, "puruz": 0.9232, "ao": 0.9277, "ort": [0.5561, 0.4023, 0.3138], "aoVar": 1, "kaynak": "https://polyhaven.com/a/red_brick", "lisans": "CC0 1.0"},
+{"ad": "tugla_londra", "boy": 1.2, "dizi": 1, "normal": 1, "renk": 0.9, "puruz": 0.8206, "ao": 1.0, "ort": [0.5278, 0.4236, 0.3366], "aoVar": 1, "kaynak": "https://polyhaven.com/a/factory_brick", "lisans": "CC0 1.0"},
+{"ad": "tugla_koyu", "boy": 1.05, "dizi": 1, "normal": 1, "renk": 0.8, "puruz": 0.5317, "ao": 0.7802, "ort": [0.4157, 0.3264, 0.2943], "aoVar": 1, "kaynak": "https://polyhaven.com/a/red_brick_03", "lisans": "CC0 1.0"},
 {"ad": "beton_duz", "boy": 2.71, "dizi": 1, "normal": 1, "renk": 0.9, "puruz": 0.7378, "ao": 0.9699, "ort": [0.5534, 0.5227, 0.4359], "aoVar": 1, "kaynak": "https://polyhaven.com/a/concrete_wall_008", "lisans": "CC0 1.0"},
 {"ad": "beton_eski", "boy": 3, "dizi": 1, "normal": 1, "renk": 0.7, "puruz": 0.8632, "ao": 0.7762, "ort": [0.5349, 0.5119, 0.4679], "aoVar": 1, "kaynak": "https://polyhaven.com/a/dirty_concrete", "lisans": "CC0 1.0"},
 {"ad": "siva_boyali", "boy": 2, "dizi": 1, "normal": 1, "renk": 0.8, "puruz": 0.9188, "ao": 0.9571, "ort": [0.6701, 0.6371, 0.6252], "aoVar": 1, "kaynak": "https://polyhaven.com/a/painted_plaster_wall", "lisans": "CC0 1.0"},
