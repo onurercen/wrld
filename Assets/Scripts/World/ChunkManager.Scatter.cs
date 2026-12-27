@@ -74,7 +74,7 @@ namespace AsfaltSehir
             A("kumkutusu", 1, 150, (x, F, v) => { var g = x.pd; var c = Hx(0xd9a81f, .75f); F.Box(g, -.42f, .42f, -.24f, .24f, 0, .52f, c); F.Box(g, -.46f, .46f, -.28f, .27f, .52f, .6f, Mul2(c, .9f)); F.Box(g, -.36f, .36f, -.24f, .2f, .6f, .66f, Mul2(c, .95f)); Txt(x, "GRIT", F.P3(0, -.245f, .3f), new Vector2(0, -1), .4f, .13f, Hx(0x1a1a1a)); });
             A("motosiklet", 3, 200, (x, F, v) =>
             {   // u boyunca ~1,8 m, sola yatık değil: orta ayakta
-                var g = x.pr; var t = x.pt; bool sc = v != 1; float R = sc ? .23f : .3f, wb = sc ? .6f : .68f; var cs = Hx(0x7d8286, GLOSS);
+                var g = x.pr; var t = x.pt; bool sc = v != 1; float R = sc ? .23f : .3f, wb = sc ? .6f : .68f; var cs = Met(0x7d8286, GLOSS, Geo.STEEL);
                 foreach (float u in new[] { -wb, wb })
                 {   // tekerlek: yuvarlak kesitli lastik, jant, göbek
                     for (int k = 0; k < 16; k++) { float p0 = k * Mathf.PI / 8, p1 = p0 + Mathf.PI / 8; for (int q = 0; q < 6; q++) { float q0 = q * Mathf.PI / 3, q1 = q0 + Mathf.PI / 3; Vector3 T(float p, float w) { float rr = R - .05f + .05f * Mathf.Cos(w); return F.P3(u + Mathf.Cos(p) * rr, .05f * Mathf.Sin(w), R + Mathf.Sin(p) * rr); } Out(g, T(p0, q0), T(p1, q0), T(p1, q1), T(p0, q1), F.P3(u + Mathf.Cos(p0 + .2f) * (R - .05f), 0, R + Mathf.Sin(p0 + .2f) * (R - .05f)), pTyre); } }

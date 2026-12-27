@@ -1,6 +1,8 @@
 // Sokak eşyası, park etmiş arabalar, dükkân önleri (Unity'ye özel). Renk köşe renginden; köşe alfası yüzey türü:
 //   ≥ ,95 mat (taş, ahşap, lastik) · ,3–,9 parlak: küçüldükçe daha cilalı (metal, araba boyası, cam) · ,2 dükkân vitrini (gece içi yanar)
 //   ,1 gece aydınlanan levha · 0 her zaman ışıyan (trafik lambası, Belisha küresi, reklam panosu).
+//   uv1 = (−100 − metal türü, ton): 1 çelik, 2 galvaniz, 3 krom, 4 altın, 5 jant alaşımı (Geo.Metals); başka her değer metal değil. Metalde renk köşeden değil METAL tablosundan gelir,
+//   cila yine köşe alfasından. DİKKAT: uv1 taşımayan mesh'te Unity 0 değil uv0'ı verir; −100 kaydırması ikisi karışmasın diye.
 // Kir: zemine yakın yüzeyler koyulaşır, geniş ölçekli leke ve üst yüzlerde toz; hiçbir eşya fabrikadan yeni çıkmış durmaz.
 Shader "AsfaltSehir/CityProp"
 {
@@ -24,8 +26,10 @@ Shader "AsfaltSehir/CityProp"
         fixed4 _Color;
         #include "CityInst.cginc"   // _Tint: örnek boyası (rgb) ve cila farkı (a)
         float _InstLamp, _CityNight;   // global (DayNight)
-        struct Input { float4 color : COLOR; float3 worldPos; float3 worldNormal; float dye; };
-        void vert (inout appdata_full v, out Input o) { InstVert(v); UNITY_INITIALIZE_OUTPUT(Input, o); o.dye = v.texcoord3.x; }
+        struct Input { float4 color : COLOR; float3 worldPos; float3 worldNormal; float dye; float2 met; };
+        void vert (inout appdata_full v, out Input o) { InstVert(v); UNITY_INITIALIZE_OUTPUT(Input, o); o.dye = v.texcoord3.x; o.met = v.texcoord1.xy; }
+        // rgb: dik bakışta yansıtma (F0), sRGB; doğrusal karşılıkları çelik ,56 ,57 ,58 · çinko ,50 ,52 ,54 · krom ,55 ,56 ,55 · altın 1 ,71 ,29 · alüminyum ,91 ,91 ,92. a: açıkta kalan metalin payı (gerisi oksit, fren tozu)
+        static const float4 METAL[6] = { float4(0, 0, 0, 0), float4(.773, .779, .785, 1), float4(.735, .748, .761, .8), float4(.767, .771, .770, 1), float4(1, .862, .576, 1), float4(.959, .960, .963, .85) };
         void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
 
         float hash12(float2 p) { float3 p3 = frac(float3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.x + p3.y) * p3.z); }
@@ -62,15 +66,20 @@ Shader "AsfaltSehir/CityProp"
             }
             else
             {
-                float gl = saturate((.95 - a) / .6);
-                c *= (.86 + .2 * blot) * lerp(1, float3(.74, .7, .64), low * (.35 + .5 * blot) * (.6 + .8 * worn)); c = lerp(c, dot(c, .333), worn * .14) * (1.05 - .1 * worn);
+                float gl = saturate((.95 - a) / .6); int mk = (int)floor(-IN.met.x - 99.5); if (mk < 0 || mk > 5) mk = 0; if (mk > 0) c = METAL[mk].rgb * IN.met.y;
+                c *= (.86 + .2 * blot) * lerp(1, float3(.74, .7, .64), low * (.35 + .5 * blot) * (.6 + .8 * worn)); c = lerp(c, dot(c, .333), mk > 0 ? 0 : worn * .14) * (1.05 - .1 * worn);
                 c = lerp(c, dot(c, .333) * float3(1.02, 1, .94) + .02, saturate(n.y) * .16 * blot);   // üst yüzlerde toz
                 rough = lerp(.82, .16, gl) + .35 * low * blot * gl; tr = gl > .5;
+                if (mk > 0)
+                {   // zemin: kaldırım taşı, gölgedeyken güneşsiz. Bina yansıması keskin hesaplanır: yalnız cilalı metalde (krom), fırçalı metalde ufuk yumuşar
+                    EnvGround = lerp(.14, .22, CitySun(wp)); EnvSoft = rough * rough * 1.6; tr = rough < .25;
+                    met = METAL[mk].a * (1 - saturate(low * (.35 + .5 * blot) * (.6 + .8 * worn) * .6 + saturate(n.y) * .16 * blot));   // çamur ve toz metali örter
+                }
             }
             o.Emission = em;
             CityShade(o, wp, n, c, rough, f0, met, tr);
             #ifdef UNITY_PASS_FORWARDBASE
-            if (_InstLamp > .5) o.Emission += CityLamps(wp, n, o.Albedo, rough, f0, 0);
+            if (_InstLamp > .5) o.Emission += CityLamps(wp, n, o.Albedo, rough, o.F0, 0, met > 0 ? 1 : 0);
             #endif
         }
         ENDCG

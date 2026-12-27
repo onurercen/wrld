@@ -15,6 +15,17 @@ namespace AsfaltSehir
         readonly List<Vector2> u1 = new List<Vector2>();   // yalnız bitki örtüsü: yaprak atlası konumu
         readonly List<Color> c = new List<Color>();
         readonly List<int> t = new List<int>();
+        /// <summary>CityProp'ta metal sayılan köşe renkleri → uv1 (−100 − tür, ton). ToMesh doldurur; türler CityProp.shader METAL tablosunun sırası.</summary>
+        public static readonly Dictionary<Color, Vector2> Metals = new Dictionary<Color, Vector2>();
+        public const float STEEL = 1, GALV = 2, CHROME = 3, GOLD = 4, ALLOY = 5;
+        static readonly List<Vector2> sM = new List<Vector2>();
+        /// <summary>Mesh'te metal varsa sM'yi doldurur. Aynı renkli köşeler art arda gelir: tabloya yalnız renk değişince bakılır.</summary>
+        bool MetalUV()
+        {
+            bool any = false; sM.Clear(); Color last = default; var v = Vector2.zero;
+            for (int k = 0; k < c.Count; k++) { var q = c[k]; if (k == 0 || !q.Equals(last)) { last = q; v = default; if (q.a < .95f && Metals.TryGetValue(q, out v)) any = true; } sM.Add(v); }
+            return any;
+        }
         static readonly System.Random wr = new System.Random(7);
 
         public int VertexCount => p.Count;
@@ -696,7 +707,7 @@ namespace AsfaltSehir
             // z'yi çevirmek görüntüyü Three ile aynı tutar; ama Three'de ön yüz saat yönü tersi (CCW),
             // Unity'de saat yönü (CW) olduğundan üçgen sırası ters çevrilir.
             for (int k = 0; k < t.Count; k += 3) { sT.Add(t[k]); sT.Add(t[k + 2]); sT.Add(t[k + 1]); }
-            m.SetVertices(sP); m.SetNormals(sN); m.SetUVs(0, u); if (u1.Count == p.Count) m.SetUVs(1, u1); m.SetColors(c); m.SetTriangles(sT, 0, false);
+            m.SetVertices(sP); m.SetNormals(sN); m.SetUVs(0, u); if (u1.Count == p.Count) m.SetUVs(1, u1); else if (MetalUV()) m.SetUVs(1, sM); m.SetColors(c); m.SetTriangles(sT, 0, false);
             m.RecalculateBounds();
             return m;
         }

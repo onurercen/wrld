@@ -17,6 +17,7 @@ namespace AsfaltSehir
             var a = Environment.GetCommandLineArgs(); int k = Array.IndexOf(a, "-asfaltBuildShot");
             if (k < 0 || k + 1 >= a.Length) return;
             if (Array.IndexOf(a, "-asfaltDokum") >= 0) { new GameObject("Döküm").AddComponent<CostTour>(); Application.runInBackground = true; return; }
+            if (Array.IndexOf(a, "-asfaltMalzeme") >= 0) { new GameObject("Malzeme").AddComponent<MaterialTour>().dir = a[k + 1]; Application.runInBackground = true; Directory.CreateDirectory(a[k + 1]); return; }
             if (Array.IndexOf(a, "-asfaltTur") >= 0) { new GameObject("Tur").AddComponent<CityTour>().dir = a[k + 1]; Application.runInBackground = true; Directory.CreateDirectory(a[k + 1]); return; }
             var b = new GameObject("BuildShot").AddComponent<BuildShot>(); b.dir = a[k + 1]; Application.runInBackground = true; Directory.CreateDirectory(b.dir);
         }

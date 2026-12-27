@@ -69,6 +69,10 @@ namespace AsfaltSehir
         {
             var a = pt.ToMesh(); var b = pr.ToMesh(); if (!a) return b; int na = a.vertexCount; var m = a;
             if (b) { m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; m.CombineMeshes(new[] { new CombineInstance { mesh = a }, new CombineInstance { mesh = b } }, true, false); }
+            if (b)
+            {   // metal türü (uv1) parçalardan yalnız birinde olabilir: birleştirmeye bırakılmaz, elle taşınır
+                var ma = a.uv2; var mb = b.uv2; if (ma.Length + mb.Length > 0) { var mu = new Vector2[m.vertexCount]; ma.CopyTo(mu, 0); mb.CopyTo(mu, na); m.SetUVs(1, mu); }
+            }
             var uv = new Vector2[m.vertexCount]; for (int k = 0; k < na; k++) uv[k].x = 1; m.SetUVs(3, uv); m.RecalculateBounds(); return m;
         }
 

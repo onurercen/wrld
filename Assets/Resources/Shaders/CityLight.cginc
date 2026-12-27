@@ -19,7 +19,7 @@ float _CityOut;         // 1 sokak, 0 yer altı / iç mekân
 float _CityExp, _CityUnl; // pozlama; ışıksız yüzeylerin (tabela, ekran, lamba) parlaklığı
 float _CityAOn, _ShFar;
 
-struct CityOut { float3 Albedo; float3 Normal; float3 Emission; half Rough; half F0; half Sun; half Leaf; half Thin; half2 Bump; float3 N2; fixed Alpha; };   // N2: doluysa ışığın kullanacağı dünya normali ( o.Normal yazmak teğet uzayı ister)
+struct CityOut { float3 Albedo; float3 Normal; float3 Emission; half Rough; half3 F0; half Sun; half Leaf; half Thin; half2 Bump; float3 N2; fixed Alpha; };   // N2: doluysa ışığın kullanacağı dünya normali ( o.Normal yazmak teğet uzayı ister)
 
 float3 ToLin(float3 c) { c = max(c, 0); return c * (c * (c * .305306011 + .682171111) + .012522878); }
 
@@ -62,12 +62,13 @@ float CitySun(float3 wp)
 }
 
 // ışının çarptığı bina ya da gök: camlar ve boyalı saclar için (x: vurdu mu)
+static float EnvGround = .13, EnvSoft = 0;   // yansıyan zeminin yansıtma payı; ufuk çizgisinin ek yumuşaklığı. Metal kendi değerlerini koyar (CityProp)
 float3 CityEnv(float3 wp, float3 R, float mip, float vis, bool trace)
 {
     if (_CityOut < .5) return SkyCube(R) * .55;
     float3 up = _AmbCube[2].rgb;
-    float3 ground = (_CitySunCol.rgb * saturate(_CitySunDir.y) * .45 + up) * .13;
-    float3 sky = lerp(ground, SkyAt(normalize(float3(R.x, max(R.y, .01), R.z)), mip), smoothstep(-.06, .04, R.y));
+    float3 ground = (_CitySunCol.rgb * saturate(_CitySunDir.y) * .45 + up) * EnvGround;
+    float3 sky = lerp(ground, SkyAt(normalize(float3(R.x, max(R.y, .01), R.z)), mip), smoothstep(-.06 - EnvSoft, .04 + EnvSoft, R.y));
     if (!trace) return lerp(ground * 1.2 + up * .1, sky, vis);
     float t = 2.2; float hit = 0; float3 c = 0;
     UNITY_LOOP for (int i = 0; i < 16; i++)
@@ -120,7 +121,7 @@ void CityShade(inout CityOut o, float3 wp, float3 n, float3 albGamma, float roug
     float3 alb = ToLin(albGamma), F = lerp(f0.xxx, alb, metal); alb *= 1 - metal;
     float3 V = normalize(_WorldSpaceCameraPos - wp), d, s;
     CityIndirect(wp, n, V, alb, rough, F, trace, d, s);
-    o.Albedo = alb; o.Emission += d + s; o.Rough = rough; o.F0 = max(f0, metal * .7); o.Sun = CitySun(wp); o.Alpha = 1;
+    o.Albedo = alb; o.Emission += d + s; o.Rough = rough; o.F0 = F; o.Sun = CitySun(wp); o.Alpha = 1;
 }
 
 float CitySpec(float3 N, float3 l, float3 v, float rough)
@@ -128,31 +129,41 @@ float CitySpec(float3 N, float3 l, float3 v, float rough)
     float3 h = normalize(l + v); float nh = saturate(dot(N, h)), lh = saturate(dot(l, h)); float a = max(rough * rough, .003), a2 = a * a;
     float d = nh * nh * (a2 - 1) + 1.00001; return min(a2 / (d * d * max(.1, lh * lh) * (rough + .5) * 4), 40);
 }
+// Metalin çevresindeki yüzeyler de aynı lambayla aydınlanır; yansıma haritası bunu bilmez. İlk sekme: aydınlanan yer zemindir, aşağı
+// yansıtan yüz parlak, göğe yansıtan koyu kalır. Metal olmayanda (F0 ≤ ,08) 0.
+float3 LampEnv(float3 f0, float3 N, float3 v) { return max(f0 - .08, 0) * lerp(.02, .2, smoothstep(.35, -.75, reflect(-v, N).y)); }
 half4 LightingCity (CityOut s, half3 l, half3 v, half atten)
 {
     #ifdef UNITY_PASS_FORWARDBASE
     atten *= s.Sun;
     #endif
     float3 N = dot(s.N2, s.N2) > .1 ? normalize(s.N2) : normalize(s.Normal + half3(s.Bump.x, 0, s.Bump.y)); float nl = saturate(dot(N, l));
-    float3 h = normalize(l + v); float f = s.F0 + (1 - s.F0) * pow(1 - saturate(dot(l, h)), 5);
-    float4 c; c.rgb = (s.Albedo + CitySpec(N, l, v, s.Rough) * f) * nl * _LightColor0.rgb * atten; c.a = s.Alpha; return c;
+    float3 h = normalize(l + v); float3 f = s.F0 + (1 - s.F0) * pow(1 - saturate(dot(l, h)), 5);   // renkli F0: altın güneşte de sarı parlar
+    float4 c; c.rgb = (s.Albedo + CitySpec(N, l, v, s.Rough) * f) * nl * _LightColor0.rgb * atten;
+    #ifdef UNITY_PASS_FORWARDADD
+    c.rgb += LampEnv(s.F0, N, v) * _LightColor0.rgb * atten;
+    #endif
+    c.a = s.Alpha; return c;
 }
 
 // ---------------- örneklenen eşyada sokak lambası ----------------
 // Unity ek ışık geçişini (ForwardAdd) RenderMeshInstanced çizimlerine uygulamaz: gece yanan lambalar ve oyuncunun farı taban geçişinde toplanır (DayNight).
 float4 _LampP[8], _LampC, _SpotP, _SpotD, _SpotC; float _LampN;   // P: yer + 1/menzil²; D: yön + cos(dış yarım açı)
 float CityFall(float r2) { return r2 < 1 ? saturate((1 - r2) * 5) / (1 + 25 * r2) : 0; }
-float3 CityLamps(float3 wp, float3 N, float3 alb, float rough, float f0, float wrap)
+// fr 1: Fresnel (metal); 0: dik F0 (metal olmayanların görünüşü eskisiyle aynı kalsın)
+float3 LampF(float3 f0, float3 l, float3 v, float fr) { return f0 + (1 - f0) * pow(1 - saturate(dot(l, normalize(l + v))), 5) * fr; }
+float3 CityLamps(float3 wp, float3 N, float3 alb, float rough, float3 f0, float wrap, float fr)
 {
     float3 v = normalize(_WorldSpaceCameraPos - wp), sum = 0;
     for (int k = 0; k < (int)_LampN; k++)
     {
         float3 d = _LampP[k].xyz - wp; float r2 = dot(d, d), a = CityFall(r2 * _LampP[k].w); if (a <= 0) continue; float3 l = d / sqrt(max(r2, 1e-4)); float nl = saturate(dot(N, l) * (1 - wrap) + wrap);
-        sum += (alb + CitySpec(N, l, v, rough) * f0) * nl * a * _LampC.rgb;
+        sum += (alb + CitySpec(N, l, v, rough) * LampF(f0, l, v, fr)) * nl * a * _LampC.rgb + LampEnv(f0, N, v) * a * _LampC.rgb;
     }
-    if (_SpotC.w > 0) { float3 d = _SpotP.xyz - wp; float r2 = dot(d, d), a = CityFall(r2 * _SpotP.w); float3 l = d / sqrt(max(r2, 1e-4)); a *= smoothstep(_SpotD.w, lerp(_SpotD.w, 1, .6), dot(-l, _SpotD.xyz)); sum += (alb + CitySpec(N, l, v, rough) * f0) * saturate(dot(N, l) * (1 - wrap) + wrap) * a * _SpotC.rgb; }
+    if (_SpotC.w > 0) { float3 d = _SpotP.xyz - wp; float r2 = dot(d, d), a = CityFall(r2 * _SpotP.w); float3 l = d / sqrt(max(r2, 1e-4)); a *= smoothstep(_SpotD.w, lerp(_SpotD.w, 1, .6), dot(-l, _SpotD.xyz)); sum += (alb + CitySpec(N, l, v, rough) * LampF(f0, l, v, fr)) * saturate(dot(N, l) * (1 - wrap) + wrap) * a * _SpotC.rgb + LampEnv(f0, N, v) * a * _SpotC.rgb; }
     return sum;
 }
+float3 CityLamps(float3 wp, float3 N, float3 alb, float rough, float f0, float wrap) { return CityLamps(wp, N, alb, rough, f0.xxx, wrap, 0); }
 
 // ---------------- hava perspektifi ----------------
 float CityHaze(float3 wp, out float3 col)

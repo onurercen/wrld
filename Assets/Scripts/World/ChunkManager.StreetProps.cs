@@ -16,8 +16,11 @@ namespace AsfaltSehir
         const float GLOSS = .5f, PAINT = .36f, GLASS = .3f, SHOPGL = .2f, NIGHTLIT = .1f, LIT = 0;
         static Color Al(Color c, float a) { c.a = a; return c; }
         static Color Hx(int hex, float a = 1) => Al(Ct.Hex(hex), a);
-        static readonly Color pBlack = Hx(0x1c1f22, .6f), pSteel = Hx(0x8d9296, GLOSS), pGalv = Hx(0x787d80, .7f), pGlass = Hx(0x161b20, GLASS), pTyre = Hx(0x17181a),
-            pRim = Hx(0x9a9ea3, GLOSS), pChrome = Hx(0xb4b8bc, .32f), pWood = Hx(0x7d5f42), pGold = Hx(0xb8963e, GLOSS), pRed = Hx(0xb51226, PAINT), pWhite = Hx(0xe4e2dc, .8f),
+        /// <summary>Gerçek metal: köşe rengi yalnız anahtardır (yazılarda ve uzak hallerde renk olarak da kullanılır), CityProp yansıtmayı türden alır (Geo.Metals).</summary>
+        static Color Met(int hex, float a, float kind) => Met(Hx(hex, a), kind);
+        static Color Met(Color c, float kind, float tone = 1) { Geo.Metals[c] = new Vector2(-100 - kind, tone); return c; }
+        static readonly Color pBlack = Hx(0x1c1f22, .6f), pSteel = Met(0x8d9296, GLOSS, Geo.STEEL), pGalv = Met(0x787d80, .7f, Geo.GALV), pGlass = Hx(0x161b20, GLASS), pTyre = Hx(0x17181a),
+            pRim = Met(0x9a9ea3, GLOSS, Geo.ALLOY), pChrome = Met(0xb4b8bc, .32f, Geo.CHROME), pWood = Hx(0x7d5f42), pGold = Met(0xb8963e, GLOSS, Geo.GOLD), pRed = Hx(0xb51226, PAINT), pWhite = Hx(0xe4e2dc, .8f),
             pGreen = Hx(0x2f4a3a, .7f), pIron = Hx(0x3b3936, .75f), pIronD = Hx(0x232220, .8f), pConc = Hx(0x9d9a93), pSignBack = Hx(0x6d7276, .7f), pAmber = Hx(0xffa412, LIT),
             pBlue = Hx(0x1f4fa3, .8f), pSoil = Hx(0x3d2f22);
 
@@ -296,7 +299,7 @@ namespace AsfaltSehir
             }
             if (kind < .9f)
             {   // karolu cephe: renkli sır karo ayaklar, küçük bölmeli camlar, tabela lambaları, asılı pano
-                var tile = Hx(r1 < .35f ? 0x1f4a3c : r1 < .6f ? 0x5c1f24 : r1 < .8f ? 0x1f3350 : 0x6e5a2a, .45f); var tr = Hx(0xcdb06a, GLOSS); int nb = Mathf.Max(2, JsRound_(w / 1.9f)); float st = w / nb; int kd = (int)(r2 * nb);
+                var tile = Hx(r1 < .35f ? 0x1f4a3c : r1 < .6f ? 0x5c1f24 : r1 < .8f ? 0x1f3350 : 0x6e5a2a, .45f); var tr = Met(0xcdb06a, GLOSS, Geo.GOLD); int nb = Mathf.Max(2, JsRound_(w / 1.9f)); float st = w / nb; int kd = (int)(r2 * nb);
                 F.Front(g, 0, w, -.1f, y0, 3.6f, tile);
                 for (int k = 0; k < nb; k++)
                 {

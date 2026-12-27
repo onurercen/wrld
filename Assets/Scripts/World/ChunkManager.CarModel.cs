@@ -142,7 +142,7 @@ namespace AsfaltSehir
             if (S.box)
             {   // kasa: kabinin arkasında, alüminyum köşebentli; arkada kepenk
                 var bc = firm >= 0 ? body : Hx(0xdedcd6, .6f); var p = V3(0, 0, (-L + .5f) / 2 - .05f); float bl = L + .5f; g.OBox(p.x, p.z, 2.1f, bl, an2, .78f, 3.05f, bc); g.OBox(p.x, p.z, 2.14f, bl + .04f, an2, .74f, .86f, pGalv); g.OBox(p.x, p.z, 2.14f, bl + .04f, an2, 2.99f, 3.08f, pGalv);
-                float bk = (-L + .5f) / 2 - .05f - bl / 2; for (int k = 0; k < 9; k++) Panel(g, V3(0, .98f + k * .225f, bk - .03f), -F, 1.9f, .2f, Mul2(pGalv, k % 2 == 0 ? .95f : 1.1f));
+                float bk = (-L + .5f) / 2 - .05f - bl / 2; for (int k = 0; k < 9; k++) Panel(g, V3(0, .98f + k * .225f, bk - .03f), -F, 1.9f, .2f, Met(Mul2(pGalv, k % 2 == 0 ? .95f : 1.1f), Geo.GALV, k % 2 == 0 ? .95f : 1.1f));
                 if (firm >= 0) foreach (int s in new[] { -1, 1 }) { Tx(FIRM[firm].a, V3(s * 1.075f, 2.2f, p.x * 0 + (-L + .5f) / 2 - .05f), rt * s, bl - .7f, .34f, Hx(FIRM[firm].fg)); Tx(FIRM[firm].b, V3(s * 1.075f, 1.7f, (-L + .5f) / 2 - .05f), rt * s, bl - 1f, .15f, Hx(FIRM[firm].fg)); }
             }
             else if (S.van && firm >= 0) foreach (int s in new[] { -1, 1 }) { Tx(FIRM[firm].a, V3(s * (W - .045f), 1.6f, -.95f), rt * s, 2f, .19f, Hx(FIRM[firm].fg)); Tx(FIRM[firm].b, V3(s * (W + .012f), .92f, -.8f), rt * s, 1.8f, .085f, Hx(FIRM[firm].fg)); }
