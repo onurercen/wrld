@@ -36,7 +36,7 @@ namespace AsfaltSehir
                 var d = PersonMesh.BIND[k] - (q < 0 ? Vector3.zero : PersonMesh.BIND[q]); b[k].localPosition = new Vector3(d.x, d.y, -d.z);
             }
             p.pelvis = b[0]; p.chest = b[1]; p.head = b[2]; p.legL = b[3]; p.shinL = b[4]; p.legR = b[5]; p.shinR = b[6]; p.armL = b[7]; p.foreL = b[8]; p.armR = b[9]; p.foreR = b[10];
-            var o = new GameObject("beden"); o.transform.SetParent(p.g.transform, false); p.smr = o.AddComponent<SkinnedMeshRenderer>();
+            var o = new GameObject("beden") { layer = PlanarReflection.SMALL }; o.transform.SetParent(p.g.transform, false); p.smr = o.AddComponent<SkinnedMeshRenderer>();
             p.smr.sharedMesh = pm.hi; p.smr.bones = b; p.smr.rootBone = b[0]; p.smr.sharedMaterial = m; p.smr.quality = SkinQuality.Bone4; p.smr.localBounds = new Bounds(new Vector3(0, -.02f, 0), new Vector3(1.9f, 2.1f, 1.9f)); p.smr.updateWhenOffscreen = false; p.smr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
             p.Rest(); return p;
         }

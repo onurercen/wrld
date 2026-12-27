@@ -13,6 +13,9 @@ namespace AsfaltSehir
     {
         public static readonly string[] QNames = { "Düşük", "Orta", "Yüksek", "Çok yüksek" };
         public static readonly string[] FpsNames = { "30", "60", "120", "Sınırsız", "VSync" };
+        /// <summary>Islak zemin (yağmur sonrası): yollar, kaldırımlar ve kapaklar parlar, çukurlarda su birikir.</summary>
+        public static readonly string[] WetNames = { "Kuru", "Nemli", "Islak" };
+        public static float WetK => Save.wet <= 0 ? 0 : Save.wet == 1 ? .45f : 1;
         static readonly int[] FpsVals = { 30, 60, 120, -1, 0 };   // 0 = VSync
         static readonly int[] Msaa = { 0, 2, 4, 8 };
         static readonly ShadowResolution[] ShRes = { ShadowResolution.Medium, ShadowResolution.High, ShadowResolution.VeryHigh, ShadowResolution.VeryHigh };

@@ -11,6 +11,7 @@ Shader "AsfaltSehir/CityWater"
         _WaveSpeed ("Dalga hızı", Float) = 0.6
         _Flow ("Akıntı yönü (x,z m/sn)", Vector) = (0.35, 0, 0.12, 0)
         _Choppy ("Dalga sertliği", Range(0, 3)) = 1.6
+        _Calm ("Düzlemsel yansımada dalga payı", Range(0, 1)) = 0.3
         _Spec ("Parıltı gücü", Float) = 1.4
         _Gloss ("Parıltı keskinliği", Float) = 700
     }
@@ -30,9 +31,10 @@ Shader "AsfaltSehir/CityWater"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
             #include "CityLight.cginc"
+            #include "CityPlanar.cginc"
 
             fixed4 _Deep, _Shallow;
-            float _WaveScale, _WaveSpeed, _Choppy, _Spec, _Gloss;
+            float _WaveScale, _WaveSpeed, _Choppy, _Calm, _Spec, _Gloss;
             float4 _Flow;
 
             struct v2f
@@ -83,12 +85,25 @@ Shader "AsfaltSehir/CityWater"
                     float3 d = noised(u); float vis = saturate(1.6 - px * 2.2 / len), a = amp * (k > 1 ? gust : 1); float2 s2 = d.yz * float2(1, .55) * (1 - 1.1 * d.x);
                     g += mul(s2, M) * a * vis; lost += a * a * (1 - vis * vis) * .3; len *= .5; ang += k % 2 ? 1.1 : -.75; amp *= 1.04;
                 }
-                g *= _Choppy; lost *= _Choppy * _Choppy; float3 n = normalize(float3(-g.x, 1, -g.y));
+                float chop = _Choppy * lerp(1, _Calm, _PlanarP.x);   // yaklaşık yansımada iri dalga eksik ayrıntıyı örtüyordu; gerçek yansıma daha durgun suda okunur
+                g *= chop; lost *= chop * chop; float3 n = normalize(float3(-g.x, 1, -g.y));
                 float3 v = normalize(_WorldSpaceCameraPos - i.wp); float ndv = max(dot(n, v), .03), rough = sqrt(.0025 + lost);
                 // dalgalı yüzeyde Fresnel: yatık bakışta görünen yüzler bize dönük olduğundan yansıma hiç tama çıkmaz
                 float fres = .02 + .98 * pow(1 - ndv, 5) / (1 + 14 * rough);
                 float3 r = reflect(-v, n); r.y = abs(r.y) + .02 + rough * .25; r = normalize(r);
-                float3 sky = SkyAt(r, 1.2 + rough * 6), town = CityEnv(i.wp + float3(0, .4, 0), r, 2, 1, true); sky = lerp(sky, town, .85);
+                float3 sky = SkyAt(r, 1.2 + rough * 6), town = sky; float pw = 0; float4 pc = 0;
+                UNITY_BRANCH if (_PlanarP.x > 0)
+                {   // gerçek yansıma: pürüz lobu bakış düzleminde uzundur → düşey yayılan beş örnek
+                    float3 vh = normalize(float3(v.x, 0, v.z) + 1e-5); float ws = 0;
+                    UNITY_UNROLL for (int j = -2; j <= 2; j++)
+                    {
+                        float3 rj = reflect(-v, normalize(n + vh * (j * rough * .45))); rj.y = abs(rj.y) + .004; float ok, wj = j == 0 ? 1 : abs(j) == 1 ? .75 : .32;
+                        float4 c = CityPlanar(i.wp, normalize(rj), 45, rough * .22 * _PlanarS[PS_WATER].z, ok); pc += c * wj * ok; pw += wj * ok; ws += wj;
+                    }
+                    pc /= max(pw, .001); pw = saturate(pw / ws) * _PlanarS[PS_WATER].w;
+                }
+                UNITY_BRANCH if (pw < .995) town = lerp(sky, CityEnv(i.wp + float3(0, .4, 0), r, 2, 1, true), .85);   // düşük kalite, dokunun dışı: yükseklik haritasından yaklaşık
+                sky = lerp(town, (pc.rgb + sky * (1 - saturate(pc.a))) * _PlanarS[PS_WATER].x, pw);
                 // gövde: Thames'in bulanık, zeytin-kahve suyu; askıda kil ışığı geri verir
                 float3 L = normalize(_WorldSpaceLightPos0.xyz); float sh = SHADOW_ATTENUATION(i) * CitySun(i.wp); float silt = noised(p / 23 + 7).x * .5 + .5;
                 float3 body = lerp(ToLin(_Deep.rgb), ToLin(_Shallow.rgb), saturate(silt * .7 + g.x * 1.2 + .1)); body *= _LightColor0.rgb * saturate(L.y) * sh * .75 + _AmbCube[2].rgb * .9;

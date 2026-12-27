@@ -151,6 +151,17 @@ namespace AsfaltSehir
             lm.Clear(); if (Landmarks.I) Landmarks.I.AddRange(c.x, c.y, GW / 2 + 40, lm); foreach (var o in lm) Raster(o, x0, z0);
             gih.SetPixelData(hgt, 0); gih.Apply(false); Shader.SetGlobalVector("_GIo", new Vector4(x0, z0, 1 / GW, GW / GN));
         }
+        /// <summary>a ile b (Unity konumu) arasındaki doğru bir binanın içinden geçiyor mu (şehir yükseklik haritası).</summary>
+        public static bool Blocked(Vector3 a, Vector3 b)
+        {
+            if (!I) return false; var o = Shader.GetGlobalVector("_GIo"); var d = b - a; int n = Mathf.CeilToInt(new Vector2(d.x, d.z).magnitude / 2.5f); const float px = GN / GW;
+            for (int k = 1; k < n; k++)
+            {
+                var p = a + d * (k / (float)n); int x = (int)((p.x - o.x) * px), z = (int)((p.z - o.y) * px); if (x < 0 || z < 0 || x >= GN || z >= GN) continue;
+                if (I.hgt[z * GN + x] > p.y + .3f && p.y > 0) return true;
+            }
+            return false;
+        }
         void Raster(Col o, float x0, float z0)
         {
             if (o.car || o.step || o.h < 2.6f || Mathf.Min(o.hw, o.hd) < .7f || o.h > 320) return; const float px = GN / GW;

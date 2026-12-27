@@ -91,6 +91,7 @@ float3 CityEnv(float3 wp, float3 R, float mip, float vis, bool trace)
 float2 CityScreen(float3 wp) { float4 s = ComputeScreenPos(mul(UNITY_MATRIX_VP, float4(wp, 1))); return s.xy / s.w; }
 float CityAOAt(float3 wp) { return _CityAOn > .5 ? tex2Dlod(_CityAO, float4(CityScreen(wp), 0, 0)).r : 1; }
 
+static float4 PlC = 0; static float PlW = 0, PlK = 1;   // düzlemsel yansıma (CityPlanar.cginc): renk (alfa ile çarpılmış), pay, güç. Pay 0 iken her şey eskisi gibi
 // Ortam: gök (kapanma payıyla) + karşı duvardan ve zeminden seken ışık; ayna: gök/bina yansıması. n dünya normali.
 void CityIndirect(float3 wp, float3 n, float3 V, float3 alb, float rough, float3 f0, bool trace, out float3 diff, out float3 spec)
 {
@@ -112,7 +113,9 @@ void CityIndirect(float3 wp, float3 n, float3 V, float3 alb, float rough, float3
     float a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y; float2 ab = float2(-1.04, 1.04) * a004 + r.zw;
     float so = saturate(pow(nv + ao, exp2(-16 * rough - 1)) - 1 + ao);
     float3 R = reflect(-V, n);
-    spec = CityEnv(wp + n * .3, R, rough * 5, vis, trace) * (f0 * ab.x + ab.y) * so;
+    float3 env; UNITY_BRANCH if (PlW < .995) env = CityEnv(wp + n * .3, R, rough * 5, vis, trace); else env = 0;
+    UNITY_BRANCH if (PlW > 0) { float3 Rs = normalize(float3(R.x, max(R.y, .01), R.z)), back; if (_CityOut > .5) back = lerp(SkyAt(Rs, min(rough * 9, 2.5)), SkyAt(Rs, 3.5), smoothstep(.12, .36, rough)); else back = SkyCube(R) * .55; env = lerp(env, PlC.rgb + back * (1 - saturate(PlC.a)), PlW) * PlK; }
+    spec = env * (f0 * ab.x + ab.y) * so;
 }
 
 /// Gamma renkleri alıp o'yu doldurur. em doğrusal ek ışıma.

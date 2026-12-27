@@ -98,7 +98,7 @@ namespace AsfaltSehir
                 {
                     float tx = x0 + k % 4 * TILE, tz = z0 + k / 4 * TILE, ex = Mathf.Max(tx - px, px - tx - TILE, 0), ez = Mathf.Max(tz - pz, pz - tz - TILE, 0); if (ex * ex + ez * ez > far * far) continue;
                     if (!L.made[k]) { if (built) continue; var sw = System.Diagnostics.Stopwatch.StartNew(); L.tile[k] = Tile(L, x0, z0, k); L.made[k] = built = true; TileMs = sw.Elapsed.TotalMilliseconds; }
-                    if (L.tile[k]) Graphics.DrawMesh(L.tile[k], Matrix4x4.identity, CityAssets.Tree, 0, null, 0, mpb, false, true);
+                    if (L.tile[k]) Graphics.DrawMesh(L.tile[k], Matrix4x4.identity, CityAssets.Tree, PlanarReflection.NOREFL, null, 0, mpb, false, true);
                 }
             }
         }

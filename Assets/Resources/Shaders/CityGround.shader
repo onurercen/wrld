@@ -36,6 +36,7 @@ Shader "AsfaltSehir/CityGround"
         #include "CityLight.cginc"
         #include "CityLawn.cginc"
         #include "CityPbr.cginc"
+        #include "CityPlanar.cginc"
         sampler2D _MainTex; static float Pk = 0; static float2 Pdx, Pdy;   // taranmış malzemenin payı ve dünya xz türevleri
         fixed4 _Color;
         fixed4 _Emission;
@@ -394,7 +395,32 @@ Shader "AsfaltSehir/CityGround"
             o.Bump = bump * saturate(IN.worldNormal.y > .5 ? 1 : 0); if (lmRough > 0) { gn = normalize(gn + wallN); o.N2 = gn; } else o.N2 = normalize(normalize(IN.worldNormal) + float3(o.Bump.x, 0, o.Bump.y));
             o.Emission = ToLin(_Emission.rgb) * _CityUnl;
             float3 sn = lmRough > 0 ? gn : normalize(normalize(IN.worldNormal) + float3(o.Bump.x, 0, o.Bump.y) * .5);
-            CityShade(o, IN.worldPos, sn, c, clamp((lmRough > 0 ? lmRough : lerp(.94, .5, saturate(gloss))) + PbrR, .04, 1), lmTrace ? .06 : sky > 0 ? .04 : .03, 0, lmTrace);
+            float fr = clamp((lmRough > 0 ? lmRough : lerp(.94, .5, saturate(gloss))) + PbrR, .04, 1), ff0 = lmTrace ? .06 : sky > 0 ? .04 : .03;
+            // ---- su: göletler ve ıslak zemin (CityPlanar.cginc). Kuru havada ve gölet dışında hiçbir şey değişmez ----
+            float3 vc = IN.color.rgb; float2 wp2 = w;
+            UNITY_BRANCH if (IN.worldNormal.y > .8 && _CityOut > .5)
+            {
+                UNITY_BRANCH if (_Mode < .5 && IN.worldPos.y < .95 && vc.b > vc.g * 1.08 && vc.b > vc.r * 1.3 && vc.g > vc.r * 1.1 && vc.b > .35)
+                {   // gölet: durgun, hafif kırışık; yansıma açıkken boya mavisi yerine koyu su
+                    float k = _PlanarPG.x * step(abs(IN.worldPos.y - _PlanarPG.y), .6); float2 e = float2(.05, 0), p1 = w * 1.7 + _Time.y * .35, p2 = w * 4.3 - _Time.y * .5;
+                    float2 g = float2(vnoise(p1 + e) - vnoise(p1 - e), vnoise(p1 + e.yx) - vnoise(p1 - e.yx)) * .16 + float2(vnoise(p2 + e) - vnoise(p2 - e), vnoise(p2 + e.yx) - vnoise(p2 - e.yx)) * .07;
+                    float4 S = _PlanarS[PS_POND]; sn = normalize(float3(g.x, 1, g.y)); o.N2 = lerp(o.N2, sn, k); c = lerp(c, c * float3(.5, .5, .36), k); fr = lerp(fr, S.y, k); ff0 = lerp(ff0, .02, k); PlanarGround(IN.worldPos, sn, S.y, S);
+                }
+                else UNITY_BRANCH if (_CityWet > 0 && (_Mode > .5 || IN.worldPos.y < _MaxY + .05 || IN.uv_MainTex.y > 1999))
+                {
+                    float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), grass = step(c.r, c.g) * step(.18, (mx - mn) / max(mx, .001)) * step(_Mode, .5); bool road = _Mode > .5 || mx < .3;
+                    float damp = saturate(_CityWet * 1.5) * (1 - grass); c *= lerp(1, road ? .6 : .7, damp) * (1 - .15 * grass * _CityWet);   // gözenekli yüzey ıslanınca koyulaşır
+                    // birikinti: çukurlar geniş gürültü, kenarı ince gürültüyle girintili; ne kadar ıslaksa o kadar geniş
+                    float hgt = fbm(w * .23 + 40) * .8 + vnoise(w * 1.9) * .2, lim = lerp(.18, road ? .43 : .36, _CityWet), pud = smoothstep(lim + .035, lim - .01, hgt) * damp * step(IN.worldPos.y, .45);
+                    float4 Sf = road ? _PlanarS[PS_ROAD] : _PlanarS[PS_PAVE], S = lerp(Sf, _PlanarS[PS_PUDDLE], pud);
+                    S.y += (dtA.r - .5) * .16 * near * (1 - pud); if (_PlanarPG.x <= 0) S.y = max(S.y, .54 * (1 - pud));   // film: agrega taneleri; yansıma çizilmiyorsa daha mat
+                    fr = lerp(fr, min(fr, S.y), damp); ff0 = lerp(ff0, lerp(.028, .02, pud), damp); c *= 1 - .25 * pud;
+                    sn = normalize(lerp(sn, float3(0, 1, 0), max(damp * .55, pud))); o.N2 = normalize(lerp(o.N2, float3(0, 1, 0), max(damp * .55, pud))); MatAO = lerp(MatAO, 1, pud);
+                    UNITY_BRANCH if (damp > .01) PlanarGround(IN.worldPos, sn, fr, S); lmTrace = fr < .2 && _PlanarPG.x > 0;
+                }
+            }
+            else UNITY_BRANCH if (_PlanarPG.x > 0 && _Mode < .5 && IN.worldPos.y < .95 && vc.b > vc.g * 1.08 && vc.b > vc.r * 1.3 && vc.g > vc.r * 1.1 && vc.b > .35) c = lerp(c, c * float3(.34, .32, .2), _PlanarPG.x);   // göletin ince yan yüzü
+            CityShade(o, IN.worldPos, sn, c, fr, ff0, 0, lmTrace);
         }
         ENDCG
     }

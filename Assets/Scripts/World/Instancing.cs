@@ -107,6 +107,8 @@ namespace AsfaltSehir
         }
 
         // ---------- eleme ----------
+        // Düzlemsel yansımanın listesi ayrıdır: aynalanmış görüşe giren, yeterince yakın ve iri modeller, daha sade düzeyde, yalnız yansıma kamerasına. Noktayı aynalamak düzlemleri aynalamakla aynıdır.
+        int mir; readonly float[] mirY = new float[2]; float mirFar, mirSmall; bool Mir(in Vector3 c, float r) { for (int k = 0; k < mir; k++) if (Side(new Vector3(c.x, mirY[k] - c.y, c.z)) > -r) return true; return false; }
         float Side(in Vector3 c) { float m = 1e9f; for (int k = 0; k < 5; k++) { ref var f = ref fp[k]; float d = f.x * c.x + f.y * c.y + f.z * c.z + f.w; if (d < m) m = d; } return m; }
         /// <summary>c'den e'ye süpürülen küre görüş alanına değiyor mu (e: gölgenin ucu).</summary>
         bool Swept(in Vector3 c, in Vector3 e, float r) { for (int k = 0; k < 5; k++) { ref var f = ref fp[k]; if (f.x * c.x + f.y * c.y + f.z * c.z + f.w < -r && f.x * e.x + f.y * e.y + f.z * e.z + f.w < -r) return false; } return true; }
@@ -125,8 +127,9 @@ namespace AsfaltSehir
         {
             Draws = 0; if (!ChunkManager.I) return; if (!cam) cam = Camera.main; if (!cam || (cam.cullingMask & 1) == 0) return;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); if (Reuse()) { Issue(); Ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; return; }
-            Dirty = NoSh || NoDetail || NoDraw || Idle || Skip != null; kept = 0; calls.Clear(); lastO = cam.transform.position; lastF = cam.transform.forward; lastU = cam.transform.up; lastFov = cam.fieldOfView; Shown = Total = 0; while (draws.Count < mats.Count * 2) draws.Add(new Draw()); int ni = 0;
+            Dirty = NoSh || NoDetail || NoDraw || Idle || Skip != null; kept = 0; calls.Clear(); lastO = cam.transform.position; lastF = cam.transform.forward; lastU = cam.transform.up; lastFov = cam.fieldOfView; Shown = Total = 0; while (draws.Count < mats.Count * 3) draws.Add(new Draw()); int ni = 0;
             GeometryUtility.CalculateFrustumPlanes(Matrix4x4.Perspective(cam.fieldOfView + WIDE, cam.aspect, cam.nearClipPlane, cam.farClipPlane) * cam.worldToCameraMatrix, fr); for (int k = 0; k < 5; k++) { var n = fr[k].normal; fp[k] = new Vector4(n.x, n.y, n.z, fr[k].distance + MOVE); }
+            mir = PlanarReflection.Mirrors(mirY, out mirFar, out mirSmall); float mirLod = PlanarReflection.L.sade;
             // kalite: uzaklıklar ve ayrıntı yoğunluğu birlikte iner
             int q = Gfx.Q; float dk = q == 0 ? .6f : q == 1 ? .8f : q == 2 ? 1 : 1.25f, det = DETAIL * dk, sh = QualitySettings.shadowDistance, dens = q == 0 ? .85f : q == 1 ? .72f : 0; var o = cam.transform.position;
             var sun = PauseMenu.Sun; bool shadows = !NoSh && sun && sun.enabled && sun.shadows != LightShadows.None && sun.intensity > .001f; var ld = sun ? sun.transform.forward : Vector3.down; var ls = ld / Mathf.Max(.22f, -ld.y);   // 1 m yüksekliğin gölge yolu
@@ -134,25 +137,22 @@ namespace AsfaltSehir
             foreach (var ch in ChunkManager.I.Chunks)
             {
                 var S = ch.ins; if (S == null || S.cells == null || !ch.go.activeSelf) continue; Total += S.Items.Length; if (S.cells.Length == 0) continue; var items = S.Items;
-                bool chNear = shadows && S.b.SqrDistance(o) < sh * sh; if (!Swept(S.b.center, chNear ? S.b.center + ls * 12 : S.b.center, S.b.extents.magnitude)) continue;
+                bool chNear = shadows && S.b.SqrDistance(o) < sh * sh; float sr = S.b.extents.magnitude; bool chM = mir > 0 && S.b.SqrDistance(o) < mirFar * mirFar && Mir(S.b.center, sr), chV = Swept(S.b.center, chNear ? S.b.center + ls * 12 : S.b.center, sr); if (!chV && !chM) continue;
                 foreach (var c in S.cells)
                 {
-                    float cd = Mathf.Sqrt(c.b.SqrDistance(o)), cr = c.b.extents.magnitude; bool cs = shadows && cd < sh; if (!Swept(c.b.center, cs ? c.b.center + ls * 12 : c.b.center, cr)) continue;
-                    bool hid = Occlusion.Hidden(c.b); if (hid && (!cs || Occlusion.HiddenShadow(c.b, ls))) continue;   // binaların arkasında
-                    bool inside = Side(c.b.center) > cr; int end = cd < det ? c.e : c.d;
+                    float cd = Mathf.Sqrt(c.b.SqrDistance(o)), cr = c.b.extents.magnitude; bool cs = shadows && cd < sh; bool cm = chM && cd < mirFar && Mir(c.b.center, cr), cv = chV && Swept(c.b.center, cs ? c.b.center + ls * 12 : c.b.center, cr); if (!cv && !cm) continue;
+                    bool hid = Occlusion.Hidden(c.b); if (hid) cm = false; if (hid && (!cs || Occlusion.HiddenShadow(c.b, ls))) continue;   // binaların arkasında
+                    bool inside = Side(c.b.center) > cr; int end = cv && cd < det ? c.e : c.d;
                     for (int k = c.a; k < end; k++)
                     {
                         ref var i = ref items[k]; var p = i.p; if (Skip != null && Skip(p.name)) continue; float dx = i.c.x - o.x, dy = i.c.y - o.y, dz = i.c.z - o.z, d2 = dx * dx + dy * dy + dz * dz; if (p.detail && (d2 > det * det || i.cut < dens)) continue;
                         float d = Mathf.Sqrt(d2), fade = 1; if (p.detail) { float lim = Mathf.Min(p.far * dk, det) * i.cut; if (d > lim) continue; fade = Mathf.Min(1, (lim - d) / (lim * .18f)); }
-                        bool vis = !hid && (inside || Side(i.c) > -i.r) && (p.detail || !Occlusion.Hidden(i.c, i.r)); if (!vis && (!cs || p.detail || d > sh || !Swept(i.c, i.c + ls * (i.r * 2), i.r) || Occlusion.HiddenShadow(i.c, i.r, ls))) continue;
-                        float dl = d / dk; bool drawn = false; var pa = p.arr;
+                        bool vis = !hid && cv && (inside || Side(i.c) > -i.r), rf = cm && !p.detail && d < mirFar && i.r > d * mirSmall && Mir(i.c, i.r); if ((vis || rf) && !p.detail && Occlusion.Hidden(i.c, i.r)) vis = rf = false; if (!vis && !rf && (!cs || p.detail || d > sh || !Swept(i.c, i.c + ls * (i.r * 2), i.r) || Occlusion.HiddenShadow(i.c, i.r, ls))) continue;
+                        float dl = d / dk; bool drawn = false, sh1 = cv && cs && d <= sh; var pa = p.arr;
                         for (int m = 0; m < pa.Length; m++)
                         {
-                            ref var g = ref pa[m]; if (dl < g.d0 || dl >= g.d1 || !vis && !g.shadow) continue;
-                            var w = draws[g.mi * 2 + (g.shadow && cs ? 0 : 1)]; if (w.n + g.cn > w.a.Length) System.Array.Resize(ref w.a, Mathf.Max(w.a.Length * 2, w.n + g.cn));
-                            if (w.n == 0) { w.lo = w.hi = i.c; w.r = i.r; }
-                            else { if (i.c.x < w.lo.x) w.lo.x = i.c.x; if (i.c.y < w.lo.y) w.lo.y = i.c.y; if (i.c.z < w.lo.z) w.lo.z = i.c.z; if (i.c.x > w.hi.x) w.hi.x = i.c.x; if (i.c.y > w.hi.y) w.hi.y = i.c.y; if (i.c.z > w.hi.z) w.hi.z = i.c.z; if (i.r > w.r) w.r = i.r; }
-                            for (int z = 0; z < g.cn; z++) { ref var e = ref w.a[w.n++]; e.inst = (uint)ni; e.chunk = (uint)(g.c0 + z); } drawn = true;
+                            ref var g = ref pa[m]; if (rf && dl * mirLod >= g.d0 && dl * mirLod < g.d1) { Put(draws[g.mi * 3 + 2], i, g, ni); drawn = true; }
+                            if (dl < g.d0 || dl >= g.d1 || !vis && !(g.shadow && sh1)) continue; Put(draws[g.mi * 3 + (g.shadow && cs ? 0 : 1)], i, g, ni); drawn = true;
                         }
                         if (!drawn) continue; if (vis) Shown++; if (ni == inst.Length) System.Array.Resize(ref inst, ni * 2); ref var gi = ref inst[ni++]; gi.m = i.m; gi.t = i.tint;
                         if (fade < 1) { ref var mm = ref gi.m; mm.m00 *= fade; mm.m10 *= fade; mm.m20 *= fade; mm.m01 *= fade; mm.m11 *= fade; mm.m21 *= fade; mm.m02 *= fade; mm.m12 *= fade; mm.m22 *= fade; }
@@ -162,6 +162,13 @@ namespace AsfaltSehir
             if (NoDraw) foreach (var l in draws) l.n = 0; else if (ni > 0) Submit(ni); Ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         }
 
+        static void Put(Draw w, in Item i, in Part g, int ni)
+        {
+            if (w.n + g.cn > w.a.Length) System.Array.Resize(ref w.a, Mathf.Max(w.a.Length * 2, w.n + g.cn));
+            if (w.n == 0) { w.lo = w.hi = i.c; w.r = i.r; }
+            else { if (i.c.x < w.lo.x) w.lo.x = i.c.x; if (i.c.y < w.lo.y) w.lo.y = i.c.y; if (i.c.z < w.lo.z) w.lo.z = i.c.z; if (i.c.x > w.hi.x) w.hi.x = i.c.x; if (i.c.y > w.hi.y) w.hi.y = i.c.y; if (i.c.z > w.hi.z) w.hi.z = i.c.z; if (i.r > w.r) w.r = i.r; }
+            for (int z = 0; z < g.cn; z++) { ref var e = ref w.a[w.n++]; e.inst = (uint)ni; e.chunk = (uint)(g.c0 + z); }
+        }
         static void Fit<T>(ref GraphicsBuffer b, T[] a, int n, int stride) where T : struct
         {
             if (b == null || b.count < n) { b?.Dispose(); b = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.NextPowerOfTwo(Mathf.Max(n, 1024)), stride); } b.SetData(a, 0, 0, n);
@@ -180,10 +187,12 @@ namespace AsfaltSehir
         }
         void Issue()
         {
+            var rc = mir > 0 ? PlanarReflection.Cam : null; bool due = rc && PlanarReflection.Due;
             foreach (var (k, first, n, b) in calls)
             {
-                mpb.SetFloat(BASE, first); var rp = new RenderParams(mats[k / 2]) { layer = UNLITL, matProps = mpb, receiveShadows = true, lightProbeUsage = LightProbeUsage.Off, reflectionProbeUsage = ReflectionProbeUsage.Off,
-                    worldBounds = b, shadowCastingMode = k % 2 == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off };
+                bool r = k % 3 == 2; if (r && !due) continue;   // yansıma bu karede yenilenmiyor
+                mpb.SetFloat(BASE, first); var rp = new RenderParams(mats[k / 3]) { camera = r ? rc : rc ? cam : null, layer = UNLITL, matProps = mpb, receiveShadows = true, lightProbeUsage = LightProbeUsage.Off, reflectionProbeUsage = ReflectionProbeUsage.Off,
+                    worldBounds = b, shadowCastingMode = k % 3 == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off };
                 Graphics.RenderMeshPrimitives(rp, unit, 0, n); Draws++;
             }
         }

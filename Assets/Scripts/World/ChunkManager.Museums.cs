@@ -96,7 +96,7 @@ namespace AsfaltSehir
         // ---------- kurulum ----------
         class Mu
         {
-            public Museum M; public R4 R; public Ctx x; public Geo S = new Geo(), glass = new Geo(), glow = new Geo();
+            public Museum M; public R4 R; public Ctx x; public Geo S = new Geo(), glass = new Geo(), glow = new Geo(), floor = new Geo();
             public float U => M.U; public float V => M.V; public float H => M.H;
             public Vector3 W(Vector3 q) { var p = R.P(q.x, q.z); return new Vector3(p.x, q.y, p.y); }
             const float UNDER = 1.4f;   // Geo.Box / Cyl alt yüz çizmez; bundan yüksekte duranlara alttan bakılabildiği için alt yüz eklenir
@@ -161,7 +161,7 @@ namespace AsfaltSehir
                 M.U = u; M.V = v; M.H = h;
                 int nu = Mathf.CeilToInt(2 * u / tile), nv = Mathf.CeilToInt(2 * v / tile); float tu = 2 * u / nu, tv = 2 * v / nv;
                 for (int a = 0; a < nu; a++) for (int b = 0; b < nv; b++)
-                    { float u0 = -u + a * tu, v0 = -v + b * tv; Quad(W(new Vector3(u0, MF, v0)), W(new Vector3(u0 + tu, MF, v0)), W(new Vector3(u0 + tu, MF, v0 + tv)), W(new Vector3(u0, MF, v0 + tv)), Vector3.up, (a + b) % 2 == 0 ? f1 : f2); }
+                    { float u0 = -u + a * tu, v0 = -v + b * tv; Quad(W(new Vector3(u0, MF, v0)), W(new Vector3(u0 + tu, MF, v0)), W(new Vector3(u0 + tu, MF, v0 + tv)), W(new Vector3(u0, MF, v0 + tv)), Vector3.up, (a + b) % 2 == 0 ? f1 : f2, floor); }
                 for (int s = 0; s < 4; s++)
                 {
                     float L = s == 0 || s == 3 ? u + .4f : v + .4f;
@@ -292,16 +292,19 @@ namespace AsfaltSehir
             // yumuşak tek yönlü ışık: yüzeyler birbirinden ayrılsın (gölgesiz)
             var lo = new GameObject("dolgu"); lo.transform.SetParent(t, false); lo.transform.rotation = Quaternion.Euler(52, 35 + Mathf.Atan2(d.fx, d.fz) * Mathf.Rad2Deg, 0); var li = lo.AddComponent<Light>();
             li.type = LightType.Directional; li.intensity = .36f; li.color = Ct.Hex(0xfff4e2); li.shadows = LightShadows.None; li.cullingMask = (1 << Metro.UL) | (1 << Metro.BOTH);
+            // cilalı zemin: mermer/taş ya da parke; düzlemsel yansıma (PlanarReflection) bu yükseklikte çizilir
+            bool parke = d.id == "horniman" || d.id == "kenwood"; ref var fm = ref (parke ? ref musWood : ref musStone); if (!fm) { fm = CityAssets.Mat(Color.white); fm.SetFloat("_Planar", parke ? PlanarReflection.WOOD : PlanarReflection.MARBLE); }
+            m.floor.ToObject("zemin", t, fm, false); PlanarReflection.Room(MUS_Y + MF);
             foreach (var o in M.go.GetComponentsInChildren<Transform>(true)) o.gameObject.layer = Metro.UL;
             Debug.Log($"[AsfaltSehir] müze: {d.name} kuruldu, {M.cols.Count} çarpışma, {M.ex.Count} eser, {sw.ElapsedMilliseconds} ms");
             return M;
         }
-        static Material musGlow, musGlass;
+        static Material musGlow, musGlass, musStone, musWood;
         /// <summary>Yok et (mesh'ler dahil).</summary>
         public static void DropMuseum(Museum M)
         {
-            if (M == null || !M.go) return;
-            foreach (string n in new[] { "ic", "isik", "cam" }) { var c = M.go.transform.Find(n); if (c) Destroy(c.GetComponent<MeshFilter>().sharedMesh); }
+            PlanarReflection.Room(float.NaN); if (M == null || !M.go) return;
+            foreach (string n in new[] { "ic", "isik", "cam", "zemin" }) { var c = M.go.transform.Find(n); if (c) Destroy(c.GetComponent<MeshFilter>().sharedMesh); }
             Destroy(M.go);
         }
 

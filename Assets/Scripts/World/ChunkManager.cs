@@ -28,7 +28,7 @@ namespace AsfaltSehir
         public static ChunkManager I { get; private set; }
         readonly Dictionary<(int, int), Chunk> chunks = new Dictionary<(int, int), Chunk>();
         /// <summary>Yüklü bloklar (harita bina izleri için).</summary>
-        public IEnumerable<Chunk> Chunks => chunks.Values;
+        public Dictionary<(int, int), Chunk>.ValueCollection Chunks => chunks.Values;
         readonly List<(int d, int i, int j)> need = new List<(int, int, int)>();
         static readonly List<Col> empty = new List<Col>();
         readonly List<Col> nearBuf = new List<Col>(512);
@@ -44,7 +44,7 @@ namespace AsfaltSehir
             CityAssets.Init();
             Net.Warm();
             waterPlane = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            waterPlane.name = "Thames";
+            waterPlane.name = "Thames"; waterPlane.layer = PlanarReflection.NOREFL;
             Destroy(waterPlane.GetComponent<Collider>());
             waterPlane.transform.localScale = new Vector3(120, 1, 120); // 1200 m
             var mr = waterPlane.GetComponent<MeshRenderer>();
@@ -160,6 +160,7 @@ namespace AsfaltSehir
         static string[] Pal(float d) => d > .62f ? PAL_DOWN : d > .42f ? PAL_MID : PAL_RES;
         static Color Mul(Color c, float k) { var o = c * k; o.a = 1; return o; }
 
+        static void Lay(GameObject g, int layer) { if (g) g.layer = layer; }
         /// <summary>Son blok kurulumunun süresi (test).</summary>
         public static double BuildMs;
         void Build(int i, int j)
@@ -191,8 +192,8 @@ namespace AsfaltSehir
 
             ch.ins.Prune((q, at) => { if (!q.detail || at.y > 2) return false; foreach (var c in ch.cols) if (!c.step && c.Contains(at.x, at.z, .02f)) return true; return false; }); ch.ins.Bake(i, j);
             var p = ch.go.transform;
-            x.road.ToObject("yol", p, CityAssets.Road, false);
-            x.mk.ToObject("serit", p, CityAssets.Marks, false);
+            Lay(x.road.ToObject("yol", p, CityAssets.Road, false), PlanarReflection.NOREFL);   // yalnız yukarıdan görünür: yansımaya hiç girmez
+            Lay(x.mk.ToObject("serit", p, CityAssets.Marks, false), PlanarReflection.NOREFL);
             x.S.ToObject("zemin+cati", p, CityAssets.Ground);
             x.W.ToObject("duvar", p, CityAssets.Wall);
             facS.ToObject("cephe sabit", p, CityAssets.Facade);
@@ -200,8 +201,8 @@ namespace AsfaltSehir
             x.T.ToObjectLod("agac", p, CityAssets.Tree);
             x.bulb.ToObject("lamba", p, CityAssets.Bulb, false);
             x.pr.ToObject("esya", p, CityAssets.Prop);
-            x.pd.ToObjectNear("ufak esya", p, CityAssets.Prop, 125);
-            x.tx.ToObjectNear("yazi", p, CityAssets.Letters, 90, false);
+            Lay(x.pd.ToObjectNear("ufak esya", p, CityAssets.Prop, 125), PlanarReflection.SMALL);
+            Lay(x.tx.ToObjectNear("yazi", p, CityAssets.Letters, 90, false), PlanarReflection.SMALL);
             BuildMs = sw.Elapsed.TotalMilliseconds;
             if (ch.shopSpot.HasValue) ShopMarker(p, ch.shopSpot.Value, Net.SHOPS[ch.shop]);
             if (LogSlow && sw.ElapsedMilliseconds > 8) Debug.Log($"[AsfaltSehir] blok {i},{j} {info.kind}: toplam {sw.ElapsedMilliseconds} ms (bilgi {t0}, yol {t1 - t0}, içerik {t2 - t1}, mesh {sw.ElapsedMilliseconds - t2})");
@@ -220,7 +221,7 @@ namespace AsfaltSehir
                 Vector3 V(float r, float t) => new Vector3(sp.x + Mathf.Cos(t) * r, .32f, sp.y + Mathf.Sin(t) * r);
                 ring.QuadAuto(V(2.62f, a), V(2.62f, b), V(2.72f, b), V(2.72f, a), c);
             }
-            ring.ToObjectNear("dukkan halkasi", p, CityAssets.ShopRing, 22, false);
+            Lay(ring.ToObjectNear("dukkan halkasi", p, CityAssets.ShopRing, 22, false), PlanarReflection.NOREFL);
         }
 
         /// <summary>JS'deki büyük yol düzlemi (y=0, ızgara dokulu) bu bloğun hücresi kadarı; suyun olduğu yerde delik + kıyı duvarı.</summary>

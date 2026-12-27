@@ -24,6 +24,7 @@ Shader "AsfaltSehir/CityProp"
         #pragma target 4.5
         #include "CityLight.cginc"
         fixed4 _Color;
+        #include "CityPlanar.cginc"
         #include "CityInst.cginc"   // _Tint: örnek boyası (rgb) ve cila farkı (a)
         float _InstLamp, _CityNight;   // global (DayNight)
         struct Input { float4 color : COLOR; float3 worldPos; float3 worldNormal; float dye; float2 met; };
@@ -77,6 +78,10 @@ Shader "AsfaltSehir/CityProp"
                 }
             }
             o.Emission = em;
+            UNITY_BRANCH if (_CityWet > 0 && _CityOut > .5 && a >= .25 && n.y > .9 && wp.y < .45)
+            {   // yere gömülü kapak, ızgara: ıslanınca parlar
+                float4 S = _PlanarS[PS_METAL]; float damp = saturate(_CityWet * 1.5); c *= lerp(1, met > .5 ? .9 : .72, damp); rough = lerp(rough, min(rough, S.y), damp); PlanarGround(wp, n, rough, S);
+            }
             CityShade(o, wp, n, c, rough, f0, met, tr);
             #ifdef UNITY_PASS_FORWARDBASE
             if (_InstLamp > .5) o.Emission += CityLamps(wp, n, o.Albedo, rough, o.F0, 0, met > 0 ? 1 : 0);

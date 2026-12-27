@@ -10,6 +10,7 @@ Shader "AsfaltSehir/CityLit"
         _Rough ("Pürüz", Range(0, 1)) = 0.78
         _F0 ("Yansıtma (dik)", Range(0, 1)) = 0.04
         _Metal ("Metal", Range(0, 1)) = 0
+        [Enum(Yok, 0, Mermer, 6, Ahsap, 7)] _Planar ("Düzlemsel yansıma (cilalı zemin)", Float) = 0
     }
     SubShader
     {
@@ -22,9 +23,10 @@ Shader "AsfaltSehir/CityLit"
         #pragma target 4.5
         #include "CityLight.cginc"
         #include "CityInst.cginc"
+        #include "CityPlanar.cginc"
         sampler2D _MainTex;
         fixed4 _Color;
-        float4 _Emission; float _Rough, _F0, _Metal;
+        float4 _Emission; float _Rough, _F0, _Metal, _Planar;
         struct Input { float2 uv_MainTex; float4 color : COLOR; float3 worldPos; float3 worldNormal; };
         void vert (inout appdata_full v) { InstVert(v); }
         void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
@@ -32,7 +34,9 @@ Shader "AsfaltSehir/CityLit"
         {
             fixed4 c = tex2D(_MainTex, IN.uv_MainTex) * _Color * IN.color;
             o.Emission = ToLin(_Emission.rgb) * _CityUnl;
-            CityShade(o, IN.worldPos, normalize(IN.worldNormal), c.rgb, _Rough, _F0, _Metal, _Rough < .4);
+            float3 n = normalize(IN.worldNormal); float r = _Rough;
+            UNITY_BRANCH if (_Planar > .5 && _PlanarPG.x > 0) { float4 S = _PlanarS[(uint)_Planar]; r = lerp(r, S.y, _PlanarPG.x); PlanarGround(IN.worldPos, n, r, S); }   // cilalı müze zemini; yansıma kapalıyken eski mat görünüş
+            CityShade(o, IN.worldPos, n, c.rgb, r, _F0, _Metal, _Rough < .4);
         }
         ENDCG
     }

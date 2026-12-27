@@ -248,7 +248,7 @@ namespace AsfaltSehir
         {
             using var _p = Perf.Build.Auto(); var sw = System.Diagnostics.Stopwatch.StartNew(); dNear.g.Clear(); dNear.r.Clear(); dNear.p.Clear(); dNear.lf.Clear(); foreach (var a in c.det) a(dNear);
             var root = new GameObject("cephe yakin"); root.transform.SetParent(c.go.transform, false); var p = root.transform;
-            dNear.g.ToObject("cephe", p, CityAssets.Facade); dNear.r.ToObject("parmaklik", p, CityAssets.Rail); dNear.p.ToObject("cephe esya", p, CityAssets.Prop); dNear.lf.ToObject("cephe bitki", p, CityAssets.Tree); c.near = root; if (c.far) c.far.SetActive(false); DetMs = sw.Elapsed.TotalMilliseconds; DetN++;
+            dNear.g.ToObject("cephe", p, CityAssets.Facade); foreach (var o in new[] { dNear.r.ToObject("parmaklik", p, CityAssets.Rail), dNear.p.ToObject("cephe esya", p, CityAssets.Prop), dNear.lf.ToObject("cephe bitki", p, CityAssets.Tree) }) Lay(o, PlanarReflection.SMALL); c.near = root; if (c.far) c.far.SetActive(false); DetMs = sw.Elapsed.TotalMilliseconds; DetN++;
         }
 
         // =====================================================================
