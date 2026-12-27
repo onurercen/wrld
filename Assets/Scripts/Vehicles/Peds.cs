@@ -45,6 +45,11 @@ namespace AsfaltSehir
             {
                 foreach (var (i, j) in Net.PEDH) PEDSEG.Add(new[] { i * B + RW, j * B, (i + 1) * B - RW, j * B });
                 foreach (var (i, j) in Net.PEDV) PEDSEG.Add(new[] { i * B, j * B + RW, i * B, (j + 1) * B - RW });
+                foreach (var s in SITES)   // stad çevresindeki kaldırım: blok boyu parçalar (5. sayı: dar şerit, ortadan en çok bu kadar sapar)
+                {
+                    const float o = RW + 2.9f; for (int a = s.i; a < s.i + s.w; a++) foreach (float z in new[] { s.Z0 + o, s.Z1 - o }) PEDSEG.Add(new[] { a * B + RW, z, (a + 1) * B - RW, z, 1.2f });
+                    for (int b = s.j; b < s.j + s.h; b++) foreach (float x in new[] { s.X0 + o, s.X1 - o }) PEDSEG.Add(new[] { x, b * B + RW, x, (b + 1) * B - RW, 1.2f });
+                }
             }
             lx = pl.x; lz = pl.z; Fill();
         }
@@ -55,7 +60,7 @@ namespace AsfaltSehir
         static T Pick<T>(IList<T> a) => a[Mathf.Min(a.Count - 1, (int)(Random.value * a.Count))];
         static bool PedH(int i, int j) => Net.PEDH.Contains((i, j)) && Net.HRem(i, j);
         static bool PedV(int i, int j) => Net.PEDV.Contains((i, j)) && Net.VRem(i, j);
-        static bool BlkOk(int i, int j) => InMap(i, j) && !WB(i, j) && !ShoreB(i, j) && Net.RbBlk(i, j) == null && !Net.CAMB.Contains((i, j));
+        static bool BlkOk(int i, int j) => InMap(i, j) && !WB(i, j) && !ShoreB(i, j) && Net.RbBlk(i, j) == null && !Net.CAMB.Contains((i, j)) && SiteAt(i, j) == null;   // stad çevresi: PEDSEG
 
         /// <summary>Sokağın kalabalığı: sabah ve akşam işe gidiş geliş, gece seyrek.</summary>
         public static float Busy(float h) => h < 5.5f ? .2f : h < 7 ? .5f : h < 9.5f ? 1 : h < 16 ? .85f : h < 19.5f ? 1 : h < 22 ? .7f : h < 23.5f ? .45f : .28f;
@@ -87,9 +92,9 @@ namespace AsfaltSehir
             if (near.Count > 0 && Random.value < Mathf.Min(.4f, near.Count * .08f))
             {
                 var q = Pick(near); bool hz = q[1] == q[3];
-                if (hz ? PedH(Mathf.FloorToInt((q[0] + 1) / B), JsRound(q[1] / B)) : PedV(JsRound(q[0] / B), Mathf.FloorToInt((q[1] + 1) / B)))
+                if (q.Length > 4 || (hz ? PedH(Mathf.FloorToInt((q[0] + 1) / B), JsRound(q[1] / B)) : PedV(JsRound(q[0] / B), Mathf.FloorToInt((q[1] + 1) / B))))
                 {   // yürüyüş şeridi: ortadaki ağaçlıklarla kenardaki bank/tezgâh arası
-                    var P = new Ped { seg = q, lat = (Random.value < .5f ? -1 : 1) * (1.55f + Random.value * .9f), t = Random.value * 100, dir = Random.value < .5f ? 1 : -1, sp = .8f + Random.value * .7f, ph = Random.value * 6 };
+                    var P = new Ped { seg = q, lat = (Random.value < .5f ? -1 : 1) * (q.Length > 4 ? (.25f + Random.value * .75f) * q[4] : 1.55f + Random.value * .9f), t = Random.value * 100, dir = Random.value < .5f ? 1 : -1, sp = .8f + Random.value * .7f, ph = Random.value * 6 };
                     var v = Pos(P); P.x = v.x; P.z = v.y; if (!first && Seen(P.x, P.z)) return; Dress(P, .6f); if (P.amt > .9f) { P.sp = 1.3f; P.amt = .6f; } peds.Add(P); Put(P); return;
                 }
             }

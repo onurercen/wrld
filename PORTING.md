@@ -117,9 +117,6 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
    - ✅ Clapham Common (Unity'ye özel, World/ChunkManager.Common.cs): Clapham semtinin batısında üçgen park, 10 blok
      (i −16..−13, j 24..27; caddeler korunur, caddeli bloklarda yalnız iç kısım park). Holy Trinity kilisesi (KD köşe), Cock Pond,
      bandstand, Mount Pond (adalı), Long Pond, Eagle Pond, çakıl patikalar, ağaçlar, banklar. Haritada yeşil. Test: clapham.
-   - ✅ Futbol stadları (Unity'ye özel, World/ChunkManager.Stadiums.cs; sehir.html'deki rectStad'ın C# karşılığı, tribün başına
-     yükseklik): The Valley · Charlton Athletic ("xvalley", blok 23,16; Greenwich Park'ın doğusu, nehrin güneyi) ve
-     Brisbane Road · Leyton Orient ("xbrisbane", blok 18,−13; Olympic Park'ın kuzeyi, köşelerinde apartman blokları). Test: stadlar.
    - ✅ King's Cross + LNER · East Coast (Unity'ye özel). Hat ve köprüler Tools/unity_patches.js'te; bu yamayı hem bake_landmarks.js
      hem bake_city.js uygular (W&C yaması da oraya taşındı) → yama değişince İKİ aracı da çalıştır, Landmarks çıktısını tümüyle kopyala.
      Hat 14: zemin seviyesinde (Southern gibi) çitli ray koridoru, x=192 sokağı boyunca King's Cross (z −470) → şehrin kuzey ucu
@@ -290,16 +287,18 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
      kulübe/ağaç. Geo.Hip / Geo.OHip: kırma çatı. Frame: (u sokak boyunca, v içeri) yerel çerçeve, açılı caddelerde de çalışır.
      Sainsbury's Selhurst: Selhurst Park'ın (0,32) Whitehorse Lane (kuzey) tarafındaki blok (0,31); EXTRAS'ta alt listesiyle
      yalnız stada komşu bloklara konur. Otopark caddeye, mağaza stada bakar (SainsburysDir). Test: -asfaltShot <klasör> banliyo.
-   - İçine girilebilir stadyumlar (Unity'ye özel, 2026-12-21; World/ChunkManager.StadiumBuild.cs). 12 stadın tamamı
-     (Stamford, Craven Cottage, Loftus Road, The Den, Selhurst, Brentford, Emirates, London Stadium, Spurs, Wembley,
-     The Valley, Brisbane Road) artık bake'te değil Unity'de kurulur: unity_patches.js stadium() ve rectStad()'ı boşaltır.
-     Her tribünün ortasında (kase stadlarda kapı açılarında) zemin seviyesinde tünel; tünel duvarları OBB, ağzında araç
-     geçirmeyen bollard. Basamaklı sıralar (Prof: ~0.8 m derinlik, ≤0.5 m yükselti), merdivenli koridorlar, büyük tribünlerde
-     üst kat (alt yüzü, fasya, renk şeridi), çatı altı ışık şeridi, cam loca bandı, LED panolar, kale direkleri/ağları.
-     Yürünebilir zemin: StadFloor kayıtları (RectFloor / BowlFloor) → ChunkManager.StadiumFloor(x,z,y); PlayerController
-     yürürken bunu GY yerine kullanır, 0.8 m'den yüksek basamağa çıkmaz (yanlardan tünelden sıralara atlanmaz).
-     Testler: -asfaltShot <klasör> stadyum [-stad k1,k2] (zemin yükseklikleri + kuş/iç/saha/giriş kareleri),
-     -asfaltShot <klasör> stadyurur (Autopilot ile dışarıdan tünel → saha → tribün yürüyüşü).
+   - Futbol stadları gerçek ölçüde (Unity'ye özel, 2026-12-27; Core/CityLayout.cs SITES, World/ChunkManager.StadiumBuild.cs).
+     12 stadın her biri 3×2 ile 5×4 blokluk bir alan (Site) kaplar; alanın içinden sokak geçmez, saha 105×68 m'dir. Stad
+     ~7 m'lik dilimlere bölünür, her dilimi ortasının düştüğü blok kurar (Own): yük ve çarpışma bloklara dağılır.
+     Stad taşımak ya da büyütmek: SITES satırını değiştir → python Tools/stadyum_alani.py (caddeleri alanda keser, çevre
+     sokakları açar, çıkmazları onarır; CityData.json'a yazar, Tools/curve_avenues.js'ten SONRA çalışır, yinelenebilir) →
+     node Tools/bake_landmarks.js ../sehir.html <klasör> → çıktıyı Assets/Resources/Landmarks'a kopyala (harita etiketleri ve
+     durak adları SITES'tan okunur; Wembley kemerinin yeri unity_patches.js'te elle yazılıdır).
+     RoadNet SiteH/SiteV/SiteNode: iç sokaklar kapalı. Peds: yayalar alanın çevresinde yürür, içine girmez.
+     Her tribünün ortasında zemin seviyesinde tünel; tünel duvarları OBB. Yürünebilir zemin RectFloor / BowlFloor →
+     ChunkManager.StadiumFloor(x,z,y); PlayerController yürürken GY yerine bunu kullanır, 0.8 m'den yüksek basamağa çıkmaz.
+     Saha çimi doygun yeşildir (g ≥ 2.1·r): CityGround kuru leke/çiçek çizmez, Foliage öbek dikmez.
+     Test: -asfaltShot <klasör> stadyurur [-stad k1,k2] (kaldırım → tünel → saha → tribün, duvar denemesi).
    - Otobüs şeritleri (Unity'ye özel, 2026-12-22; World/ChunkManager.Marks.cs, Traffic.BusLane). Hat güzergahlarının (BusData
      pts) düz, eksene hizalı parçalarından hangi ızgara parçasının hangi yanından otobüs geçtiği çıkarılır; o yana Londra usulü
      kırmızı asfalt (eksenden 2 m'den kenar çizgisine), iç kenarda kalın beyaz çizgi (kavşağa son 9 m kesik) ve şerit başında

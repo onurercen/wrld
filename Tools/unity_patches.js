@@ -54,12 +54,30 @@ module.exports = function unityPatches(src, city) {
   // Limehouse (DLR) açılı caddenin kavşağında: kuzey peronun merdivenine kaldırımda hiçbir yerde yer yok. İstasyon 40 m batıya
   // (Shadwell'e 56 m: peronlar çakışmaz) alınınca iki merdiven de kaldırıma oturuyor.
   rep("['Limehouse',720,320]", "['Limehouse',680,320]", 'limehouse');
-  // ---- stadyum gövdeleri Unity'de (World/ChunkManager.StadiumBuild.cs) ----
-  // Kase (Emirates, London Stadium, Tottenham, Wembley) ve dikdörtgen stadların (Stamford Bridge, Craven Cottage, Loftus Road,
-  // The Den, Selhurst Park, Brentford) tribün/çatı/saha/çarpışmaları pişirilmez: Unity aynı ölçülerle içine girilebilir, daha
-  // ayrıntılı hallerini kurar. Tabelalar, armalar, Wembley kemeri, horoz vb. süslemeler pişmeye devam eder.
+  // ---- futbol stadları Unity'de, gerçek ölçüde (World/ChunkManager.StadiumBuild.cs, yerleri City.SITES) ----
+  // Kase (Emirates, London Stadium, Tottenham, Wembley) ve dikdörtgen stadların tek blokluk gövdeleri, tabelaları, süsleri ve
+  // etiketleri pişirilmez. Yalnız Wembley kemeri pişer (ufuktan görünsün): yeni alana taşınıp gerçek ölçüye büyütülür.
   rep("const stadium=(cx,cz,r,sz,outer,seat,roof)=>{", "const stadium=(cx,cz,r,sz,outer,seat,roof)=>{return;", 'kase stad', city);
   rep("const rectStad=(cx,cz,o)=>{const{lx,lz,dx,dz,H,T,seat,seat2,wall,roof,cwall}=o;", "const rectStad=(cx,cz,o)=>{return;const{lx,lz,dx,dz,H,T,seat,seat2,wall,roof,cwall}=o;", 'dikdörtgen stad', city);
+  if (!city) {
+    // [baş, son): baş metninden son metnine kadar olan kısım kalkar
+    const cut = (a, b, tag) => { const i = src.indexOf(a), j = src.indexOf(b, i + 1); if (i < 0 || j < 0 || src.indexOf(a, i + 1) >= 0) throw new Error(tag + ' yaması'); src = src.slice(0, i) + src.slice(j); };
+    // harita etiketleri (otobüs durağı adları da buradan seçilir): yerler CityLayout.cs SITES listesinden
+    const cs = require('fs').readFileSync(require('path').join(__dirname, '../Assets/Scripts/Core/CityLayout.cs'), 'utf8');
+    const lab = [...cs.matchAll(/new Site\("\w+", (-?\d+), (-?\d+), (\d+), (\d+), "([^"]+)"/g)].map(m => [m[5], (+m[1] + m[3] / 2) * 64, (+m[2] + m[4] / 2) * 64]);
+    if (lab.length !== 12) throw new Error('stad listesi okunamadı');
+    rep("LMLAB.push(['Emirates Stadium',224,-928]);", 'LMLAB.push(...' + JSON.stringify(lab) + ');', 'stad etiketleri');
+    cut("{for(const[y,h,c]of[[14.1,1.5,0x7a263a]", "const cx=1184,cz=-544,rd=P(0xc4232b", 'london stadium süsleri');
+    cut("  // Stamford Bridge (-16,10)", "  // Crystal Palace Park (5..8, 28..30)", 'dikdörtgen stad süsleri');
+    cut("  // Selhurst Park (0,32)", "  // No. 1 Croydon (2,35)", 'selhurst, brentford süsleri');
+    cut("  // Tottenham Hotspur Stadium (6,-16)", "  // Brixton Academy (-4,25)", 'tottenham süsleri');
+    rep("{const cx=-1312,cz=-992,am=", "{const cx=-1440,cz=-896,am=", 'wembley yeri');
+    rep("const s=4*t*(1-t);return[cx-21.5+43*t,.25+56*s+dy,cz-15-9*s+o]},N=32;", "const s=4*t*(1-t);return[cx-128+256*t,.25+128*s+dy*3,cz-74-25*s+o*3]},N=56;", 'wembley kemeri');
+    rep(",ap(b,-.7),.32);beam(am,ap(a,.7),ap(b,.7),.32);beam(am,ap(a,0,1),ap(b,0,1),.32);", ",ap(b,-.7),.8);beam(am,ap(a,.7),ap(b,.7),.8);beam(am,ap(a,0,1),ap(b,0,1),.8);", 'kemer boruları');
+    rep("beam(am,ap(a,-.7),ap(b,.7),.1);beam(am,ap(a,.7),ap(b,0,1),.1)}", "beam(am,ap(a,-.7),ap(b,.7),.28);beam(am,ap(a,.7),ap(b,0,1),.28)}", 'kemer kafesi');
+    cut("for(const x of[cx-21.5,cx+21.5]){cylM(P(0xcfd3d6)", "LMLAB.push(['Wembley Stadium',cx,cz])}", 'wembley süsleri');
+    rep("LMLAB.push(['Wembley Stadium',cx,cz])}", "for(const x of[cx-128,cx+128]){cylM(P(0xcfd3d6),x,.25,cz-74,4,3,4);circ(x,cz-74,4,3)}}", 'wembley ayakları');
+  }
   // ---- TfL tabelaları: Johnston benzeri yazı tipi ----
   // Gerçek istasyon tabelalarındaki Johnston (TfL'nin tescilli yazı tipi) yerine ondan esinlenen açık lisanslı Hammersmith One
   // (SIL OFL, Tools/fonts; bake_landmarks.js kaydeder). Normal kalınlık, geniş harf aralığı (harf harf çizilir: canvas

@@ -284,10 +284,11 @@ Shader "AsfaltSehir/CityGround"
                 if (green > .5)
                 {
                     // ---- çim ----
-                    float dry; c = LawnTone(c, w, dry);   // geniş ton: CityLawn.cginc (dikili öbeklerle ortak)
+                    float pitch = step(c.r * 2.1, c.g); fixed3 c0 = c;   // futbol sahası (doygun yeşil): kuru leke, çiçek ve park şeridi yok
+                    float dry; c = LawnTone(c, w, dry); c = lerp(c, c0, pitch); dry *= 1 - pitch;   // geniş ton: CityLawn.cginc (dikili öbeklerle ortak)
                     // biçme şeritleri: 4 m genişlik, ot yatışı şerit başına ters → bakış yönüne göre açık/koyu
                     float3 V = normalize(_WorldSpaceCameraPos - IN.worldPos);
-                    float stripe = step(.5, frac(w.x / 8)) * 2 - 1;
+                    float stripe = (step(.5, frac(w.x / 8)) * 2 - 1) * (1 - pitch);
                     float far = saturate(dist / 200);
                     c *= 1 + stripe * V.x * .09 * (1 - far) * (1 - dry);
                     // ot dokusu: çok ince taneli, mesafeyle sönen (fwidth ile titreşimsiz)
@@ -299,7 +300,7 @@ Shader "AsfaltSehir/CityGround"
                     // papatyalar ve sarı düğün çiçekleri: 25 cm hücrede seyrek nokta, yalnız yakında
                     float2 fc = floor(w * 4), ff = frac(w * 4) - .5;
                     float fh = hash12(fc + 91);
-                    float fl = step(fh, .012 * (1 - dry)) * smoothstep(.16, .08, length(ff - (float2(hash12(fc + 3), hash12(fc + 5)) - .5) * .6));
+                    float fl = step(fh, .012 * (1 - dry)) * (1 - pitch) * smoothstep(.16, .08, length(ff - (float2(hash12(fc + 3), hash12(fc + 5)) - .5) * .6));
                     fixed3 flc = hash12(fc + 17) < .7 ? fixed3(.95, .95, .9) : fixed3(.95, .82, .2);
                     c = lerp(c, flc, fl * saturate(1 - dist / 30) * fwq);
                     // yatık bakışta ot uçları açık ve soluk görünür

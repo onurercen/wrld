@@ -239,10 +239,15 @@ namespace AsfaltSehir
         public static bool RailAH(int i, int j) => railAH.Contains((i, j));
         public static bool RailAV(int i, int j) => railAV.Contains((i, j));
 
+        // ---------- stad alanları (Unity'ye özel; City.SITES): iki yanı aynı stad olan sokak parçası / kavşak yoktur ----------
+        public static bool SiteH(int i, int j) { var s = SiteAt(i, j); return s != null && s == SiteAt(i, j - 1); }
+        public static bool SiteV(int i, int j) { var s = SiteAt(i, j); return s != null && s == SiteAt(i - 1, j); }
+        public static bool SiteNode(int I, int J) => SiteH(I, J) && SiteH(I - 1, J) && SiteV(I, J);
+
         /// <summary>Yatay sokak parçası (i,j)→(i+1,j) araçlara kapalı mı (meydan/mews/park/ray). JS: hRem.</summary>
         public static bool HRem(int i, int j)
         {
-            if (RailH(i, j)) return true;
+            if (RailH(i, j) || SiteH(i, j)) return true;
             if (HOut(i, j) || HW(i, j) || (ProtH(i, j) && !PEDH.Contains((i, j))) || RbSegH(i, j) || (AVS.Contains((true, i, j)) && !remH.Contains((i, j)))) return false;
             if (PEDH.Contains((i, j))) return true;
             if (HP(i, j) && HP(i, j - 1)) return true;
@@ -250,7 +255,7 @@ namespace AsfaltSehir
         }
         public static bool VRem(int i, int j)
         {
-            if (RailV(i, j)) return true;
+            if (RailV(i, j) || SiteV(i, j)) return true;
             if (VOut(i, j) || VW(i, j) || VBr(i, j) || ProtV(i, j) || RbSegV(i, j) || (AVS.Contains((false, i, j)) && !PEDV.Contains((i, j)) && !remV.Contains((i, j)))) return false;
             if (PEDV.Contains((i, j))) return true;
             if (HP(i, j) && HP(i - 1, j)) return true;
@@ -261,10 +266,10 @@ namespace AsfaltSehir
         public static bool RemOnlyV(int i, int j) => remV.Contains((i, j)) && VRem(i, j) && !RailV(i, j) && !PEDV.Contains((i, j)) && !(HP(i, j) && HP(i - 1, j));
         public static bool HClosed(int i, int j) => HOut(i, j) || HW(i, j) || HRem(i, j);
         public static bool VClosed(int i, int j) => VOut(i, j) || VW(i, j) || VRem(i, j);
-        public static bool MewsH(int i, int j) => remH.Contains((i, j)) && (AVS.Contains((true, i, j)) || Hash(i * 17 + 3, j * 23 - 5) > .15);
-        public static bool MewsV(int i, int j) => remV.Contains((i, j)) && (AVS.Contains((false, i, j)) || Hash(i * 19 + 9, j * 13 + 7) > .15);
+        public static bool MewsH(int i, int j) => !SiteH(i, j) && remH.Contains((i, j)) && (AVS.Contains((true, i, j)) || Hash(i * 17 + 3, j * 23 - 5) > .15);
+        public static bool MewsV(int i, int j) => !SiteV(i, j) && remV.Contains((i, j)) && (AVS.Contains((false, i, j)) || Hash(i * 19 + 9, j * 13 + 7) > .15);
         public static bool ParkNode(int I, int J) => HP(I - 1, J - 1) && HP(I, J - 1) && HP(I - 1, J) && HP(I, J) && HRem(I - 1, J) && HRem(I, J) && VRem(I, J - 1) && VRem(I, J);
-        public static bool DeadNode(int I, int J) => !PEDN.Contains((I, J)) && !AVN.ContainsKey((I, J)) && !AVS.Contains((true, I, J)) && !AVS.Contains((true, I - 1, J))
+        public static bool DeadNode(int I, int J) => SiteNode(I, J) || !PEDN.Contains((I, J)) && !AVN.ContainsKey((I, J)) && !AVS.Contains((true, I, J)) && !AVS.Contains((true, I - 1, J))
             && !AVS.Contains((false, I, J)) && !AVS.Contains((false, I, J - 1)) && !ParkNode(I, J) && HRem(I - 1, J) && HRem(I, J) && VRem(I, J - 1) && VRem(I, J);
         public static bool RailNode(int I, int J) => RailD(I * B, J * B) < RW + 8 && HRem(I - 1, J) && HRem(I, J) && VRem(I, J - 1) && VRem(I, J);
         public static bool HWP(int i, int j) => !HOut(i, j) && HW(i, j);

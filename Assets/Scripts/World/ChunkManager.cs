@@ -288,6 +288,7 @@ namespace AsfaltSehir
             }
             if (info.lm != null && System.Text.RegularExpressions.Regex.IsMatch(info.lm, "^[crgv]park$")) lamps.Clear();
             if (Net.CAMB.Contains((i, j))) { var cm = Net.CAM; lamps.RemoveAll(p => p.x > cm.xMin - 2 && p.x < cm.xMax + 2 && p.z > cm.yMin - 2 && p.z < cm.yMax + 2); }
+            var site = SiteAt(i, j); if (site != null) lamps.RemoveAll(p => SiteIn(site, p.x, p.z, RW + SW));   // stad: yalnız çevre kaldırımında
             Lamps(x, lamps);
             if ((info.kind == BlockKind.Normal || info.kind == BlockKind.Park || info.kind == BlockKind.Home) && !InCommon(i, j))
                 SidewalkDetail(x);   // Unity'ye özel: bordür, hissedilir zemin, sokak eşyası (ChunkManager.Street.cs); Rng tüketmez
@@ -295,7 +296,8 @@ namespace AsfaltSehir
             Streets(x);
             WaterlooTerminal(x);   // Unity'ye özel: Waterloo tren holü ve Victory Arch (ChunkManager.Waterloo.cs)
 
-            if (info.kind == BlockKind.Landmark)
+            if (site != null) StadiumBuild(x, site);   // gerçek ölçülü futbol stadı (ChunkManager.StadiumBuild.cs)
+            else if (info.kind == BlockKind.Landmark)
             {
                 bool stone = StoneLm(info.lm);
                 x.S.Box(ax, .245f, az, ax + A, .295f, az + A, stone ? cStone : cGrass);
@@ -303,7 +305,7 @@ namespace AsfaltSehir
                 if (bigPark) x.S.Box(x0, .255f, z0, x0 + w, .305f, z0 + w, cGrass);
                 // yapının kendisi: Landmarks.cs (pişirilmiş, sabit); "x" ile başlayanlar Unity'ye özel ek yapılar
                 if (info.lm[0] == 'x') BuildExtra(x, info.lm);
-                else { StadiumBuild(x, info.lm); Monument(x, info.lm); }   // Unity'ye özel stadyum gövdeleri (ChunkManager.StadiumBuild.cs)
+                else Monument(x, info.lm);
             }
             else if (info.kind == BlockKind.Ave || info.kind == BlockKind.Rb) { if (InCommon(i, j)) { ch.park = true; CommonBlock(x, info); } }
             else if (info.kind == BlockKind.Home) Home(x);
@@ -751,7 +753,8 @@ namespace AsfaltSehir
         static void Streets(Ctx x)
         {
             int i = x.i, j = x.j;
-            if (Net.HRem(i, j))
+            if (Net.SiteH(i, j)) x.S.Box(i * B + RW, 0, j * B - RW, (i + 1) * B - RW, .25f, j * B + RW, cWalk);   // stad alanının içi: düz zemin
+            else if (Net.HRem(i, j))
             {
                 if (Net.RailAH(i, j)) RailGround(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true);
                 else if (Net.RailH(i, j)) { BoxC(x.S, (i + .5f) * B, .125f, j * B, B - 2 * RW, .25f, 2 * RW, cWalk); EndBollards(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true, NodeOpen(i, j), NodeOpen(i + 1, j)); }
@@ -759,7 +762,8 @@ namespace AsfaltSehir
                 else if (Net.MewsH(i, j)) Mews(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true, (i, j), (i, j - 1));
                 else Plaza(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true, HP(i, j) && HP(i, j - 1), PKP(i, j) && PKP(i, j - 1));
             }
-            if (Net.VRem(i, j))
+            if (Net.SiteV(i, j)) x.S.Box(i * B - RW, 0, j * B + RW, i * B + RW, .25f, (j + 1) * B - RW, cWalk);
+            else if (Net.VRem(i, j))
             {
                 if (Net.RailAV(i, j)) RailGround(x, i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, false);
                 else if (Net.RailV(i, j)) { BoxC(x.S, i * B, .125f, (j + .5f) * B, 2 * RW, .25f, B - 2 * RW, cWalk); EndBollards(x, i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, false, NodeOpen(i, j), NodeOpen(i, j + 1)); }
@@ -1010,6 +1014,7 @@ namespace AsfaltSehir
         {
             if (Net.BrY(x, z) > .25f || Net.GY0(x, z) <= 0 || Field(x, z)) return false;
             int i = Mathf.FloorToInt(x / B), j = Mathf.FloorToInt(z / B);
+            var st = SiteAt(i, j); if (st != null && SiteIn(st, x, z, RW)) return Mathf.Abs(x - st.Cx) > PLX || Mathf.Abs(z - st.Cz) > PLZ;   // stad: saha çim, gerisi taş/beton
             if (!InBlock(x, z))
             {   // kapalı sokak parçası / düğüm (Streets ile aynı ayrım)
                 int I = JsRound(x / B), J = JsRound(z / B); float vx = Mathf.Abs(x - I * B), vz = Mathf.Abs(z - J * B);

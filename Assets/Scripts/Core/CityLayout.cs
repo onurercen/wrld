@@ -66,6 +66,7 @@ namespace AsfaltSehir
             for (int i = 18; i <= 19; i++) for (int j = 16; j <= 17; j++) LM[(i, j)] = "gpark";
             for (int i = 7; i <= 8; i++) for (int j = -9; j <= -8; j++) LM[(i, j)] = "vpark";
             LM[(2, 30)] = "picture";
+            foreach (var s in SITES) for (int a = s.i; a < s.i + s.w; a++) for (int b = s.j; b < s.j + s.h; b++) LM[(a, b)] = s.key;
         }
 
         static Vector4[] RSEG; // (ax, az, ex, ez) — RS parçaları, önceden hesaplı
@@ -207,20 +208,51 @@ namespace AsfaltSehir
         public static bool HP(int i, int j) => (i >= -11 && i <= -8 && j >= -3 && j <= 0) || PKP(i, j);
         public static float Irr(int i, int j) => Clamp((Hypot(i + .5f, j + .5f) - 3) / 5, 0, 1);
 
+        // ---------- futbol stadları (Unity'ye özel) ----------
+        /// <summary>Gerçek ölçülü stad alanı: w × h blok, arada sokak yok (Net.HRem/VRem), tek kapalı alan. Yol verisi Tools/stadyum_alani.py ile
+        /// hazırlanır: alan değişirse araç yeniden çalıştırılmalı. Gövde: ChunkManager.StadiumBuild.cs.</summary>
+        public sealed class Site
+        {
+            public readonly string key, name; public readonly int i, j, w, h;
+            public Site(string key, int i, int j, int w, int h, string name) { this.key = key; this.i = i; this.j = j; this.w = w; this.h = h; this.name = name; }
+            public float X0 => i * B; public float Z0 => j * B; public float X1 => (i + w) * B; public float Z1 => (j + h) * B;
+            public float Cx => (i + w / 2f) * B; public float Cz => (j + h / 2f) * B;
+        }
+        public static readonly Site[] SITES = {
+            new Site("wembley", -25, -16, 5, 4, "Wembley Stadium"),
+            new Site("emirates", 5, -14, 4, 3, "Emirates Stadium"),
+            new Site("spurs", 9, -16, 4, 3, "Tottenham Hotspur Stadium"),
+            new Site("olympic", 17, -13, 4, 3, "London Stadium · West Ham"),
+            new Site("stamford", -18, 9, 3, 3, "Stamford Bridge · Chelsea"),
+            new Site("craven", -21, 12, 3, 2, "Craven Cottage · Fulham"),
+            new Site("loftus", -24, -6, 3, 2, "Loftus Road · QPR"),
+            new Site("den", 11, 17, 3, 2, "The Den · Millwall"),
+            new Site("selhurst", -1, 32, 3, 2, "Selhurst Park · Crystal Palace"),
+            new Site("brentford", -28, 4, 3, 2, "Brentford Community Stadium · Brentford"),
+            new Site("valley", 21, 15, 3, 3, "The Valley · Charlton Athletic"),
+            new Site("brisbane", 17, -16, 3, 2, "Brisbane Road · Leyton Orient") };
+        static Dictionary<(int, int), Site> siteBlk;
+        /// <summary>Blok bir stad alanındaysa o alan.</summary>
+        public static Site SiteAt(int i, int j)
+        {
+            if (siteBlk == null) { var m = new Dictionary<(int, int), Site>(); foreach (var s in SITES) for (int a = s.i; a < s.i + s.w; a++) for (int b = s.j; b < s.j + s.h; b++) m[(a, b)] = s; siteBlk = m; }
+            return siteBlk.TryGetValue((i, j), out var r) ? r : null;
+        }
+
         // ---------- simge yapılar ----------
         public static readonly Dictionary<(int, int), string> LM = new Dictionary<(int, int), string>();
         static readonly Dictionary<(int, int), string> LMRAW = new Dictionary<(int, int), string> {
-            {(-21,26),"wimbledon"},{(17,16),"cutty"},{(-7,25),"ebrixton"},{(-27,5),"brentford"},{(-4,25),"brixton"},{(0,32),"selhurst"},
+            {(-21,26),"wimbledon"},{(17,16),"cutty"},{(-7,25),"ebrixton"},{(-4,25),"brixton"},
             {(2,35),"nocroydon"},{(-3,5),"parliament"},{(2,3),"stpauls"},{(-2,9),"eye"},{(6,10),"shard"},{(7,10),"lbstation"},
             {(7,-2),"gherkin"},{(-2,2),"trafalgar"},{(-6,2),"palace"},{(-10,13),"battersea"},{(0,14),"strata"},{(7,7),"tower"},
             {(-2,-5),"bttower"},{(-10,1),"alberthall"},{(-9,2),"nhm"},{(-4,5),"abbey"},{(2,9),"globe"},{(19,8),"o2"},
             {(13,9),"cw"},{(14,9),"cw"},{(15,9),"cw"},{(16,9),"cw"},{(13,10),"cw"},{(14,10),"cw"},{(15,10),"cw"},{(16,10),"cw"},
             {(-2,-1),"leicester"},{(-1,-3),"covent"},{(5,6),"monument"},{(1,2),"rcj"},{(0,4),"somerset"},{(1,9),"tate"},
-            {(1,-8),"stpancras"},{(6,1),"walkie"},{(6,-2),"cheese"},{(-12,-1),"kpalace"},{(-7,0),"harrods"},{(3,-15),"emirates"},
-            {(18,-10),"olympic"},{(18,-9),"orbit"},{(-26,6),"kew"},{(-21,13),"craven"},{(-16,10),"stamford"},{(6,-16),"spurs"},
-            {(-22,-6),"loftus"},{(9,15),"den"},{(5,28),"cpark"},{(5,29),"cpark"},{(5,30),"cpark"},{(6,28),"cpark"},{(6,29),"cpark"},
+            {(1,-8),"stpancras"},{(6,1),"walkie"},{(6,-2),"cheese"},{(-12,-1),"kpalace"},{(-7,0),"harrods"},
+            {(18,-9),"orbit"},{(-26,6),"kew"},
+            {(5,28),"cpark"},{(5,29),"cpark"},{(5,30),"cpark"},{(6,28),"cpark"},{(6,29),"cpark"},
             {(6,30),"cpark"},{(7,28),"cpark"},{(7,29),"cpark"},{(7,30),"cpark"},{(8,28),"cpark"},{(8,29),"cpark"},{(8,30),"cpark"},
-            {(-2,-13),"camden"},{(-1,-13),"camden"},{(0,-6),"bmuseum"},{(6,-1),"lloyds"},{(-21,-16),"wembley"},{(-5,-8),"regpark"},
+            {(-2,-13),"camden"},{(-1,-13),"camden"},{(0,-6),"bmuseum"},{(6,-1),"lloyds"},{(-5,-8),"regpark"},
             {(-4,-8),"regpark"},{(-3,-9),"zoo"},{(-10,-8),"lords"},{(-11,-9),"abbeyrd"},{(-15,-5),"portobello"},{(-16,-8),"trellick"},
             {(-20,-10),"kensal"},{(-17,-15),"neasden"},{(2,-16),"allypally"},{(0,-8),"blib"},{(2,-9),"granary"},{(5,-4),"boxpark"},
             {(8,-4),"bricklane"},{(17,-10),"aquatics"},{(15,-9),"marsh"},{(16,-9),"marsh"} };

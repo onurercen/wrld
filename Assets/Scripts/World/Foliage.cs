@@ -131,7 +131,7 @@ namespace AsfaltSehir
             for (int k = 0; k < h.Length; k++) if (h[k] < 0 || h[k] > 6 || !Green(col[k])) h[k] = -9; else L.any = true;
             if (L.any) { L.h = h; L.c = col; } return L;
         }
-        static bool Green(Color32 c) => c.g > c.r * 1.15f && c.g > c.b * 1.25f && c.g > 90 && c.g < 190;
+        static bool Green(Color32 c) => c.g > c.r * 1.15f && c.g > c.b * 1.25f && c.g > 90 && c.g < 190 && c.g < c.r * 2.1f;   // daha doygun yeşil: biçilmiş futbol sahası
 
         static Mesh Tile(Lawn L, float x0, float z0, int id)
         {

@@ -19,10 +19,8 @@ namespace AsfaltSehir
             new Extra { key = "xhoover",     name = "Hoover Building",             i = -26, j = -12 },
             new Extra { key = "xwindmill",   name = "Wimbledon Windmill",          i = -24, j = 33 },
             new Extra { key = "xwatertower", name = "Shooters Hill Water Tower",   i = 22, j = 28 },
-            new Extra { key = "xvalley",     name = "The Valley · Charlton Athletic", i = 23, j = 16 },   // ChunkManager.Stadiums.cs
             // Selhurst Park'ın (0,32) Whitehorse Lane tarafında; yalnız stada komşu bloklara konur (alt), uzağa taşınmaz
             new Extra { key = "xsainsburys", name = "Sainsbury's Selhurst", i = 0, j = 31, alt = new[] { (1, 32), (-1, 32), (0, 33), (1, 31), (-1, 31) } },
-            new Extra { key = "xbrisbane",   name = "Brisbane Road · Leyton Orient",  i = 18, j = -13 },
             // ikinci tur (ChunkManager.Extra2.cs): boş bloklara, gerçekteki yerlerine yakın
             new Extra { key = "xbarbican", name = "Barbican", i = 2, j = -1, alt = STAY },
             new Extra { key = "xiwm", name = "Imperial War Museum", i = -2, j = 10, alt = STAY },
@@ -191,7 +189,7 @@ namespace AsfaltSehir
                     return true;
                 }
             }
-            return KingsCross(x, key) || StadiumExtra(x, key) || SainsburysExtra(x, key) || CampusExtra(x, key) || ImperialExtra(x, key) || LandmarksExtra(x, key);
+            return KingsCross(x, key) || SainsburysExtra(x, key) || CampusExtra(x, key) || ImperialExtra(x, key) || LandmarksExtra(x, key);
         }
     }
 

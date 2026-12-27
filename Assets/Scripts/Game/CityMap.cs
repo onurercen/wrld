@@ -194,6 +194,12 @@ namespace AsfaltSehir
                     else if (Net.DeadNode(i, j)) { g.Fill = bc; R(i * B - RW, j * B - RW, i * B + RW, j * B + RW); }
                 }
 
+            foreach (var st in SITES)   // stad alanı ve sahası
+            {
+                if (st.X1 < cx - hw || st.X0 > cx + hw || st.Z1 < cz - hh || st.Z0 > cz + hh) continue;
+                g.Fill = H("#4a4638"); R(st.X0 + RW, st.Z0 + RW, st.X1 - RW, st.Z1 - RW); g.Fill = green; R(st.Cx - 52.5f, st.Cz - 34, st.Cx + 52.5f, st.Cz + 34);
+            }
+
             // Thames, rıhtımlar, köprüler, Regent's Canal
             g.Round = true; g.Stroke = WC; g.LineWidth = 2 * HWR * s;
             StrokePoly(RS, HWR);

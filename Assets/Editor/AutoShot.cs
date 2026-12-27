@@ -1256,23 +1256,6 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Object.FindAnyObjectByType<CityMap>().CloseMap());
                 return;
             }
-            if (scen == "stadlar")
-            {
-                foreach (var key in new[] { "xvalley", "xbrisbane" })
-                {
-                    var E = System.Array.Find(ChunkManager.EXTRAS, q => q.key == key); float cx = E.i * City.B + City.B / 2, cz = E.j * City.B + City.B / 2;
-                    Do(() =>
-                    {
-                        Teleport(cx - 40, cz + 34, 0, .3f, 8);
-                        Log($"{E.name}: blok {E.i},{E.j} LM={(City.LM.TryGetValue((E.i, E.j), out var v) ? v : "-")}");
-                    }, 3);
-                    Do(() => FreeCam(cx - 52, 34, cz + 46, cx, 4, cz), 1.5f); Shot(key + "_1");
-                    Do(() => FreeCam(cx + 50, 26, cz - 44, cx, 6, cz), 1); Shot(key + "_2");
-                    Do(() => FreeCam(cx - 6, 16, cz + 4, cx + 16, 9, cz - 4), 1); Shot(key + "_ic");
-                    Do(() => FreeCam(cx - 34, 4, cz + 8, cx, 8, cz), 1); Shot(key + "_giris");
-                }
-                return;
-            }
             if (scen == "waterloo")
             {
                 // Waterloo terminali (ChunkManager.Waterloo.cs): Victory Arch, tren holü, peron, sokak altı
@@ -1432,58 +1415,26 @@ namespace AsfaltSehir.EditorTools
             }
             if (scen == "stadyurur")
             {
-                // gerçek yürüme: dışarıdan tünele, sahaya, tribüne; tünelden yana (yüksek sıralara) geçilemesin
-                foreach (var (k, bi, bj, bowl) in new[] { ("stamford", -16, 10, false), ("wembley", -21, -16, true) })
+                // futbol stadları, gerçek yürüme: kaldırımdan tünele, sahaya, alt tribüne; tünelden yana (sıraların içine) ve dış duvardan geçilemesin. -stad a,b ile süzülür
+                var ar = Environment.GetCommandLineArgs(); int si = Array.IndexOf(ar, "-stad"); Do(() => { }, 2);
+                foreach (var s0 in City.SITES)
                 {
-                    float cx = bi * City.B + City.B / 2, cz = bj * City.B + City.B / 2; string K = k;
-                    // dikdörtgen: güney tüneli (z+); kase: doğu kapısı (x+)
-                    Vector2 outP = bowl ? new Vector2(cx + 25, cz + .7f) : new Vector2(cx + .7f, cz + 24), inP = bowl ? new Vector2(cx + 16, cz) : new Vector2(cx, cz + 15),
-                        side = bowl ? new Vector2(cx + 16, cz + 4) : new Vector2(cx + 4, cz + 15), stand = new Vector2(cx + 4, cz - 13.5f);   // x=0 kasede kuzey tüneline denk gelir
-                    Do(() => { Teleport(outP.x, outP.y, 0, .35f, 7); ap = ap ?? Pl.gameObject.AddComponent<Autopilot>(); ap.reach = .5f; }, 2);
-                    Do(() => ap.pts.Enqueue(() => inP));
-                    Until(K + " tünele", () => ap.Done, 12);
-                    Do(() => Log($"{K}: tünelde ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}"));
-                    Do(() => { FreeCam(Pl.x + 3, Pl.y + 2.5f, Pl.z + (bowl ? 0 : 4), Pl.x - (bowl ? 6 : 0), Pl.y + 1, Pl.z - (bowl ? 0 : 6)); }, .5f); Shot(K + "_tunel");
-                    Do(() => { Rig.enabled = true; ap.pts.Enqueue(() => side); }, 4);
-                    Do(() => { ap.pts.Clear(); Log($"{K}: tünelden yana deneme → ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00} (hedef {side.x - cx:0},{side.y - cz:0}; ulaşmamalı)"); });
-                    Do(() => ap.pts.Enqueue(() => new Vector2(cx, cz)));
-                    Until(K + " sahaya", () => ap.Done, 15);
-                    Do(() => Log($"{K}: sahada ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}"));
-                    Do(() => ap.pts.Enqueue(() => stand));
-                    Until(K + " tribüne", () => ap.Done, 15);
-                    Do(() => Log($"{K}: tribünde ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}{(Pl.y > 1 ? "" : " SORUN: sıralara çıkılmadı")}"), .5f);
-                    Shot(K + "_tribun", .3f);
-                }
-                return;
-            }
-            if (scen == "stadyum")
-            {
-                // içine girilebilir stadyumlar (ChunkManager.StadiumBuild.cs); -stad anahtar1,anahtar2 ile süzülür
-                var list = new List<(string k, int i, int j, bool bowl)> {
-                    ("stamford", -16, 10, false), ("craven", -21, 13, false), ("loftus", -22, -6, false), ("den", 9, 15, false),
-                    ("selhurst", 0, 32, false), ("brentford", -27, 5, false), ("emirates", 3, -15, true), ("olympic", 18, -10, true),
-                    ("spurs", 6, -16, true), ("wembley", -21, -16, true) };
-                foreach (var key in new[] { "xvalley", "xbrisbane" }) { var E = Array.Find(ChunkManager.EXTRAS, q => q.key == key); list.Add((key, E.i, E.j, false)); }
-                var ar = Environment.GetCommandLineArgs(); int si = Array.IndexOf(ar, "-stad");
-                foreach (var st in list)
-                {
-                    if (si >= 0 && si + 1 < ar.Length && !ar[si + 1].Split(',').Contains(st.k)) continue;
-                    var S = st; float cx = S.i * City.B + City.B / 2, cz = S.j * City.B + City.B / 2;
-                    // tribün içi nokta: kuzey tribününün 3. sırası (kase: kuzey yönünde aynı derinlik)
-                    float sx = cx + 4, sz = S.bowl ? cz - (13 + 2.2f) * .86f : cz - 11 - 2.2f;
-                    Do(() => { Teleport(cx + 2, cz + 1, 0, .3f, 8); }, 2.5f);
-                    Do(() =>
-                    {
-                        bool ok = ChunkManager.StadiumFloor(cx + 2, cz + 1, 0, out float g1);
-                        ChunkManager.StadiumFloor(sx, sz, 5, out float g2);
-                        Log($"{S.k}: saha zemini {(ok ? g1.ToString("0.00") : "YOK")}, oyuncu y {Pl.y:0.00}; tribün ({sx - cx:0},{sz - cz:0}) zemini {g2:0.00}");
-                        Pl.x = sx; Pl.z = sz; Pl.y = g2;
-                    }, 1.5f);
-                    Do(() => Log($"{S.k}: tribünde oyuncu y {Pl.y:0.00}"), .1f);
-                    Do(() => FreeCam(cx - 60, 42, cz - 58, cx, 4, cz), 1.2f); Shot(S.k + "_kus");
-                    Do(() => FreeCam(cx - 3, 7, cz - (S.bowl ? 15 : 16), cx + 8, 3, cz + 6), 1); Shot(S.k + "_ic");
-                    Do(() => FreeCam(cx + 1, 1.7f, cz + 1, cx - 14, 6, cz - 10), 1); Shot(S.k + "_saha");
-                    Do(() => FreeCam(cx, 1.7f, cz + (S.bowl ? 21 * .86f + 6 : 26), cx, 2, cz), 1); Shot(S.k + "_giris");
+                    if (si >= 0 && si + 1 < ar.Length && !ar[si + 1].Split(',').Contains(s0.key)) continue;
+                    var S = s0; float cx = S.Cx, cz = S.Cz, zo = S.Z1 - 12, hx = S.w * 32; string K = S.key;
+                    Do(() => { Teleport(cx + .7f, zo, 0, .35f, 7); ap = ap ?? Pl.gameObject.AddComponent<Autopilot>(); ap.reach = .5f; }, 1.5f);
+                    float zin = S.w == 5 ? 90 : S.w == 4 ? 70 : 42;
+                    Do(() => { ap.pts.Enqueue(() => new Vector2(cx, cz + zin)); });
+                    Until(K + " tünele", () => ap.Done, 14);
+                    Do(() => Log($"{K}: tünelde ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}{(ap.Done && Pl.y < .6f ? "" : " SORUN")}"));
+                    Do(() => ap.pts.Enqueue(() => new Vector2(cx + 9, cz + zin)), 2.5f);
+                    Do(() => { ap.pts.Clear(); Log($"{K}: tünelden yana → x {Pl.x - cx:0.0} y {Pl.y:0.00}{(Pl.x - cx > 4.5f ? " SORUN: duvardan geçti" : "")}"); });
+                    Do(() => ap.pts.Enqueue(() => new Vector2(cx, cz + 20))); Until(K + " sahaya", () => ap.Done, 16);
+                    Do(() => Log($"{K}: sahada ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}{(ap.Done && Pl.y > .3f && Pl.y < .6f ? "" : " SORUN")}"));
+                    float zs = S.w == 5 ? 72 : S.w == 4 ? 62 : 41;
+                    Do(() => ap.pts.Enqueue(() => new Vector2(cx - 22, cz + zs))); Until(K + " tribüne", () => ap.Done, 14);
+                    Do(() => Log($"{K}: tribünde ({Pl.x - cx:0.0},{Pl.z - cz:0.0}) y {Pl.y:0.00}{(Pl.y > 1.2f ? "" : " SORUN: sıralara çıkılmadı")}"), .3f);
+                    Do(() => { ap.pts.Clear(); Teleport(cx - 24, zo + 2, 0, .35f, 7); }, 1); Do(() => ap.pts.Enqueue(() => new Vector2(cx - 24, cz)), 5);
+                    Do(() => { ap.pts.Clear(); Log($"{K}: dış duvara yürüme → z {Pl.z - cz:0.0} (duvar dışında kalmalı){(Pl.z - cz < zin + 6 ? " SORUN" : "")}"); });
                 }
                 return;
             }
