@@ -443,7 +443,9 @@ namespace AsfaltSehir
         // her şey zaten görünmezdi; Unity'nin gradyanlı göğünde yalnız yüksek silüetler (≥ FAR_TALL) anlamlı, onlar kalır.
         const float FAR_TALL = 45;
         readonly List<MeshRenderer> farR = new List<MeshRenderer>(); readonly List<Bounds> farB = new List<Bounds>();
-        float farT; public static int FarHidden;
+        float farT; public static int FarHidden; Occlusion.Group occ;
+        /// <summary>Durağan alçak parçalar (Occlusion.cs).</summary>
+        public Occlusion.Group Occ => occ ??= new Occlusion.Group(gameObject, farR.ConvertAll(r => (Renderer)r), false);
         void FarCull()
         {
             var cam = Camera.main; if (!cam) return;

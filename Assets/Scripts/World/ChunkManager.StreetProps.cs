@@ -71,10 +71,15 @@ namespace AsfaltSehir
         /// Kol, en yakın araç yoluna bakar. Gece ışığı (DayNight havuzu) armatürün altından gelir.</summary>
         static void LampPost(Ctx x, Vector3 p, bool heritage)
         {
-            var g = x.pr; Vector2 d = RoadDir(x, p.x, p.z); float hy;
+            Vector2 d = RoadDir(x, p.x, p.z); var F = new Fr(p.x, p.z, -d.y, d.x, -d.x, -d.y);   // v yoldan içeri
+            Share(x, heritage ? "lamba fener" : "lamba led", 0, F, (c, G) => LampGeo(c, new Vector3(G.ox, 0, G.oz), new Vector2(-G.vx, -G.vz), heritage), p.y);
+            if (heritage) x.lamps?.Add(new Vector3(p.x, p.y + 4.35f, p.z)); else x.lamps?.Add(new Vector3(p.x + d.x * 1.3f, p.y + 6.6f, p.z + d.y * 1.3f)); LampExtras(x, F, p.y, heritage);
+        }
+        static void LampGeo(Ctx x, Vector3 p, Vector2 d, bool heritage)
+        {
+            var g = x.pr; float hy;
             if (heritage)
             {
-                hy = 4.35f;
                 g.Tube(p.x, p.y, p.z, .24f, .16f, pBlack, 8); g.Tube(p.x, p.y + .16f, p.z, .17f, .75f, pBlack, 8, .72f);
                 g.Tube(p.x, p.y + .91f, p.z, .14f, .07f, pGold, 8); g.Tube(p.x, p.y + .98f, p.z, .085f, 2.75f, pBlack, 8, .72f);
                 g.Tube(p.x, p.y + 3.72f, p.z, .12f, .06f, pBlack, 8);
@@ -83,7 +88,6 @@ namespace AsfaltSehir
                 x.bulb.Tube(p.x, p.y + 3.8f, p.z, .14f, .52f, cLamp, 6, 1.6f, false);
                 for (int k = 0; k < 6; k++) { float q = k * Mathf.PI / 3; g.OBox(p.x + Mathf.Cos(q) * .195f, p.z + Mathf.Sin(q) * .195f, .025f, .025f, 0, p.y + 3.78f, p.y + 4.34f, pBlack); }
                 g.Tube(p.x, p.y + 4.32f, p.z, .27f, .2f, pBlack, 6, .35f); g.Tube(p.x, p.y + 4.52f, p.z, .05f, .16f, pGold, 6, .3f);
-                x.lamps?.Add(new Vector3(p.x, p.y + hy, p.z));
                 return;
             }
             hy = 6.6f; const float ARM = 1.15f;
@@ -94,7 +98,6 @@ namespace AsfaltSehir
             x.bulb.OBox(ex, ez, .6f, .22f, an, p.y + hy - .1f, p.y + hy - .055f, cLamp);
             // servis kapağı ve direk numarası
             var n2 = new Vector2(d.x, d.y); Panel(g, new Vector3(p.x + d.x * .131f, p.y + .7f, p.z + d.y * .131f), n2, .11f, .42f, pSignBack);
-            x.lamps?.Add(new Vector3(ex, p.y + hy, ez));
         }
 
         /// <summary>(px, pz) kaldırım noktasından en yakın araç yoluna birim yön (blok kenarları ve çapraz caddeler).</summary>
@@ -119,6 +122,7 @@ namespace AsfaltSehir
         /// Yapay zekâ trafiği ışığa uymadığı için sarı yanar (yanıp sönen sarı = "dikkatli geç"); kırmızıda geçen araba görünmez.</summary>
         static void Signal(Ctx x, Fr F, float s, bool head)
         {
+            if (Share(x, "isik" + s + head, 0, F, (c, G) => Signal(c, G, s, head))) return;
             var g = x.pr; F.Cyl(g, 0, 0, .25f, .09f, .12f, pBlack); F.Cyl(g, 0, 0, .37f, .057f, head ? 3.35f : 2.45f, pBlack);
             var n = F.N(true, s);
             if (head)
@@ -142,6 +146,7 @@ namespace AsfaltSehir
         /// <summary>Yaya geçidi direği (Belisha): siyah-beyaz bantlı direk, ışıyan sarı küre.</summary>
         static void Belisha(Ctx x, Fr F)
         {
+            if (Share(x, "belisha", 0, F, Belisha)) return;
             var g = x.pr; F.Cyl(g, 0, 0, .25f, .085f, .1f, pBlack);
             for (int k = 0; k < 6; k++) F.Cyl(g, 0, 0, .35f + k * .38f, .045f, .38f, k % 2 == 0 ? pBlack : pWhite, 6);
             var p = F.P(0, 0); g.Tube(p.x, 2.62f, p.y, .1f, .09f, pAmber, 8, 1.6f); g.Tube(p.x, 2.71f, p.y, .16f, .13f, pAmber, 8); g.Tube(p.x, 2.84f, p.y, .16f, .09f, pAmber, 8, .5f);
@@ -152,6 +157,7 @@ namespace AsfaltSehir
         /// <summary>Direkli yol levhası; u yönünde s tarafına bakar (yaklaşan sürücüye). Levha altı 2,1 m.</summary>
         static void RoadSign(Ctx x, Fr F, float s, RS_ k)
         {
+            if (Share(x, "levha" + s + k, 0, F, (c, G) => RoadSign(c, G, s, k), jit: .09f)) return;
             var g = x.pd; F.Cyl(g, 0, 0, .25f, .035f, 2.75f, pGalv, 6); var n = F.N(true, s); var o = F.P3(s * .045f, 0, 2.62f); Vector3 Z(float d) => Off(o, n, d);
             var red = Hx(0xc01522, .8f); var ink = Hx(0x141414);
             switch (k)
@@ -211,6 +217,7 @@ namespace AsfaltSehir
         /// <summary>Sokak reklam panosu (6-sheet): 1,3 × 2,55 m, içten aydınlık, iki yüzü ayrı afiş. Yayalara bakar (kaldırıma dik).</summary>
         static void AdPanel(Ctx x, Fr F, int seed)
         {
+            if (Share(x, "reklam", (int)(Geo.TH(F.ox, F.oz, 640) * 14), F, (c, G) => AdPanel(c, G, 0))) return;
             var g = x.pr; const float W = 1.02f; F.Box(g, -.1f, .1f, -W / 2, W / 2, .25f, .42f, pBlack); F.Box(g, -.09f, .09f, -W / 2, W / 2, .42f, 2.7f, pBlack);
             foreach (int s in new[] { -1, 1 })
             {
@@ -324,6 +331,13 @@ namespace AsfaltSehir
         // =====================================================================
         static void Bin(Ctx x, Fr F, bool bags)
         {
+            if (!x.cap) { int st = Style(x, 1, 3); Share(x, "cop kutusu" + st + bags, bags ? (int)(Geo.TH(F.ox, F.oz, 661) * 3) : 0, F, (c, G) => { c.style = st; Bin(c, G, bags); }, jit: .05f); return; }
+            if (x.style == 2)
+            {   // çift gözlü çağdaş kutu: genel ve geri dönüşüm
+                foreach (int q in new[] { -1, 1 }) { float u = q * .15f; F.Box(x.pd, u - .145f, u + .145f, -.25f, .25f, .29f, 1.18f, Hx(0x6f7579, .7f)); F.Front(x.pd, u - .1f, u + .1f, -.254f, .95f, 1.08f, pIronD); F.Front(x.pd, u - .1f, u + .1f, -.254f, .72f, .84f, Hx(q < 0 ? 0x2a2c2f : 0x2f7d4a, .8f)); }
+                F.Box(x.pd, -.31f, .31f, -.27f, .27f, 1.18f, 1.25f, Hx(0x4a4f53, .7f)); F.Box(x.pd, -.27f, .27f, -.22f, .22f, .25f, .29f, ChunkManager.pBlack); Txt(x, "RECYCLE", F.P3(.15f, -.258f, .78f), F.N(false, -1), .18f, .04f, Color.white); x.cols.Add(F.Hit(-.31f, .31f, -.27f, .27f, 1.25f)); if (bags) Bags(x, F.At(.66f, .02f), 2); return;
+            }
+            var pBlack = x.style == 1 ? Hx(0x27432f, .6f) : ChunkManager.pBlack;
             var g = x.pd; F.Cyl(g, 0, 0, .25f, .25f, .06f, pBlack, 10); F.Cyl(g, 0, 0, .31f, .27f, .78f, pBlack, 10); F.Cyl(g, 0, 0, .86f, .28f, .05f, pGold, 10);
             for (int k = 0; k < 4; k++) { float a = k * Mathf.PI / 2 + .4f; F.Cyl(g, Mathf.Cos(a) * .24f, Mathf.Sin(a) * .24f, 1.09f, .02f, .2f, pBlack, 4); }
             F.Cyl(g, 0, 0, 1.09f, .23f, .02f, pIronD, 10); F.Cyl(g, 0, 0, 1.28f, .29f, .05f, pBlack, 10); F.Cyl(g, 0, 0, 1.33f, .29f, .1f, pBlack, 10, .4f);
@@ -334,6 +348,7 @@ namespace AsfaltSehir
         /// <summary>Çöp torbaları: büzülmüş, yere yayılmış.</summary>
         static void Bags(Ctx x, Fr F, int n)
         {
+            if (Share(x, "torba" + n, (int)(Geo.TH(F.ox, F.oz, 661) * 4), F, (c, G) => Bags(c, G, n), jit: .12f)) return;
             var g = x.pd;
             for (int k = 0; k < n; k++)
             {
@@ -344,6 +359,13 @@ namespace AsfaltSehir
         }
         static void Bench2(Ctx x, Fr F)
         {
+            if (!x.cap) { int st = Style(x, 0, 3); Share(x, "bank" + st, 0, F, (c, G) => { c.style = st; Bench2(c, G); }, jit: .03f); return; }
+            foreach (int s in new[] { -1, 1 }) AddSpot(x, F, s * .45f, 0, -.085f, F.N(false, -1), s > 0 ? "any" : "old", Act.Sit, 8, 20, .4f); x.cols.Add(F.Hit(-.95f, .95f, -.27f, .22f, x.style == 2 ? .75f : 1.18f));
+            if (x.style == 2)
+            {   // arkalıksız: iki granit ayak, kalın ahşap oturak
+                foreach (float u in new[] { -.72f, .72f }) F.Box(x.pd, u - .11f, u + .11f, -.22f, .17f, .25f, .64f, Hx(0x8b8984)); for (int k = 0; k < 3; k++) F.Box(x.pd, -.95f, .95f, -.25f + k * .155f, -.11f + k * .155f, .64f, .725f, Hx(0x8f7350)); return;
+            }
+            var pBlack = x.style == 1 ? Hx(0x23402f, .7f) : ChunkManager.pBlack; var pWood = x.style == 1 ? Hx(0x5d4431) : ChunkManager.pWood;
             var g = x.pd;   // F.o: bankın ortası; yola bakar
             foreach (float u in new[] { -.82f, 0, .82f })
             {
@@ -352,10 +374,10 @@ namespace AsfaltSehir
             }
             for (int k = 0; k < 4; k++) F.Box(g, -.95f, .95f, -.25f + k * .11f, -.16f + k * .11f, .69f, .725f, pWood);
             for (int k = 0; k < 3; k++) F.Box(g, -.95f, .95f, .12f, .15f, .8f + k * .13f, .9f + k * .13f, pWood);
-            x.cols.Add(F.Hit(-.95f, .95f, -.27f, .22f, 1.18f)); foreach (int s in new[] { -1, 1 }) AddSpot(x, F, s * .45f, 0, -.085f, F.N(false, -1), s > 0 ? "any" : "old", Act.Sit, 8, 20, .4f);
         }
         static void BikeRack(Ctx x, Fr F)
         {
+            if (Share(x, "bisikletlik", (int)(Geo.TH(F.ox, F.oz, 671) * 8), F, BikeRack)) return;
             var g = x.pd;
             for (int q = -1; q <= 1; q++)
             {
@@ -380,28 +402,33 @@ namespace AsfaltSehir
             F.Box(g, -.015f, .015f, -.32f, .3f, .48f, .52f, c); F.Box(g, -.015f, .015f, -.16f, .24f, .9f, .94f, c); F.Box(g, -.015f, .015f, -.18f, -.14f, .5f, 1.06f, c); F.Box(g, -.015f, .015f, .24f, .28f, .5f, 1.12f, c);
             F.Box(g, -.05f, .05f, -.26f, -.05f, 1.05f, 1.1f, pBlack); F.Box(g, -.22f, .22f, .25f, .28f, 1.1f, 1.13f, pBlack);
         }
+        static Vector4 CabDye(Fr F) { float h = Geo.TH(F.ox, F.oz, 937); return Dye(h < .6f ? 0x2f4a3a : h < .82f ? 0x6c7275 : 0x24272a, .85f + .3f * Geo.TH(F.ox, F.oz, 938)); }
         static void Cabinet(Ctx x, Fr F, float h)
-        {   // telekom / elektrik dolabı: iki kapaklı, üstü çıkıntılı; bazen çıkartmalı
-            var g = x.pr; float w = h < .5f ? .8f : 1.25f; F.Box(g, -w / 2 - .04f, w / 2 + .04f, -.2f, .22f, .25f, .33f, pConc); F.Box(g, -w / 2, w / 2, -.17f, .19f, .33f, 1.45f, pGreen); F.Box(g, -w / 2 - .03f, w / 2 + .03f, -.2f, .22f, 1.45f, 1.5f, pGreen);
+        {
+            h = h < .3f ? .2f : h < .5f ? .4f : h < .6f ? .55f : h < .7f ? .65f : .8f; if (Share(x, "dolap" + h, 0, F, (c, G) => Cabinet(c, G, h), tint: CabDye(F))) return;   // telekom / elektrik dolabı: iki kapaklı, üstü çıkıntılı; bazen çıkartmalı
+            var g = x.pr; float w = h < .5f ? .8f : 1.25f; F.Box(g, -w / 2 - .04f, w / 2 + .04f, -.2f, .22f, .25f, .33f, pConc); F.Box(x.pt, -w / 2, w / 2, -.17f, .19f, .33f, 1.45f, Hx(0xffffff, .7f)); F.Box(x.pt, -w / 2 - .03f, w / 2 + .03f, -.2f, .22f, 1.45f, 1.5f, Hx(0xffffff, .7f));
             var n = F.N(false, -1); Panel(g, F.P3(0, -.174f, .88f), n, .015f, 1.04f, pIronD); foreach (int s in new[] { -1, 1 }) { Panel(g, F.P3(s * .07f, -.176f, .95f), n, .03f, .14f, pSteel); Panel(g, F.P3(s * w * .28f, -.175f, .5f), n, w * .3f, .1f, pIronD); }
             if (h > .3f) Panel(g, F.P3(-w * .22f, -.177f, 1.12f), n, .16f, .11f, Hx(h > .6f ? 0xd8cf5a : 0xd7d7d2)); if (h > .7f) Panel(g, F.P3(w * .2f, -.177f, 1.2f), n, .12f, .16f, Hx(0xb8483a));
             x.cols.Add(F.Hit(-w / 2, w / 2, -.2f, .22f, 1.5f));
         }
         static void WheelieBin(Ctx x, Fr F, int col)
         {
+            if (Share(x, "tekerlekli" + col, 0, F, (c, G) => WheelieBin(c, G, col), jit: .1f)) return;
             var g = x.pd; var c = Hx(col, .7f); F.Box(g, -.25f, .25f, -.27f, .27f, .32f, 1.2f, c); F.Box(g, -.28f, .28f, -.31f, .33f, 1.2f, 1.27f, Mul2(c, .85f)); F.Box(g, -.24f, .24f, .3f, .36f, 1.12f, 1.16f, Mul2(c, .8f));
             foreach (int s in new[] { -1, 1 }) F.Box(g, s * .27f - .03f, s * .27f + .03f, .14f, .36f, .25f, .46f, pTyre);
             Panel(g, F.P3(0, -.275f, .8f), F.N(false, -1), .16f, .12f, pWhite); x.cols.Add(F.Hit(-.28f, .28f, -.31f, .36f, 1.27f));
         }
         static void PayMachine(Ctx x, Fr F)
         {
+            if (Share(x, "parkmatik", 0, F, PayMachine)) return;
             var g = x.pd; F.Box(g, -.15f, .15f, -.12f, .12f, .25f, 1.72f, Hx(0x2e3b46, .6f)); F.Box(g, -.17f, .17f, -.15f, .14f, 1.72f, 1.78f, pBlack); var n = F.N(false, 1);
             Panel(g, F.P3(0, .122f, 1.5f), n, .2f, .12f, Hx(0x9fb59a, NIGHTLIT)); Panel(g, F.P3(0, .122f, 1.25f), n, .22f, .2f, pSteel); F.Cyl(g, 0, 0, 1.78f, .03f, .55f, pGalv, 6); Disc(g, F.P3(.035f, 0, 2.25f), F.N(true, 1), .17f, pBlue, 14); Disc(g, F.P3(-.035f, 0, 2.25f), F.N(true, -1), .17f, pBlue, 14);
             foreach (int s in new[] { -1, 1 }) Txt(x, "P", F.P3(s * .042f, 0, 2.25f), F.N(true, s), .2f, .19f, Color.white);
             x.cols.Add(F.Hit(-.17f, .17f, -.15f, .14f, 1.8f));
         }
         static void ABoard(Ctx x, Fr F, int seed)
-        {   // kaldırım karatahtası (A levha)
+        {
+            if (Share(x, "karatahta", (int)(Geo.TH(F.ox, F.oz, 690) * 8), F, (c, G) => ABoard(c, G, 0), jit: .14f)) return;   // kaldırım karatahtası (A levha)
             var g = x.pd; string[] T = { "FRESH COFFEE", "LUNCH 7.95", "SALE TODAY", "HOT PIES", "WALK-INS OK", "2 FOR 1" };
             foreach (int s in new[] { -1, 1 })
             {
@@ -414,18 +441,23 @@ namespace AsfaltSehir
         }
         static void Planter(Ctx x, Fr F)
         {
+            if (Share(x, "saksi", (int)(Geo.TH(F.ox, F.oz, 695) * 5), F, Planter, jit: .04f)) return;
             var g = x.pd; F.Box(g, -.6f, .6f, -.28f, .28f, .25f, .8f, Hx(0x4a4d4c, .8f)); F.Box(g, -.55f, .55f, -.23f, .23f, .8f, .81f, pSoil);
             for (int k = 0; k < 4; k++) { float h = Geo.TH(F.ox + k, F.oz, 695); var p = F.P(-.42f + k * .28f, (h - .5f) * .1f); x.T.Bush(p.x, .98f + h * .06f, p.y, .2f, .2f + h * .1f, h < .5f ? Ct.Hex(0x4d7d3c) : Ct.Hex(0x5b8a45)); }
             x.cols.Add(F.Hit(-.6f, .6f, -.28f, .28f, 1.1f));
         }
         static void PostBox(Ctx x, Fr F)
         {
+            if (Share(x, "posta", 0, F, PostBox)) return;
             var g = x.pd; F.Cyl(g, 0, 0, .25f, .29f, .14f, pBlack, 14); F.Cyl(g, 0, 0, .39f, .26f, 1.16f, pRed, 14); F.Cyl(g, 0, 0, 1.55f, .3f, .08f, pRed, 14); F.Cyl(g, 0, 0, 1.63f, .3f, .12f, pRed, 14, .45f);
             var n = F.N(false, -1); Panel(g, F.P3(0, -.272f, 1.38f), n, .24f, .045f, pIronD); Panel(g, F.P3(0, -.271f, 1.08f), n, .17f, .22f, pWhite); Panel(g, F.P3(0, -.268f, .78f), n, .24f, .5f, Mul2(pRed, .88f)); Txt(x, "POST", F.P3(0, -.278f, 1.47f), n, .2f, .05f, pGold);
             x.cols.Add(F.Hit(-.3f, .3f, -.3f, .3f, 1.75f));
         }
         static void Bollards(Ctx x, Fr F)
         {
+            if (!x.cap) { int st = Style(x, 2, 3); Share(x, "baba" + st, 0, F, (c, G) => { c.style = st; Bollards(c, G); }); return; }
+            if (x.style == 2) { foreach (float u in new[] { -.9f, .9f }) { F.Cyl(x.pd, u, 0, .25f, .07f, .82f, pSteel, 10); F.Cyl(x.pd, u, 0, 1.07f, .07f, .04f, pSteel, 10, .6f); F.Cyl(x.pd, u, 0, .9f, .072f, .05f, ChunkManager.pWhite, 10); x.cols.Add(F.Hit(u - .11f, u + .11f, -.11f, .11f, 1.15f)); } return; }
+            var pWhite = x.style == 1 ? pGold : ChunkManager.pWhite;
             foreach (float u in new[] { -.9f, .9f })
             {
                 F.Cyl(x.pd, u, 0, .25f, .11f, .1f, pBlack, 8); F.Cyl(x.pd, u, 0, .35f, .075f, .66f, pBlack, 8, .85f); F.Cyl(x.pd, u, 0, .86f, .085f, .05f, pWhite, 8); F.Cyl(x.pd, u, 0, 1.01f, .095f, .05f, pBlack, 8); F.Cyl(x.pd, u, 0, 1.06f, .085f, .08f, pBlack, 8, .35f);

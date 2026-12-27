@@ -4,7 +4,7 @@ using static AsfaltSehir.City;
 namespace AsfaltSehir
 {
     /// <summary>
-    /// Tramlink'e binme (Unity'ye özel; Vehicles/Tramlink.cs): peronda kapısı açık tramvay varken E (₺3, otobüs bileti),
+    /// Tramlink'e binme (Unity'ye özel; Vehicles/Tramlink.cs): peronda kapısı açık tramvay varken E (£3, otobüs bileti),
     /// yolculukta kamera tramvayı dışarıdan izler (teleferik gibi), durakta E ile in. Durum: tram.
     /// </summary>
     public partial class PlayerController

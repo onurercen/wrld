@@ -16,7 +16,7 @@ namespace AsfaltSehir
         {
             var a = Environment.GetCommandLineArgs(); int k = Array.IndexOf(a, "-asfaltBuildShot");
             if (k < 0 || k + 1 >= a.Length) return;
-            var b = new GameObject("BuildShot").AddComponent<BuildShot>(); b.dir = a[k + 1]; Directory.CreateDirectory(b.dir);
+            var b = new GameObject("BuildShot").AddComponent<BuildShot>(); b.dir = a[k + 1]; Application.runInBackground = true; Directory.CreateDirectory(b.dir);
         }
         static void Log(string s) => Debug.Log("[AsfaltSehir] " + s);
 
@@ -34,6 +34,12 @@ namespace AsfaltSehir
             float t0 = Time.realtimeSinceStartup; int f0 = Time.frameCount;
             yield return new WaitForSecondsRealtime(3);
             Log($"ÖLÇÜM sokak: {(Time.frameCount - f0) / (Time.realtimeSinceStartup - t0):F0} fps");
+            {   // örtme elemesi: sınırsız kare hızında on karede bir açılıp kapanır, ortanca kare süresi
+                int vs = QualitySettings.vSyncCount, fr = Application.targetFrameRate; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; var v = new[] { new System.Collections.Generic.List<float>(), new System.Collections.Generic.List<float>() }; var ms = new double[2];
+                for (int f = 0; f < 1600; f++) { int o = f / 10 % 2; Occlusion.On = o == 1; yield return null; if (f > 100 && f % 10 >= 4) { v[o].Add(Time.unscaledDeltaTime * 1000); ms[o] += Instancing.Ms; } }
+                v[0].Sort(); v[1].Sort(); Log($"ÖLÇÜM örtme kapalı → açık: kare {v[0][v[0].Count / 2]:F2} → {v[1][v[1].Count / 2]:F2} ms, yerleşim+eleme {ms[0] / v[0].Count:F2} → {ms[1] / v[1].Count:F2} ms, gizli {Occlusion.Off}");
+                Occlusion.On = true; QualitySettings.vSyncCount = vs; Application.targetFrameRate = fr;
+            }
             yield return Shot("build0_sokak");
             var pl = FindAnyObjectByType<PlayerController>();
             pl.x = 8.5f; pl.z = 27; pl.y = Net.GY(8.5f, 27);   // başlangıçtaki taksinin yanı

@@ -103,7 +103,7 @@ namespace AsfaltSehir
             Mission.OnExitCar();
         }
 
-        /// <summary>C: arabanı en yakın sokak kenarına çağır (25 ₺). JS: callCar.</summary>
+        /// <summary>C: arabanı en yakın sokak kenarına çağır (£25). JS: callCar.</summary>
         void CallCar()
         {
             if (Save.sel == null) { Hud.Toast("Önce galeriden bir araba al"); return; }

@@ -429,3 +429,34 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
 
 ### Bisikletliye çarpma (Unity'ye özel, 2026-12-26)
 - `Vehicles/BikeFall.cs`: bisikletli oyuncunun arabasını ve sürdüğü otobüsü itmez (`Car.RunOver`); 1 m/sn'nin üstünde çarpınca düşer, ~7 sn'de kalkıp yoluna döner. Çarpışma, bisikletin çizildiği yere (şerit ortasının 1,05 m sağı, `BikeAt`) göredir. Trafik düşenin arkasında bekler (`Traffic.FallenAhead`). Test: `bisiklet0` / `bisiklet1`.
+
+## Kurallı yerleştirme ve GPU instancing (Unity'ye özel)
+
+**Neden:** eşya zaten kuralla konuyordu ama her blok aynı bankı, ağacı, arabayı yeniden üretip kendi mesh'ine gömüyordu. Artık model bir kez üretilir, blok yalnız yerini tutar.
+
+- `Instancing.cs`: model kitaplığı + blok yerleşimleri (`Chunk.ins`). Blok → 16 m hücre → örnek sırasıyla görüş alanı elemesi, uzaklığa göre ayrıntı düzeyi, kaliteye göre menzil/yoğunluk. Görüş dışındaki eşyanın gölgesi hesaba katılır.
+- `CityInst.cginc`: bütün modeller 32 üçgenlik parçalar halinde tek GPU tamponunda; malzeme başına en çok iki çağrı. **Yeni model eklemek çizim çağrısı eklemez.** `RenderMeshInstanced` denendi, çeşit × geçiş kadar çağrı yüzünden kareyi 3–4 ms uzattı.
+- Unity ek ışık geçişini bu çizimlere uygulamaz: sokak lambası ve oyuncunun farı `CityLight.cginc → CityLamps` ile taban geçişinde toplanır, veriyi `DayNight.ShareLights` yollar. Bu örnekler 29. katmandadır.
+- `ChunkManager.Share.cs`: `Share(x, anahtar, çeşit, çerçeve, üretici)`; model işlevinin başında durur, ilk çağrıda modeli boş çerçevede üretir, sonra yalnız konum ve çarpışma kutusu ekler. Aynalı çerçevenin modeli ayrıdır (yazılar ters dönmesin). Yer rastgelesi (`Geo.TH(F.ox…)`) kullanan ayrıntı `çeşit` ile seçilir.
+- `ChunkManager.Scatter.cs`: ayrıntı modelleri (`Defs`) ve kuralları. Hepsi `Geo.TH`'den türer, `Rng` tüketmez.
+
+**Yerleşim kuralları** (`SidewalkDetail` → `Pick` ağırlıkları): çöp kutusu park/çarşı/durakta; bank park, durak, çarşıda, banliyöde yok; reklam panosu çarşı ve durakta, kavşak ağzında yok (görüş); baba yalnız köşede; hız levhası sokağın girişinde; park ödeme/şarj yalnız cepte; tekerlekli kova konut önünde; motosiklet boş park cebinde; korkuluk ışıklı kavşakta; kum kutusu banliyöde; yaprak ağaç altında ve olukta; ot duvar dibinde ve bordür derzinde; klima, sayaç, boru, çanak yalnız avlu cephesinde.
+
+**Çeşitlilik iki ölçekte:** 3×3 blokluk semt aynı bank/kutu/baba tarzını paylaşır (`Style`), bakımlılık semtten semte yumuşak değişir (`Unkempt`: yaprak, ot, çöp yoğunluğu). Tek tek eşyada dönüş, konum kayması, boy, renk, kir ve yıpranma ayrıdır (`jit`, `Wear`).
+
+**Test:** `yogun0/1` (altı semtte bellek, köşe, çağrı, süre), `ornek0/1` (her ayrıntı türünün en yakın örneği), `insthiz` (parçaları kapatarak süre dökümü).
+
+### Örtme elemesi (Unity'ye özel, 2026-12-27)
+- `Occlusion.cs`: binaların arkasında kalan blok mesh'leri, simge yapı parçaları ve ortak modeller çizilmez. Şehir çalışırken kurulduğu için Unity'nin pişirilmiş occlusion verisi kullanılamaz; kameranın çevresi 2048 açı dilimine bölünür, her dilimde uzaklığa göre en yüksek bina eğimi tutulur (ufuk haritası).
+- Örten kutular `Chunk.solid`: `Arch` → `Solid` (bina gövdesi), kulelerde `TBox`. Çatı, cumba, balkon sayılmaz. **Yeni bina türü içi dolu değilse (geçit, kemer) `Solid` çağırmamalı.**
+- Gölgesi görünen yere düşebilecek mesh `ShadowsOnly` olur. Göz 45 m'den yüksekteyse eleme kapanır. Kamera dışında bir gözle bakılacaksa (Scene penceresi, ikinci kamera) eksik mesh görülür: `Occlusion.On = false`.
+- Burst denendi: editörde hesabı ~0,2 ms'ye indirdi, build'de kütüphane üretilmedi ve Burst'süz `NativeArray` oyunu yavaşlattı. Bu yüzden düz dizi. **Başarım kararı build'de ölçülmeli**, editör yanıltıyor.
+- Test: `ortme0/1` (aynı kare eleme kapalı/açık/kapalı; piksel karşılaştırması), `ortmehiz` (dönüşümlü süre), build'de `-asfaltBuildShot` günlüğündeki "ÖLÇÜM örtme".
+
+### Para birimi: sterlin (Unity'ye özel, 2026-12-27)
+- Bütün tutarlar £; biçim tek yerde: `Mission.Fmt`. Fiyat ve ücretlerin sayısı değişmedi (yukarıdaki bölümlerde geçen ₺ tutarları £ okunur).
+- Kayıt sürümü 2. Sürüm 1'in TL bakiyesi ilk açılışta `Save.TRY_PER_GBP` (66,09) ile bir kez çevrilir; araba, mülk, yükseltme ve kıyafet kalır. Eski dosyanın yedeği `asfalt-v1.json.tl`. Test: `kayit`.
+
+### Geçitlerde LOOK RIGHT / LOOK LEFT (Unity'ye özel, 2026-12-27)
+- `ChunkManager.Marks.cs` → `LookWords`: kaldırımdan inene LOOK RIGHT, orta çizgiyi geçene LOOK LEFT (ekranda trafik soldan akar). Işıklı geçitte noktaların arasında, zebrada şeritlerin kavşak yanında.
+- İki ortak model (`Share`), 125 m'ye kadar çizilir; caddeye, göbeğe ya da suya taşan yazı hiç konmaz. Test: `bakyazi`.

@@ -76,7 +76,7 @@ namespace AsfaltSehir
                     {
                         CylC(x.S, lx, .26f + .3f, lz, 1.1f, .6f, 1.1f, cPlanter, 12);
                         CylC(x.S, lx, .87f, lz, .95f, .04f, .95f, Ct.Hex(0x4a3b2a), 12);
-                        x.T.Tree(lx, .87f, lz, 1.05f, cTrunk, cLeaf);
+                        PutTree(x, lx, .87f, lz, 1.05f, cLeaf);
                         x.cols.Add(Col.Circle(lx, lz, 1.15f, .9f));
                     }
                 }

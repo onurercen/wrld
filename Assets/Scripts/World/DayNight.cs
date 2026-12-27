@@ -42,6 +42,16 @@ namespace AsfaltSehir
 
         Light sun, carLight; Camera cam; PlayerController pl;
         readonly Light[] pool = new Light[8];
+        const float LRANGE = 17; readonly Vector4[] lampP = new Vector4[8];
+        /// <summary>Yanan ışıklar gölgelendiriciye: örneklenen eşya (Instancing) ek ışık geçişi almaz, lambaları taban geçişinde toplar (CityLight.cginc → CityLamps).</summary>
+        void ShareLights()
+        {
+            int n = 0; foreach (var l in pool) if (l.enabled) { var p = l.transform.position; lampP[n++] = new Vector4(p.x, p.y, p.z, 1 / (LRANGE * LRANGE)); }
+            Shader.SetGlobalFloat("_LampN", n); if (n > 0) { Shader.SetGlobalVectorArray("_LampP", lampP); Shader.SetGlobalVector("_LampC", pool[0].color * pool[0].intensity); }
+            if (!carLight.enabled) { Shader.SetGlobalVector("_SpotC", Vector4.zero); return; }
+            var t = carLight.transform; Vector4 q = t.position, d = t.forward, c = carLight.color * carLight.intensity; q.w = 1 / (carLight.range * carLight.range); d.w = Mathf.Cos(carLight.spotAngle * .5f * Mathf.Deg2Rad); c.w = 1;
+            Shader.SetGlobalVector("_SpotP", q); Shader.SetGlobalVector("_SpotD", d); Shader.SetGlobalVector("_SpotC", c);
+        }
         readonly List<(float d, Vector3 p)> near = new List<(float, Vector3)>();
         float poolT;
 
@@ -53,11 +63,11 @@ namespace AsfaltSehir
             for (int k = 0; k < pool.Length; k++)
             {
                 var l = new GameObject("lamba " + k).AddComponent<Light>(); l.transform.SetParent(root, false);
-                l.type = LightType.Point; l.range = 17; l.color = Atmosphere.Lin(Ct.Hex(0xffd49a)); l.shadows = LightShadows.None; l.renderMode = LightRenderMode.ForcePixel; l.enabled = false;
+                l.type = LightType.Point; l.range = LRANGE; l.cullingMask = ~(1 << Instancing.UNLITL); l.color = Atmosphere.Lin(Ct.Hex(0xffd49a)); l.shadows = LightShadows.None; l.renderMode = LightRenderMode.ForcePixel; l.enabled = false;
                 pool[k] = l;
             }
             carLight = new GameObject("Far").AddComponent<Light>(); carLight.transform.SetParent(transform, false);
-            carLight.type = LightType.Spot; carLight.range = 45; carLight.spotAngle = 70; carLight.innerSpotAngle = 35; carLight.color = Atmosphere.Lin(Ct.Hex(0xfff3dd));
+            carLight.type = LightType.Spot; carLight.cullingMask = ~(1 << Instancing.UNLITL); carLight.range = 45; carLight.spotAngle = 70; carLight.innerSpotAngle = 35; carLight.color = Atmosphere.Lin(Ct.Hex(0xfff3dd));
             carLight.shadows = LightShadows.None; carLight.renderMode = LightRenderMode.ForcePixel; carLight.enabled = false;
         }
 
@@ -79,7 +89,7 @@ namespace AsfaltSehir
 
             if (under || !sun || !cam)
             {   // yer altı / ev / sinema: ortamı Metro.ApplyEnv yönetir
-                foreach (var l in pool) l.enabled = false; carLight.enabled = false; if (under && Atmosphere.I) Atmosphere.I.Indoor();
+                foreach (var l in pool) l.enabled = false; carLight.enabled = false; ShareLights(); if (under && Atmosphere.I) Atmosphere.I.Indoor();
                 return;
             }
 
@@ -91,7 +101,7 @@ namespace AsfaltSehir
             if (sk) { sk.SetVector("_SunDir", sunU); sk.SetColor("_SunCol", Atmosphere.SunTint); sk.SetFloat("_Stars", Mathf.Clamp01(-sy * 5)); sk.SetFloat("_Moon", 1); }
 
             Lamps();
-            CarLight();
+            CarLight(); ShareLights();
         }
 
         /// <summary>Kameraya en yakın sokak lambalarına havuzdan nokta ışık (yalnız gece; 0,2 sn'de bir seçilir).</summary>

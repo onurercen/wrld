@@ -28,15 +28,17 @@ namespace AsfaltSehir
             Tree = Mat(Color.white, Foliage.Atlas, "AsfaltSehir/CityTree");   // Unity'ye özel: rüzgâr, yaprak kümeleri, AO, ışık geçirgenliği
             Bulb = Mat(Color.white); DayNight.Register(Bulb, "nlamp");   // gece yanar (JS: M.lamp.emissiveIntensity = gece·1,4)
             Prop = Mat(Color.white, null, "AsfaltSehir/CityProp");   // Unity'ye özel: sokak eşyası, park etmiş arabalar, dükkân önleri (köşe alfası = yüzey türü)
-            Facade = Mat(Color.white, null, "AsfaltSehir/CityFacade"); Rail = Mat(Color.white, null, "AsfaltSehir/CityRail");   // Unity'ye özel: bina cepheleri (FacGeo, ChunkManager.Arch.cs)
-            Letters = new Material(Shader.Find("AsfaltSehir/SignText")) { mainTexture = SignAtlas.Texture };   // blok başına tek yazı mesh'i
+PropI = new Material(Prop); PropI.SetFloat("_InstLamp", 1); TreeI = new Material(Tree); TreeI.SetFloat("_InstLamp", 1);   // Instancing.cs: lamba ışığı taban geçişinde
+                        Facade = Mat(Color.white, null, "AsfaltSehir/CityFacade"); Rail = Mat(Color.white, null, "AsfaltSehir/CityRail");   // Unity'ye özel: bina cepheleri (FacGeo, ChunkManager.Arch.cs)
+            Letters = new Material(Shader.Find("AsfaltSehir/SignText")) { mainTexture = SignAtlas.Texture, enableInstancing = true };   // blok başına tek yazı mesh'i
+            BulbI = new Material(Bulb); DayNight.Register(BulbI, "nlamp"); LettersI = new Material(Letters);
             River = new Material(Shader.Find("AsfaltSehir/CityWater")); // Unity'ye özel: dalgalı, gökyüzünü yansıtan su
             Sky = new Material(Shader.Find("AsfaltSehir/CitySky"));
             // dükkan önü işaretleri (JS: ringM .9 opak, beamM .18 toplamalı)
             ShopRing = new Material(Shader.Find("AsfaltSehir/CityGlow")) { color = new Color(1, 1, 1, .5f) };
         }
 
-        public static Material Sky;
+        public static Material Sky, PropI, TreeI, BulbI, LettersI;
 
         public static Material Mat(Color c, Texture tex = null, string shader = "AsfaltSehir/CityLit")
         {

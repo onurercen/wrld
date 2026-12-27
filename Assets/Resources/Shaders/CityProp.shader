@@ -8,18 +8,24 @@ Shader "AsfaltSehir/CityProp"
     {
         _MainTex ("Doku", 2D) = "white" {}
         _Color ("Renk", Color) = (1,1,1,1)
+        _InstLamp ("Lambayı tabanda hesapla", Float) = 0
+        _Tint ("Örnek boyası", Vector) = (1,1,1,0)
     }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
         LOD 200
         CGPROGRAM
-        #pragma surface surf City fullforwardshadows addshadow finalcolor:Fog noambient novertexlights nofog nolightmap nodynlightmap nodirlightmap noshadowmask
-        #pragma target 3.0
+        #pragma multi_compile_instancing
+        #pragma instancing_options procedural:InstSetup
+        #pragma surface surf City vertex:vert fullforwardshadows addshadow finalcolor:Fog noambient novertexlights nofog nolightmap nodynlightmap nodirlightmap noshadowmask
+        #pragma target 4.5
         #include "CityLight.cginc"
         fixed4 _Color;
-        float _CityNight;   // global (DayNight)
-        struct Input { float4 color : COLOR; float3 worldPos; float3 worldNormal; };
+        #include "CityInst.cginc"   // _Tint: örnek boyası (rgb) ve cila farkı (a)
+        float _InstLamp, _CityNight;   // global (DayNight)
+        struct Input { float4 color : COLOR; float3 worldPos; float3 worldNormal; float dye; };
+        void vert (inout appdata_full v, out Input o) { InstVert(v); UNITY_INITIALIZE_OUTPUT(Input, o); o.dye = v.texcoord3.x; }
         void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
 
         float hash12(float2 p) { float3 p3 = frac(float3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.x + p3.y) * p3.z); }
@@ -31,11 +37,13 @@ Shader "AsfaltSehir/CityProp"
 
         void surf (Input IN, inout CityOut o)
         {
-            float a = IN.color.a; float3 c = IN.color.rgb * _Color.rgb, wp = IN.worldPos;
+            float4 dye = INST_TINT - float4(1, 1, 1, 0); float a = IN.color.a + dye.a * IN.dye; float3 c = IN.color.rgb * _Color.rgb * (1 + dye.rgb * IN.dye), wp = IN.worldPos;
             float3 n = normalize(IN.worldNormal), v = normalize(_WorldSpaceCameraPos - wp);
             float3 op = mul(unity_WorldToObject, float4(wp, 1)).xyz;               // bloklarda dünya ile aynı; giden arabada leke yüzmesin
+            op.xz += frac(dot(dye, float4(127.1, 311.7, 74.7, 269.5))) * 40;                // aynı modelin kopyaları aynı yerinden kirlenmesin
             float2 q = float2(op.x + op.z, op.y);
             float blot = vnoise(q * 1.3) * .6 + vnoise(float2(op.x - op.z, op.y) * 5.1) * .4;
+            float worn = frac(dot(dye, float4(17.3, 41.7, 9.1, 0)));                          // örnek başına yıpranma
             float low = 1 - saturate(wp.y / .9);                                   // yerden sıçrayan kir
             float3 em = 0; float rough = .82, f0 = .04, met = 0; bool tr = false;
             if (a < .05) { em = ToLin(c) * _CityUnl; c *= .25; }
@@ -55,12 +63,15 @@ Shader "AsfaltSehir/CityProp"
             else
             {
                 float gl = saturate((.95 - a) / .6);
-                c *= (.86 + .2 * blot) * lerp(1, float3(.74, .7, .64), low * (.35 + .5 * blot));
+                c *= (.86 + .2 * blot) * lerp(1, float3(.74, .7, .64), low * (.35 + .5 * blot) * (.6 + .8 * worn)); c = lerp(c, dot(c, .333), worn * .14) * (1.05 - .1 * worn);
                 c = lerp(c, dot(c, .333) * float3(1.02, 1, .94) + .02, saturate(n.y) * .16 * blot);   // üst yüzlerde toz
                 rough = lerp(.82, .16, gl) + .35 * low * blot * gl; tr = gl > .5;
             }
             o.Emission = em;
             CityShade(o, wp, n, c, rough, f0, met, tr);
+            #ifdef UNITY_PASS_FORWARDBASE
+            if (_InstLamp > .5) o.Emission += CityLamps(wp, n, o.Albedo, rough, f0, 0);
+            #endif
         }
         ENDCG
     }

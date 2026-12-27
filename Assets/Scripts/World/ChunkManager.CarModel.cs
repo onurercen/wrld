@@ -43,14 +43,15 @@ namespace AsfaltSehir
         {
             CarN++; float Hs(int k) => Geo.TH(cx, cz, 700 + seed * 17 + k); int si = shape >= 0 ? shape : PickShape(Hs(0), District(x.i, x.j)); if (si == TRUCK && shape < 0) si = VAN;   // kamyon cebe sığmaz: yalnız sahnede
             var S = CARS[si]; int firm = S.van && Hs(1) < .75f ? (int)(Hs(12) * FIRM.Length) : -1;
-            var body = S.cab ? Hx(0x111214, PAINT) : firm >= 0 ? Hx(FIRM[firm].bg, PAINT) : S.van ? Hx(0xdcdcda, PAINT) : Hx(CARCOL[(int)(Hs(1) * CARCOL.Length)], PAINT);
-            float dust = .9f + .12f * Hs(2); body = new Color(body.r * dust, body.g * dust, body.b * dust, PAINT + .22f * Hs(3));   // kimi cilalı, kimi tozlu
-            CarGeo(x.pr, x.pr, null, null, x.tx, cx, cz, fx, fz, S, body, firm, Hs, true);
+            // ortak model: tür + firma + plaka çeşidi; renk, cila ve toz örnek başına (_Tint)
+            var body = S.cab ? Hx(0x111214) : firm >= 0 ? Color.white : S.van ? Hx(0xdcdcda) : Hx(CARCOL[(int)(Hs(1) * CARCOL.Length)]); float dust = .9f + .12f * Hs(2); var F = new Fr(cx, cz, fz, -fx, fx, fz);
+            Share(x, "araba" + si + "/" + firm, firm >= 0 ? 0 : (int)(Hs(13) * 4), F, (c, G) => { c.hasLo = true; CarGeo(firm >= 0 ? c.pr : c.pt, c.pr, null, null, c.tx, G.ox, G.oz, 0, 1, S, firm >= 0 ? Hx(FIRM[firm].bg, PAINT) : Hx(0xffffff, PAINT), firm, k => Geo.TH(G.ox + si * 9, firm, 700 + k), true, c.lo); }, 0, 1,
+                new Vector4(body.r * dust, body.g * dust, body.b * dust, .22f * Hs(3)));
             var hit = Col.OBB(cx, cz, S.W + .03f, S.L, Mathf.Atan2(fx, fz), S.box ? 3 : S.H); hit.car = true; x.cols.Add(hit);
         }
 
         /// <summary>Araç gövdesi. gp boyalı yüzeyler, g ayrıntılar (CityProp), hl/tl far ve stop (null: g'ye sönük cam), wheels: tekerlekleri de çiz.</summary>
-        static void CarGeo(Geo gp, Geo g, Geo hl, Geo tl, Geo tx, float cx, float cz, float fx, float fz, CarShape S, Color body, int firm, System.Func<int, float> Hs, bool wheels)
+        static void CarGeo(Geo gp, Geo g, Geo hl, Geo tl, Geo tx, float cx, float cz, float fx, float fz, CarShape S, Color body, int firm, System.Func<int, float> Hs, bool wheels, bool lo = false)
         {
             float rx = fz, rz = -fx;   // sağ
             Vector3 V3(float r, float y, float f) => new Vector3(cx + rx * r + fx * f, y, cz + rz * r + fz * f);
@@ -100,18 +101,18 @@ namespace AsfaltSehir
                 else if (S.sport) Win(a, b, c, d, .3f, .94f, .1f, .86f, pGlass);
                 else if (S.L > 2.3f || S.g0 < -2f) { Win(a, b, c, d, .07f, .27f, .1f, .88f, pGlass); Win(a, b, c, d, .31f, .59f, .08f, .88f, pGlass); Win(a, b, c, d, .62f, .94f, .08f, .88f, pGlass); }
                 else { Win(a, b, c, d, .1f, .49f, .08f, .88f, pGlass); Win(a, b, c, d, .53f, .94f, .08f, .88f, pGlass); }
-                // eşik, kapı derzleri ve kolları
+                if (!lo) {   // eşik, kapı derzleri ve kolları
                 Q(V3(o, .2f, -L + .95f), V3(o, .2f, L - 1f), V3(o, .3f, L - 1f), V3(o, .3f, -L + .95f), pBlack);
                 foreach (float df in S.box ? new[] { .75f, 1.85f } : S.van ? new[] { .55f, 1.45f } : S.sport ? new[] { -.6f, .75f } : new[] { -.75f, .16f, 1f }) Q(V3(o, .32f, df), V3(o, .32f, df + .015f), V3(o, b0 - .1f, df + .015f), V3(o, b0 - .1f, df), pBlack);
                 foreach (float df in S.van || S.sport ? new[] { S.box ? .85f : S.sport ? -.5f : .65f } : new[] { -.66f, .25f }) Q(V3(o + sd * .012f, b0 - .2f, df), V3(o + sd * .012f, b0 - .2f, df + .15f), V3(o + sd * .012f, b0 - .17f, df + .15f), V3(o + sd * .012f, b0 - .17f, df), Mul2(body, .55f));
                 // ayna
                 Vector3 m0 = V3(sd * (W - .08f), b0 + .02f, S.g1 - .42f), m1 = V3(sd * (W + .17f), b0 + .02f, S.g1 - .42f), my = Vector3.up * (S.van ? .26f : .13f), mf = new Vector3(fx, 0, fz) * .1f;
                 g.QuadAuto(sd < 0 ? m0 : m1, sd < 0 ? m1 : m0, (sd < 0 ? m1 : m0) + my, (sd < 0 ? m0 : m1) + my, pGlass); var mc = S.van ? pBlack : body;
-                Q(m0 + mf, m1 + mf, m1 + mf + my, m0 + mf + my, mc); Q(m0 + my, m1 + my, m1 + mf + my, m0 + mf + my, mc); Q(m1, m1 + mf, m1 + mf + my, m1 + my, mc);
+                Q(m0 + mf, m1 + mf, m1 + mf + my, m0 + mf + my, mc); Q(m0 + my, m1 + my, m1 + mf + my, m0 + mf + my, mc); Q(m1, m1 + mf, m1 + mf + my, m1 + my, mc); }
                 foreach (float wf in Axles(S))
                 {
                     var o3 = V3(sd * (W + .002f), .33f, wf); var ex = new Vector3(fx, 0, fz) * -sd; var nn = new Vector3(rx, 0, rz) * sd; const float R = .32f;
-                    g.Fan(o3, ex, Vector3.up, .385f, 12, nn, pTyre, -.35f, Mathf.PI + .7f); if (!wheels) continue;
+                    g.Fan(o3, ex, Vector3.up, .385f, lo ? 6 : 12, nn, pTyre, -.35f, Mathf.PI + .7f); if (!wheels) continue; if (lo) { g.Fan(o3 + nn * .006f - Vector3.up * .01f, ex, Vector3.up, R, 8, nn, pTyre); g.Fan(o3 + nn * .012f - Vector3.up * .01f, ex, Vector3.up, .2f, 7, nn, Hx(0x5a5d60, .7f)); continue; }
                     g.Fan(o3 + nn * .006f - Vector3.up * .01f, ex, Vector3.up, R, 12, nn, pTyre); Rim(g, o3 + nn * .012f - Vector3.up * .01f, ex, nn);
                     for (int k = 0; k < 4; k++)
                     {

@@ -65,7 +65,7 @@ namespace AsfaltSehir
         {
             int i = x.i, j = x.j; float x0 = x.x0, z0 = x.z0, w = x.w, dn = District(i, j);
             var stops = Traffic.StopPts(); var tram = Tramlink.I; bool suburb = Suburb(i, j), masked = ave && (aveKeep != null || aveMask != null);
-            bool post = false, booth = false;
+            bool post = false, booth = false, park = !ave && GetBlockInfo(i, j).park;
             // kenarlar: 0 güney (H(i,j)), 1 kuzey (H(i,j+1)), 2 batı (V(i,j)), 3 doğu (V(i+1,j))
             for (int side = 0; side < 4; side++)
             {
@@ -136,6 +136,8 @@ namespace AsfaltSehir
                 if (!ave && TreeStreet(alongX, I, J)) foreach (float t in new[] { 9.6f, 21f, 33.6f, 39.6f }) if (Free(t, .7f, .9f) && !(bay && Mathf.Abs(t - w / 2 - 2.2f) < 1)) StreetTree(x, F.At(t, .7f));   // yuvaların arasına
                 // eşya yuvaları: köşelerden 6,5 m içeride, 6 m arayla; ortadaki lambanın yanı boş
                 int k = 0; float H() => Geo.TH(F.ox + side * 7.1f, F.oz, 307 + k++);
+                bool Jn(int e, out bool sg2) { int nI = I + (e == 1 && alongX ? 1 : 0), nJ = J + (e == 1 && !alongX ? 1 : 0); bool ok = KindOf(nI, nJ, out _, out _, out _, out _) == NodeKind.Junction; sg2 = ok && Signalled(nI, nJ); return ok; }
+                bool open0 = Jn(0, out bool sg0), open1 = Jn(1, out bool sg1);
                 float vi = shop ? .66f : 2.45f;                    // iri eşya: vitrin varsa bordür yanında, yoksa bina dibinde (yürüyüş çizgisi 1,5 m boş)
                 if (bay && Free(w / 2 + 2.2f, .42f, .3f)) RoadSign(x, F.At(w / 2 + 2.2f, .42f), -dir, RS_.Parking);
                 if (bus) { float ts = dir > 0 ? 7.6f : w - 7.6f; if (Free(ts, .42f, .3f)) RoadSign(x, F.At(ts, .42f), -dir, RS_.Bus); }
@@ -145,24 +147,40 @@ namespace AsfaltSehir
                     if (Mathf.Abs(tt - w / 2) < 1.9f) tt = w / 2 - 1.9f;
                     if (bay && Mathf.Abs(tt - w / 2 - 2.2f) < 1.4f) continue;
                     if (bus && Mathf.Abs(tt - (dir > 0 ? 7.6f : w - 7.6f)) < 1.4f) continue;
-                    if (!post && r < .1f && Free(tt, .7f, .5f)) { post = true; PostBox(x, F.At(tt, .7f)); continue; }
-                    if (!booth && !shop && !suburb && r > .95f && Free(tt, 2.45f, .7f)) { booth = true; PhoneBox(x, F.At(tt, 2.45f)); continue; }
-                    if (r < .23f) { if (Free(tt, .68f, .9f)) Bin(x, F.At(tt, .68f), r2 < .3f && !suburb); }
-                    else if (r < .34f) { if (Free(tt, vi, 1.1f)) Bench2(x, F.At(tt, vi)); }
-                    else if (r < .43f) { if (Free(tt, vi, 1.3f)) BikeRack(x, F.At(tt, vi)); }
-                    else if (r < .5f) { if (Free(tt, .45f, 1.1f)) Bollards(x, F.At(tt, .45f)); }
-                    else if (r < .58f) { if (Free(tt, .42f, .3f)) RoadSign(x, F.At(tt, .42f), -dir, r2 < .5f ? RS_.Limit20 : bay ? RS_.Parking : RS_.NoWait); }
-                    else if (r < .66f) { if (Free(tt, vi - .03f, .9f)) Cabinet(x, F.At(tt, vi - .03f), r2); }
-                    else if (r < .75f) { if (!suburb && dn > .36f && Free(tt, .68f, .6f)) AdPanel(x, F.At(tt, .68f), side); else if (suburb && Free(tt, 2.5f, .9f)) Wheelies(x, F.At(tt, 2.5f), r2); }
-                    else if (r < .83f)
+                    if (!post && r < .1f && !park && Free(tt, .7f, .5f)) { post = true; PostBox(x, F.At(tt, .7f)); continue; }
+                    if (!booth && !shop && !suburb && !park && r > .95f && Free(tt, 2.45f, .7f)) { booth = true; PhoneBox(x, F.At(tt, 2.45f)); continue; }
+                    // bağlam: kavşak ağzı (görüş açık kalsın, köşe korunsun), durak yakını, çarşı, konut, banliyö, park
+                    var at = F.P(tt, 0); float ds = 99; foreach (var s in stops) ds = Mathf.Min(ds, (s - at).magnitude); bool corner = tt < 11 && open0 || tt > w - 11 && open1, stop = ds < 18, entry = dir > 0 ? tt < 14 : tt > w - 14, home = !shop && !suburb && !park;
+                    switch (Pick(r,
+                        shop ? 2.2f : park ? 1.8f : stop ? 2 : home ? .45f : .15f,                                  // 0 çöp kutusu: yaya nerede çoksa
+                        park ? 2.4f : stop ? 1.2f : shop ? .8f : home && dn > .42f ? .25f : 0,                      // 1 bank: park, durak, çarşı
+                        corner || suburb ? 0 : shop ? 1.3f : park ? .9f : dn > .42f ? .5f : .1f,                    // 2 bisiklet demiri
+                        corner ? (shop || dn > .55f ? 1.6f : .3f) : 0,                                              // 3 baba: araba kaldırıma çıkmasın diye köşede
+                        entry ? 2 : bay ? .3f : .5f,                                                                // 4 levha: hız sınırı sokağa girişte
+                        corner || park ? 0 : home ? .7f : .4f,                                                      // 5 telekom dolabı
+                        corner || suburb || park || dn <= .36f ? 0 : shop ? 1.1f : stop ? 1 : .15f,                 // 6 reklam panosu: çarşı ve durak; köşede görüşü kapatmaz
+                        shop || park || corner ? 0 : suburb ? 1.6f : dn < .55f ? 1.3f : .2f,                        // 7 tekerlekli kova: konut önü
+                        shop ? 1.2f : 0,                                                                            // 8 karatahta: dükkân önü
+                        shop && !corner ? .9f : home && dn > .5f ? .7f : 0,                                         // 9 saksı
+                        bay && !corner ? 1 : 0,                                                                     // 10 park ödeme / şarj: yalnız cep başında
+                        shop ? .45f : home ? .35f : 0,                                                              // 11 torba
+                        suburb ? 3.2f : park ? 2 : home ? 1.8f : .9f))                                              // 12 boş
                     {
-                        if (shop) { if (Free(tt, 2.28f, .5f)) ABoard(x, F.At(tt, 2.28f), side); }
-                        else if (Free(tt, 2.5f, .9f)) { if (dn < .5f) Wheelies(x, F.At(tt, 2.5f), r2); else Planter(x, F.At(tt, 2.5f)); }
+                        case 0: if (Free(tt, .68f, .9f)) { Bin(x, F.At(tt, .68f), shop && r2 < .3f); Litter(x, F.At(tt, .68f), shop || stop ? 3 : 1, .5f); } break;
+                        case 1: { float vb = park ? 2.45f : vi; if (Free(tt, vb, 1.1f)) Bench2(x, F.At(tt, vb)); break; }
+                        case 2: if (Free(tt, vi, 1.3f)) BikeRack(x, F.At(tt, vi)); break;
+                        case 3: if (Free(tt, .45f, 1.1f)) Bollards(x, F.At(tt, .45f)); break;
+                        case 4: if (Free(tt, .42f, .3f)) RoadSign(x, F.At(tt, .42f), -dir, entry ? RS_.Limit20 : bay ? RS_.Parking : RS_.NoWait); break;
+                        case 5: if (Free(tt, vi - .03f, .9f)) Cabinet(x, F.At(tt, vi - .03f), r2); break;
+                        case 6: if (Free(tt, .68f, .6f)) AdPanel(x, F.At(tt, .68f), side); break;
+                        case 7: if (Free(tt, 2.5f, .9f)) Wheelies(x, F.At(tt, 2.5f), r2); break;
+                        case 8: if (Free(tt, 2.28f, .5f)) ABoard(x, F.At(tt, 2.28f), side); break;
+                        case 9: { float vp = shop ? .62f : 2.5f; if (Free(tt, vp, .9f)) Planter(x, F.At(tt, vp)); break; }
+                        case 10: if (Free(tt, .62f, .8f)) { if (r2 < .5f) EvCharger(x, F.At(tt, .4f)); else PayMachine(x, F.At(tt, .62f)); } break;
+                        case 11: if (Free(tt, .6f, 1f)) Bags(x, F.At(tt - .4f, .6f), 2 + (int)(r2 * 2.9f)); break;
                     }
-                    else if (r < .89f) { if (Free(tt, .62f, .8f)) { if (bay) { if (r2 < .5f) EvCharger(x, F.At(tt, .4f)); else PayMachine(x, F.At(tt, .62f)); } else Planter(x, F.At(tt, .62f)); } }
-                    else if (r < .93f && !suburb && Free(tt, .6f, 1f)) Bags(x, F.At(tt - .4f, .6f), 2 + (int)(r2 * 2.9f));
                 }
-                Stories(x, F, w, suburb, shop, Free);
+                Stories(x, F, w, suburb, shop, Free); KerbScatter(x, F, w, suburb, shop, bay, park, open0, open1, sg0, sg1, dn, Free);
                 // kaldırım kapakları (telekom, su vanası, çöp kovası izi değil): yüzeye gömülü
                 for (int q = 0; q < 3; q++)
                 {
@@ -173,6 +191,8 @@ namespace AsfaltSehir
                 }
             }
         }
+        /// <summary>Ağırlıklı seçim: r 0–1.</summary>
+        static int Pick(float r, params float[] w) { float t = 0; foreach (float q in w) t += q; r *= t; for (int k = 0; k < w.Length; k++) if ((r -= w[k]) < 0) return k; return w.Length - 1; }
         /// <summary>Araç caddelerine en kısa uzaklık (yaya caddeleri hariç).</summary>
         static float MinCarSegD(float px, float pz) { float m = 99; foreach (var g in mkAve) if (!g.ped) m = Mathf.Min(m, Net.SegDist(px, pz, g)); return m; }
 
@@ -181,6 +201,7 @@ namespace AsfaltSehir
         /// <summary>Kırmızı telefon kulübesi: çerçeve, cam paneller, krem başlık bandı, kubbeli tavan. F.o ortası.</summary>
         static void PhoneBox(Ctx x, Fr F)
         {
+            if (Share(x, "telefon", 0, F, PhoneBox)) return;
             var g = x.pr; const float R = .47f; F.Box(g, -R, R, -R, R, .25f, .5f, pRed); F.Box(g, -R + .05f, R - .05f, -R + .05f, R - .05f, .5f, 2.2f, Hx(0x4a585c, GLASS));
             foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) F.Box(g, a * (R - .05f) - .05f, a * (R - .05f) + .05f, b * (R - .05f) - .05f, b * (R - .05f) + .05f, .5f, 2.2f, pRed);
             for (int q = 0; q < 6; q++) { float y = .78f + q * .26f; F.Box(g, -R + .02f, R - .02f, -R + .02f, R - .02f, y, y + .03f, pRed); }

@@ -76,14 +76,14 @@ namespace AsfaltSehir
             for (int k = 0; k < C.films.Length; k++)
             {
                 var F = C.films[k]; float st = Cinema.NextShow(k, now); int kk = k;
-                UiKit.Row(p, F.name, $"{F.genre} · {(int)F.min / 60} sa {(int)F.min % 60} dk · seans {Cinema.Hhmm(st)} · Salon {k + 1}", -1, "₺ " + F.price, Save.m >= F.price,
+                UiKit.Row(p, F.name, $"{F.genre} · {(int)F.min / 60} sa {(int)F.min % 60} dk · seans {Cinema.Hhmm(st)} · Salon {k + 1}", -1, Mission.Fmt(F.price), Save.m >= F.price,
                     () => { if (Cinema.Buy(kk)) Hud.CloseMenu(); }, 90);
             }
             UiKit.Gap(p, 4); UiKit.Txt(p, "Büfe", 15, UiKit.Ink);
             foreach (var it in C.snacks)
             {
                 var ii = it;
-                UiKit.Row(p, it.name, Economy.Fx(it.full, it.caf), -1, "₺ " + it.price, Save.m >= it.price,
+                UiKit.Row(p, it.name, Economy.Fx(it.full, it.caf), -1, Mission.Fmt(it.price), Save.m >= it.price,
                     () => { if (Save.m >= ii.price) Economy.Eat(ii.name, ii.price, ii.full, ii.caf); Dirty(); }, 90);
             }
         }

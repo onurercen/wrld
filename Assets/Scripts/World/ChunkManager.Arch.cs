@@ -144,12 +144,15 @@ namespace AsfaltSehir
                 for (int q = 0; q < 4; q++)
                 {
                     var f = b.f[q]; int qq = q; var bb = b;
-                    if (f.kind == 1 && f.len > 2.2f) x.det.Add(t => Facade(t, bb, bb.f[qq], qq)); else Rear(facS, b, f, q);
+                    if (f.kind == 1 && f.len > 2.2f) x.det.Add(t => Facade(t, bb, bb.f[qq], qq)); else Rear(facS, b, f, q); WallScatter(x, b, f, q);
                 }
-                Roof(x, b);
+                Roof(x, b); Solid(x, b, b.Top);
             }
             dFar.g.Clear(); dFar.r.Clear(); foreach (var a in x.det) a(dFar);
         }
+
+        /// <summary>Binanın dolu gövdesi örtme elemesine (Occlusion.cs). Çatı, baca, cumba ve balkon sayılmaz: eksik örtmek görüntüyü bozmaz.</summary>
+        static void Solid(Ctx x, Bld b, float top) => x.solid.Add(new Occlusion.Box { cx = b.cx, cz = -b.cz, c = Mathf.Cos(b.a), s = Mathf.Sin(b.a), hw = b.w / 2, hd = b.d / 2, top = top - .05f });
 
         static void Frames(Bld b, float[] set)
         {

@@ -13,7 +13,7 @@ namespace AsfaltSehir
     /// </summary>
     public static class Save
     {
-        public static float m = 100;               // para
+        public static float m = 100;               // para (£)
         public static int n = 0;                   // yolculuk sayısı
         public static string sel = null;           // seçili (sahip olunan) araba türü
         public static readonly List<string> cars = new List<string>();
@@ -37,7 +37,11 @@ namespace AsfaltSehir
         }
 
         // ---------- kalıcılık ----------
-        const int VER = 1;
+        const int VER = 2;   // 1: para TL, 2: sterlin
+        /// <summary>Eski kaydın TL bakiyesi bir kez bu kurla çevrilir (27.12.2026 piyasa ortası).</summary>
+        public const float TRY_PER_GBP = 66.09f;
+        /// <summary>Bu açılışta çevrilen TL bakiye (yoksa 0; karşılama mesajı için).</summary>
+        public static float FromTL { get; private set; }
         /// <summary>false ise dosyaya dokunulmaz (duman testi).</summary>
         public static readonly bool Testing = Array.IndexOf(Environment.GetCommandLineArgs(), "-asfaltShot") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "-asfaltBuildShot") >= 0;
         public static bool Enabled = !Testing;
@@ -92,7 +96,7 @@ namespace AsfaltSehir
         /// <summary>Oyun başında: varsayılana dön, dosya varsa üstüne uygula (JS: Object.assign(save, s)).</summary>
         public static void Load()
         {
-            Reset(); Loaded = false; last = Json();
+            Reset(); Loaded = false; FromTL = 0; last = Json();
             if (!Enabled) return;
             string p = FilePath;
             if (!File.Exists(p)) { string tmp = p + ".tmp"; if (File.Exists(tmp)) File.Move(tmp, p); else return; }
@@ -101,7 +105,8 @@ namespace AsfaltSehir
                 string txt = File.ReadAllText(p);
                 var d = JsonUtility.FromJson<Data>(txt);
                 if (d == null || float.IsNaN(d.m)) throw new Exception("boş kayıt");
-                Apply(d); Loaded = true; last = Json();
+                bool tl = d.ver < 2; if (tl) { File.Copy(p, p + ".tl", true); FromTL = d.m; d.m = (float)Math.Round(d.m / (double)TRY_PER_GBP, 2); }   // araba, mülk ve yükseltmeler olduğu gibi kalır
+                Apply(d); Loaded = true; last = Json(); if (tl) Persist(true);   // yeni sürümle yazılır: ikinci kez çevrilmez
             }
             catch (Exception e)
             {

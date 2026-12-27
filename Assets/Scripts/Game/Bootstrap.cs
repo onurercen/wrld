@@ -54,6 +54,7 @@ namespace AsfaltSehir
             world.AddComponent<Traffic>();
             world.AddComponent<Tramlink>();   // Unity'ye özel: Wimbledon ↔ Croydon tramvayı
             world.AddComponent<Peds>();
+            world.AddComponent<Instancing>();   // Unity'ye özel: ortak modellerin GPU instancing çizimi
             world.AddComponent<Foliage>();   // Unity'ye özel: dikili çim
             world.AddComponent<Life>();   // Unity'ye özel: yerinde duran şehir halkı, duraklar, bisikletliler, güvercinler
             world.AddComponent<DayNight>();   // gece-gündüz (JS: updateSky)
@@ -80,7 +81,7 @@ namespace AsfaltSehir
             // başlangıçta yakın blokları hemen kur (ilk karede boşluk görünmesin)
             ChunkManager.I.UpdateChunks(pc.x, pc.z, 30);
             // JS: başla düğmesindeki karşılama
-            Hud.Toast(Save.Loaded && Save.n > 0 ? "Tekrar hoş geldin · " + Mission.Fmt(Save.m) : Save.Loaded ? "Kayıt yüklendi · " + Mission.Fmt(Save.m) : "Yanındaki siyah taksiye bin (E)");
+            Hud.Toast(Save.FromTL > 0 ? $"Paran sterline çevrildi · {Save.FromTL:0} TL → {Mission.Fmt(Save.m)}" : Save.Loaded && Save.n > 0 ? "Tekrar hoş geldin · " + Mission.Fmt(Save.m) : Save.Loaded ? "Kayıt yüklendi · " + Mission.Fmt(Save.m) : "Yanındaki siyah taksiye bin (E)");
         }
     }
 }

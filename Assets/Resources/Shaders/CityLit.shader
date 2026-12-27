@@ -16,14 +16,17 @@ Shader "AsfaltSehir/CityLit"
         Tags { "RenderType"="Opaque" }
         LOD 200
         CGPROGRAM
-        #pragma surface surf City fullforwardshadows addshadow finalcolor:Fog noambient novertexlights nofog nolightmap nodynlightmap nodirlightmap noshadowmask
+        #pragma surface surf City vertex:vert fullforwardshadows addshadow finalcolor:Fog noambient novertexlights nofog nolightmap nodynlightmap nodirlightmap noshadowmask
         #pragma multi_compile_instancing
-        #pragma target 3.0
+        #pragma instancing_options procedural:InstSetup
+        #pragma target 4.5
         #include "CityLight.cginc"
+        #include "CityInst.cginc"
         sampler2D _MainTex;
         fixed4 _Color;
         float4 _Emission; float _Rough, _F0, _Metal;
         struct Input { float2 uv_MainTex; float4 color : COLOR; float3 worldPos; float3 worldNormal; };
+        void vert (inout appdata_full v) { InstVert(v); }
         void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
         void surf (Input IN, inout CityOut o)
         {

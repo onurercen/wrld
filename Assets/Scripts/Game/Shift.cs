@@ -162,7 +162,7 @@ namespace AsfaltSehir
         static void Missed()
         {
             string n = Name(target); Earn(-Mathf.Min(40, Save.m)); served = 0;
-            SetTarget((target + 1) % StopCount); Hud.Toast($"{n} durağını kaçırdın · −₺ 40 · Sonraki: {Name(target)}");
+            SetTarget((target + 1) % StopCount); Hud.Toast($"{n} durağını kaçırdın · −£40 · Sonraki: {Name(target)}");
         }
 
         /// <summary>Otobüs çarptı ya da tramvay virajda savruldu.</summary>

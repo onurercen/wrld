@@ -37,7 +37,7 @@ namespace AsfaltSehir
                 if (b.free && r < .5f) { x.S.OHip(b.cx, b.cz, b.w + .7f, b.d + .7f, b.a, top - .05f, ridge, slate); Soffit(.35f, top - .04f); }
                 else if (alongW)
                 {
-                    float k = s / hd; Soffit(e, top - e * k + .01f); Rq(x.S, P(-hw, -hd - e, top - e * k), P(hw, -hd - e, top - e * k), P(hw, 0, ridge), P(-hw, 0, ridge), slate); Rq(x.S, P(-hw, hd + e, top - e * k), P(hw, hd + e, top - e * k), P(hw, 0, ridge), P(-hw, 0, ridge), slate);
+                    float k = s / hd; Solar(x, b, k, top, hd); Soffit(e, top - e * k + .01f); Rq(x.S, P(-hw, -hd - e, top - e * k), P(hw, -hd - e, top - e * k), P(hw, 0, ridge), P(-hw, 0, ridge), slate); Rq(x.S, P(-hw, hd + e, top - e * k), P(hw, hd + e, top - e * k), P(hw, 0, ridge), P(-hw, 0, ridge), slate);
                     for (int q = 2; q < 4; q++) { float u = q == 2 ? -hw : hw; var n = b.f[q].F; fs.Tri(P(u, -hd, top), P(u, hd, top), P(u, 0, ridge), new Vector3(-n.vx, 0, -n.vz), b.wall, b.seed); }
                     // ön alınlık ya da çatı penceresi
                     int fq = b.f[0].kind == 1 ? 0 : b.f[1].kind == 1 ? 1 : -1;
@@ -133,7 +133,7 @@ namespace AsfaltSehir
         }
         static void TBox(Ctx x, Bld b, float u0, float u1, float v0, float v1, float y0, float y1, bool crown)
         {
-            var g = facS; var m = b.P((u0 + u1) / 2, (v0 + v1) / 2); var t = new Bld { cx = m.x, cz = m.y, w = u1 - u0, d = v1 - v0, a = b.a }; Frames(t, null); float sd = b.seed, w = t.w, d = t.d; var c = b.wall; bool ground = y0 < 1;
+            var g = facS; var m = b.P((u0 + u1) / 2, (v0 + v1) / 2); var t = new Bld { cx = m.x, cz = m.y, w = u1 - u0, d = v1 - v0, a = b.a }; Frames(t, null); Solid(x, t, y1); float sd = b.seed, w = t.w, d = t.d; var c = b.wall; bool ground = y0 < 1;
             float yl = ground ? y0 + 5.6f : y0; int fl = Mathf.Max(1, JsRound((y1 - yl) / (b.st == TRES ? 3.05f : 3.7f))); float fh = (y1 - yl) / fl; var lead = Mt(b.frame, FacGeo.METAL);
             for (int q = 0; q < 4; q++)
             {

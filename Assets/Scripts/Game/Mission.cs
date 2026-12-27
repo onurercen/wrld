@@ -8,9 +8,9 @@ namespace AsfaltSehir
     /// <summary>
     /// Araba görevleri. Arabaya binince 1,2 sn sonra 120–300 m ötede sarı işaret belirir; yanında 4 km/h altına yavaşlayınca
     /// yolcu/paket alınır, yeşil işarete götürülür. Arabadan inersen görev iptal. Türler (Unity'ye özel; JS'de yalnız Taxi):
-    /// Taxi  — JS: mission/updateMission; 200–520 m, ücret 40 + 0,35 ₺/m (kuş uçuşu), kalan her saniye +3 ₺.
-    /// Place — simge yapıya yolculuk, 500–2400 m (yol boyunca), 60 + 0,4 ₺/m, kalan saniye +3 ₺.
-    /// Parcel — kurye: süre dolarsa ücret yok; 50 + 0,5 ₺/m, kalan saniye +4 ₺.
+    /// Taxi  — JS: mission/updateMission; 200–520 m, ücret 40 + 0,35 £/m (kuş uçuşu), kalan her saniye +£3.
+    /// Place — simge yapıya yolculuk, 500–2400 m (yol boyunca), 60 + 0,4 £/m, kalan saniye +£3.
+    /// Parcel — kurye: süre dolarsa ücret yok; 50 + 0,5 £/m, kalan saniye +£4.
     /// Vip   — süre yok, konfor var: çarpma, sert fren/viraj, 90 km/h üstü düşürür; bahşiş konfora göre ücretin %100'üne kadar,
     ///         %20'nin altında yolcu iner.
     /// Tok şoför bahşişi (+%25, Economy.full) yolculu görevlerde. Bırakma aşamasında GPS rotası çizilir (Gps.Tick).
@@ -26,7 +26,8 @@ namespace AsfaltSehir
         static GameObject mkP, mkD, parcel; static Transform ringP, ringD; static Person fare, vip;
 
         public static float Fare => kind == Kind.Place ? 60 + dist * .4f : kind == Kind.Parcel ? 50 + dist * .5f : kind == Kind.Vip ? 90 + dist * .6f : 40 + dist * .35f;
-        public static string Fmt(float n) => "₺ " + Mathf.RoundToInt(n).ToString("N0", new System.Globalization.CultureInfo("tr-TR"));
+        /// <summary>Sterlin: £1,234; kuruşlu tutarda £13.33.</summary>
+        public static string Fmt(float n) => (n < 0 ? "−£" : "£") + Mathf.Abs(n).ToString(Mathf.Abs(n - Mathf.Round(n)) < .005f ? "N0" : "N2", System.Globalization.CultureInfo.InvariantCulture);
         /// <summary>Büyük haritadaki işaret yazısı.</summary>
         public static string MapLabel => stage == 1 ? (kind == Kind.Parcel ? "Paket" : kind == Kind.Vip ? "VIP yolcu" : "Yolcu") : kind == Kind.Place ? place : kind == Kind.Parcel ? "Teslimat" : "Varış";
 

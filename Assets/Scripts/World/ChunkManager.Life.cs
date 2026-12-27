@@ -176,11 +176,15 @@ namespace AsfaltSehir
         // =====================================================================
         /// <summary>Bu sokak parçası ağaçlı mı: aynı sokağın iki kaldırımı ve komşu blokları aynı kararı verir.</summary>
         static bool TreeStreet(bool alongX, int I, int J) => Geo.TH(alongX ? J * 64 : I * 64, alongX ? 7 + Mathf.FloorToInt(I / 4f) * 256 : 11 + Mathf.FloorToInt(J / 4f) * 256, 771) < (Suburb(I, J) ? .55f : .42f);
+        static void Grate(Geo g, Fr F)
+        {
+            F.Top(g, -.55f, .55f, -.45f, .45f, .256f, pIronD); F.Top(g, -.49f, .49f, -.39f, .39f, .258f, pSoil);
+            for (int k = 0; k < 5; k++) { F.Top(g, -.49f, -.2f, -.36f + k * .16f, -.29f + k * .16f, .262f, pIron); F.Top(g, .2f, .49f, -.36f + k * .16f, -.29f + k * .16f, .262f, pIron); }
+        }
         static void StreetTree(Ctx x, Fr F)
         {
-            var g = x.pd; F.Top(g, -.55f, .55f, -.45f, .45f, .256f, pIronD); F.Top(g, -.49f, .49f, -.39f, .39f, .258f, pSoil);
-            for (int k = 0; k < 5; k++) { F.Top(g, -.49f, -.2f, -.36f + k * .16f, -.29f + k * .16f, .262f, pIron); F.Top(g, .2f, .49f, -.36f + k * .16f, -.29f + k * .16f, .262f, pIron); }
-            float s = .85f + .3f * Geo.TH(F.ox, F.oz, 772); x.T.StreetTree(F.ox, .25f, F.oz, s, Hx(0x6d6353), Color.Lerp(cLeaf, Ct.Hex(0x6f9a3e), Geo.TH(F.ox, F.oz, 773) * .6f)); x.cols.Add(Col.AABB(F.ox - .2f, F.oz - .2f, F.ox + .2f, F.oz + .2f, 4));
+            Share(x, "agac izgara", 0, F, (c, G) => Grate(c.pd, G));
+            float s = .85f + .3f * Geo.TH(F.ox, F.oz, 772); PutTree(x, F.ox, .25f, F.oz, s, Color.Lerp(cLeaf, Ct.Hex(0x6f9a3e), Geo.TH(F.ox, F.oz, 773) * .6f), true); UnderStreet(x, F, s); x.cols.Add(Col.AABB(F.ox - .2f, F.oz - .2f, F.ox + .2f, F.oz + .2f, 4));
         }
         /// <summary>Çiçek tarhı: toprak zemin, sıralı çiçek öbekleri.</summary>
         static void Bed(Ctx x, float cx, float cz, float a, float w, float d, int col)
@@ -309,6 +313,7 @@ namespace AsfaltSehir
         }
         static void EvCharger(Ctx x, Fr F)
         {
+            if (Share(x, "sarj", 0, F, EvCharger)) return;
             var g = x.pd; F.Box(g, -.12f, .12f, -.1f, .1f, .25f, 1.35f, Hx(0xe9e8e4, .5f)); F.Box(g, -.13f, .13f, -.11f, .11f, 1.35f, 1.4f, Hx(0x2f9a5a, .5f)); Panel(g, F.P3(0, -.104f, 1.2f), F.N(false, -1), .16f, .1f, Hx(0x5fd08a, NIGHTLIT)); F.Box(g, -.02f, .02f, -.14f, -.1f, .5f, 1f, pBlack); Txt(x, "EV", F.P3(0, -.106f, .85f), F.N(false, -1), .14f, .1f, Hx(0x1f6a3a)); x.cols.Add(F.Hit(-.13f, .13f, -.14f, .11f, 1.4f));
         }
 

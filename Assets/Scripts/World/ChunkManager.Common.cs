@@ -89,7 +89,7 @@ namespace AsfaltSehir
                         {
                             float ix = f.x + 3, iz = f.z - 1;
                             x.S.Cyl(ix, .3f, iz, 3.2f, .25f, 2.6f, C("#6f9e4a"), 14);
-                            x.T.Tree(ix - .8f, .5f, iz, 1.1f, cTrunk, cLeaf); x.T.Tree(ix + 1.2f, .5f, iz + .6f, .9f, cTrunk, C("#3f7f33"));
+                            PutTree(x, ix - .8f, .5f, iz, 1.1f, cLeaf); PutTree(x, ix + 1.2f, .5f, iz + .6f, .9f, C("#3f7f33"));
                         }
                         if (f.k == "eagle")
                             for (int k = 0; k < 10; k++) { float a = k * .63f; x.S.Box(f.x + Mathf.Cos(a) * rx * .97f - .15f, .3f, f.z + Mathf.Sin(a) * rz * .97f - .15f, f.x + Mathf.Cos(a) * rx * .97f + .15f, 1.3f, f.z + Mathf.Sin(a) * rz * .97f + .15f, C("#7f8f3a")); }

@@ -396,6 +396,10 @@ namespace AsfaltSehir.EditorTools
                     // eski/eksik alanlı dosya (JS'teki Object.assign gibi varsayılanlar korunur) + bilinmeyen araba
                     System.IO.File.WriteAllText(f, "{\"m\":500,\"cars\":[\"yok_boyle\",\"kaplan\"],\"sel\":\"yok_boyle\"}");
                     Save.Load(); Chk("eksik alanlı dosya", Save.Loaded && Save.m == 500 && Save.n == 0 && Save.cars.Count == 1 && Save.sel == null && Save.shirt == 0xffc928 && Save.sens == 1);
+                    // TL döneminin kaydı (ver 1): bakiye kurla çevrilir, varlıklar kalır; ikinci açılışta yeniden çevrilmez
+                    System.IO.File.WriteAllText(f, "{\"ver\":1,\"m\":881,\"n\":5,\"cars\":[\"kaplan\"],\"sel\":\"kaplan\",\"motor\":2,\"props\":[\"studyo\"]}");
+                    for (int k = 0; k < 2; k++) { Save.Load(); Chk($"TL kaydı → sterlin, açılış {k + 1}: {Mission.Fmt(Save.m)}", Mission.Fmt(Save.m) == "£13.33" && Save.n == 5 && Save.sel == "kaplan" && Save.Up.motor == 2 && Save.props.Contains("studyo") && (k == 0 ? Save.FromTL == 881 : Save.FromTL == 0) && System.IO.File.ReadAllText(f + ".tl").Contains("881")); }
+                    Chk("para biçimi", Mission.Fmt(12345) == "£12,345" && Mission.Fmt(3) == "£3" && Mission.Fmt(-40) == "−£40");
                     System.IO.File.WriteAllText(f, "{bozuk json");
                     Save.Load(); Chk("bozuk dosya → varsayılan + yedek", !Save.Loaded && Save.m == 100 && System.IO.File.Exists(f + ".bozuk"));
                     System.IO.File.Delete(f); System.IO.File.WriteAllText(f + ".tmp", "{\"m\":777}");
@@ -476,7 +480,7 @@ namespace AsfaltSehir.EditorTools
                 {
                     var E = Economy.EatInfo(-1, 1, "kafe"); var it = E.m[1]; float m0 = Save.m;
                     Economy.Eat(it.n, it.price, it.full, it.caf);
-                    Log($"kafe {E.n}: {it.n} ₺{m0 - Save.m}, kafein {Economy.caf} sn, koşu çarpanı {Economy.RunMul}, gösterge '{Economy.BuffText()}'");
+                    Log($"kafe {E.n}: {it.n} £{m0 - Save.m}, kafein {Economy.caf} sn, koşu çarpanı {Economy.RunMul}, gösterge '{Economy.BuffText()}'");
                 }, 1);
                 Shot("kafe_yedi");
                 Visit(1, 0, "restoran");
@@ -1591,17 +1595,15 @@ namespace AsfaltSehir.EditorTools
                     Do(() =>
                     {
                         Pl.x = tx; Pl.z = tz; Pl.y = Net.GY(tx, tz); ChunkManager.I.UpdateChunks(tx, tz, 200); var lm = new List<Vector2>();
-                        foreach (var mf in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include))
+                        void One(Vector2 p)
                         {
-                            if (mf.name != "yakin" || !mf.sharedMesh) continue;
-                            foreach (var p in Trunks(mf))
-                            {
-                                int bi = Mathf.FloorToInt(p.x / City.B), bj = Mathf.FloorToInt(p.y / City.B);
-                                if (!ChunkManager.I.Chunks.Any(c => c.i == bi && c.j == bj) || !seen.Add((Mathf.RoundToInt(p.x * 4), Mathf.RoundToInt(p.y * 4)))) continue;
-                                if (!InCol(p.x, p.y, 0)) { miss++; if (miss <= 40) Log($"AGAC çarpışmasız ({p.x:0.0},{p.y:0.0}) blok ({bi},{bj})"); }
-                                if (City.LM.ContainsKey((bi, bj))) lm.Add(p);
-                            }
+                            int bi = Mathf.FloorToInt(p.x / City.B), bj = Mathf.FloorToInt(p.y / City.B);
+                            if (!ChunkManager.I.Chunks.Any(c => c.i == bi && c.j == bj) || !seen.Add((Mathf.RoundToInt(p.x * 4), Mathf.RoundToInt(p.y * 4)))) return;
+                            if (!InCol(p.x, p.y, 0)) { miss++; if (miss <= 40) Log($"AGAC çarpışmasız ({p.x:0.0},{p.y:0.0}) blok ({bi},{bj})"); }
+                            if (City.LM.ContainsKey((bi, bj))) lm.Add(p);
                         }
+                        foreach (var ch in ChunkManager.I.Chunks) foreach (var q in ch.ins.List()) if (q.name.StartsWith("agac park") || q.name.StartsWith("agac kaldirim")) One(new Vector2(q.x, q.z));   // bloklardaki ağaçlar: ortak model
+                        foreach (var mf in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include)) if (mf.name == "yakin" && mf.sharedMesh) foreach (var p in Trunks(mf)) One(p);   // simge yapı ağaçları: mesh
                         if (lm.Count == 0) return;
                         lmN += lm.Count; Pl.enabled = false; GameInput.ForceMove = new Vector2(0, 1); GameInput.ForceSprint = true;
                         foreach (var p in lm) for (int d = 0; d < 4; d++)
@@ -1977,6 +1979,26 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Log($"şerit işaretleri: {ChunkManager.MarkN} blok, ortalama {ChunkManager.MarkTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Mathf.Max(1, ChunkManager.MarkN):F3} ms/blok"));
                 return;
             }
+            if (scen == "bakyazi")
+            {
+                // geçitlerdeki LOOK RIGHT / LOOK LEFT: ışıklı ve zebralı birer dört kollu kavşak; tepeden, kaldırımdan, yolun ortasından
+                foreach (bool sig in new[] { true, false })
+                {
+                    int bi = 0, bj = 0; float best = 1e9f;
+                    for (int i = -12; i <= 12; i++) for (int j = -12; j <= 12; j++)
+                        {
+                            float x0 = i * City.B, z0 = j * City.B, P = City.RW + 1.5f; bool all = City.InMap(i, j) && ChunkManager.Signalled(i, j) == sig && i * i + j * j < best;
+                            foreach (int a in new[] { -1, 1 }) all = all && ChunkManager.PedCross(x0 + a * P, z0 + P, 0, -1) && ChunkManager.PedCross(x0 + P, z0 + a * P, -1, 0);
+                            if (all) { best = i * i + j * j; bi = i; bj = j; }
+                        }
+                    float x = bi * City.B, z = bj * City.B, u = sig ? 9.3f : 6.5f; string n = sig ? "isikli" : "zebra";
+                    Do(() => { Time.timeScale = 1; Teleport(x + 25, z + 12, 0, .3f, 8); FreeCam(x, 24, z + 4, x, 0, z); Log($"{n}: düğüm ({bi},{bj})"); }, 2f); Shot($"bak_{n}_tepe");
+                    Do(() => FreeCam(x + u, 2.2f, z + 9f, x + u, 0, z + 2.5f), .5f); Shot($"bak_{n}_kaldirim");
+                    Do(() => FreeCam(x + u, 2.2f, z + 2.8f, x + u, 0, z - 2.5f), .5f); Shot($"bak_{n}_orta");
+                }
+                Do(() => Rig.enabled = true);
+                return;
+            }
             if (scen == "cephe")
             {
                 // bina cepheleri: 1024 px pencere dokusu (CityAssets.MakeWinTex) + tuğla örgüsü (CityWall); yakın, orta, uzak (karıncalanma)
@@ -2307,6 +2329,81 @@ namespace AsfaltSehir.EditorTools
                     Until("kalkma", () => !K.Down, 9); Do(() => { px = K.x; pz = K.z; GameInput.ForceJump = false; C.x = K.x - Mathf.Sin(K.h) * 30; C.z = K.z - Mathf.Cos(K.h) * 30; }, 2.5f); Do(() => { float m = CityMath.Hypot(K.x - px, K.z - pz); Ck(m > 1.5f, $"hız {VV}: yoluna devam etti, {m:F1} m"); C.v = 0; }, .3f);
                 }
                 Do(() => { GameInput.ForceMove = null; Rig.enabled = true; Log($"BISIKLET SONUC: hata {bad}"); });
+                return;
+            }
+            if (scen == "ortme0" || scen == "ortme1" || scen == "ortmehiz")
+            {
+                // örtme elemesi (Occlusion.cs): ortme0/1 zaman durmuşken aynı kareyi eleme kapalı (a), açık (c), kapalı (b) çeker; bulut kayar, onun dışında c öncekiyle ve sonrakiyle aynı olmalı; ortmehiz dönüşümlü süre
+                int sn = 0; bool hiz = scen == "ortmehiz"; Unity.Profiling.ProfilerRecorder rr = default, rg = default; Unity.Profiling.ProfilerRecorder Rec(Unity.Profiling.ProfilerCategory c, string q) => Unity.Profiling.ProfilerRecorder.StartNew(c, q, 400); void Ready() => Until("gölgelendirici", () => !ShaderUtil.anythingCompiling, 90);
+                foreach (var (n, px, pz, cx, cy, cz, tx, ty, tz, tod) in new (string, float, float, float, float, float, float, float, float, float)[] {
+                    ("sokak", -195, 98, -197.5f, 1.75f, 70, -178, 5.5f, 100, .3f), ("merkez", 8, 27, 3, 1.7f, 32, 22, 3.5f, 52, .3f), ("banliyo", -900, 900, -899, 1.8f, 868, -884, 3, 900, .3f), ("cadde", -205, -170, -203, 1.8f, -178, -193, 4, -150, .3f), ("yuksek", 360, 100, 326.5f, 1.8f, 70, 342, 5, 104, .3f),
+                    ("kus", -120, -60, -122, 60, -88, -105, 5, -56, .3f), ("cati", -195, 98, -195, 24, 98, -100, 10, 160, .45f), ("alcakgunes", -195, 98, -197.5f, 1.75f, 70, -190, 2, 130, .03f), ("gece", -205, -170, -203, 1.8f, -178, -193, 4, -150, .72f), ("nehir", -192, 470, -140, 5, 440, -185, 15, 380, .3f) })
+                {
+                    if (!hiz && sn % 2 != (scen == "ortme1" ? 1 : 0)) { sn++; continue; } sn++; if (hiz && n != "sokak" && n != "merkez" && n != "cadde" && n != "kus") continue;
+                    Do(() => { Time.timeScale = 1; Occlusion.On = true; Teleport(px, pz, 0, .3f, 9); Clock.tod = tod; FreeCam(cx, cy, cz, tx, ty, tz); QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }, 2); Ready(); Do(() => Time.timeScale = 0, .5f);
+                    if (hiz)
+                    {   // on karede bir açılıp kapanır: işlemci hızı dalgalansa da iki hal aynı koşulda ölçülür; geçişten sonraki üç kare sayılmaz
+                        var v = new[] { new List<double>(), new List<double>(), new List<double>(), new List<double>(), new List<double>(), new List<double>() }; int f0 = 0, last = -1, dc0 = 0, dc1 = 0, tr0 = 0, tr1 = 0; double Med(List<double> l) { l.Sort(); return l.Count == 0 ? -1 : l[l.Count / 2]; }
+                        Do(() => { rr = Rec(Unity.Profiling.ProfilerCategory.Render, "Camera.Render"); rg = Rec(Unity.Profiling.ProfilerCategory.Render, "GPU Frame Time"); f0 = Time.frameCount; });
+                        Until("ölçüm", () =>
+                        {
+                            int f = Time.frameCount - f0; if (f == last) return false; last = f; int o = f / 10 % 2; if (f % 10 >= 5) { v[o].Add(rr.LastValue / 1e6); v[2 + o].Add(rg.LastValue / 1e6); v[4 + o].Add(Instancing.Ms); if (o == 0) { dc0 = UnityStats.drawCalls; tr0 = UnityStats.triangles; } else { dc1 = UnityStats.drawCalls; tr1 = UnityStats.triangles; } }
+                            Occlusion.On = (f + 1) / 10 % 2 == 1; return f >= 360;
+                        }, 20);
+                        Do(() => { Log($"ORTME {n} kapalı → açık: çizim {Med(v[0]):F2} → {Med(v[1]):F2}, yerleşim+eleme {Med(v[4]):F2} → {Med(v[5]):F2}, işlemci toplam {Med(v[0]) + Med(v[4]):F2} → {Med(v[1]) + Med(v[5]):F2}, GPU {Med(v[2]):F2} → {Med(v[3]):F2} ms; çağrı {dc0} → {dc1}, üçgen {tr0 / 1000} → {tr1 / 1000} bin ({v[0].Count} kare)"); rr.Dispose(); rg.Dispose(); });
+                    }
+                    else { Do(() => Occlusion.On = false, .4f); Shot($"{n}_a", .1f); Do(() => Occlusion.On = true, .3f); Shot($"{n}_c", .1f); Do(() => Log($"ORTME {n}: gizli {Occlusion.Off}, yalnız gölge {Occlusion.ShadowOnly}, örten {Occlusion.Boxes}"), .1f); Do(() => Occlusion.On = false, .3f); Shot($"{n}_b", .1f); }
+                }
+                Do(() => { Time.timeScale = 1; Occlusion.On = true; }); return;
+            }
+            if (scen == "insthiz")
+            {
+                // örneklemenin hangi parçası ne kadar tutuyor: aynı sokakta parçalar sırayla kapatılır (ikişer tur)
+                Do(() => { Teleport(-195, 98, 0, .3f, 9); Clock.tod = .3f; FreeCam(-197.5f, 1.75f, 70, -178, 5.5f, 100); QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }, 3); Until("gölgelendirici", () => !ShaderUtil.anythingCompiling, 90);
+                bool Tr(string n) => n.StartsWith("agac"); bool Cr(string n) => n.StartsWith("araba"); bool Dt(string n) => n.Contains("~"); int n0 = 0; float t0 = 0;
+                for (int tur = 0; tur < 2; tur++) foreach (var (ad, sk, nosh) in new (string, Func<string, bool>, bool)[] { ("hepsi", null, false), ("hic", n => true, false), ("gölgesiz", null, true), ("ağaçsız", Tr, false), ("arabasız", Cr, false), ("ayrıntısız", Dt, false), ("yalnız ağaç", n => !Tr(n), false), ("yalnız eşya", n => Tr(n) || Cr(n) || Dt(n), false) })
+                {
+                    Do(() => { Instancing.Skip = sk; Instancing.NoSh = nosh; }, .3f); Do(() => { n0 = Time.frameCount; t0 = Time.realtimeSinceStartup; }, 2);
+                    Do(() => Log($"INSTHIZ {tur} {ad}: {(Time.realtimeSinceStartup - t0) * 1000 / (Time.frameCount - n0):F2} ms, {Instancing.Draws} çağrı, çizim {UnityStats.drawCalls}, işlemci {Instancing.Ms:F2} ms"));
+                }
+                return;
+            }
+            if (scen == "ornek0" || scen == "ornek1")
+            {
+                // kurallı ayrıntı katmanı: her türün en yakın örneğine bakan kareler; ASFALT_KARE ile yalnız seçilenler
+                void Ready() { Do(() => { }, .5f); Until("gölgelendirici", () => !ShaderUtil.anythingCompiling, 90); Do(() => { }, .4f); }
+                int sn = 0; foreach (var (key, dist, up, bx, bz) in new (string, float, float, float, float)[] { ("korkuluk", 4, 1.6f, 8, 27), ("kumkutusu", 3, 1.5f, -900, 900), ("motosiklet", 5, 1.6f, 8, 27), ("kirabisiklet", 4, 1.5f, 8, 27), ("emlak", 7, 1.8f, -195, 98), ("bayrak", 10, 1.8f, 8, 27), ("klima", 9, 6, -195, 98),
+                    ("sepet", 6, 1.8f, 200, 250), ("flama", 9, 1.8f, -195, 98), ("kircicegi", 3, 1.3f, -290, -470), ("cali", 5, 1.6f, -290, -470), ("yaprak", 2.6f, 1.4f, -195, 98), ("hindiba", 2, 1, -195, 98), ("cop", 2, 1.1f, 8, 27), ("gunespaneli", 10, 16, -195, 98), ("boru", 9, 4, -195, 98) })
+                {
+                    if (sn++ % 2 != (scen == "ornek1" ? 1 : 0)) continue; string only = System.Environment.GetEnvironmentVariable("ASFALT_KARE"); if (!string.IsNullOrEmpty(only) && System.Array.IndexOf(only.Split(','), key) < 0) continue; int id = sn;
+                    Do(() => { Teleport(bx, bz, 0, .3f, 9); Clock.tod = .3f; FreeCam(bx, 12, bz, bx + 5, 0, bz); }, 1.5f);
+                    Do(() =>
+                    {
+                        float best = 1e9f; Matrix4x4 M = default; foreach (var ch in ChunkManager.I.Chunks) foreach (var (n, m) in ch.ins.Mats()) if (n.StartsWith(key + "~")) { float d = CityMath.Hypot(m.m03 - bx, -m.m23 - bz); if (d > 12 && d < best) { best = d; M = m; } }
+                        if (best > 1e8f) { Log($"ORNEK {key}: çevrede yok"); return; } float vx = -M.m02, vz = M.m22, l = CityMath.Hypot(vx, vz); vx /= l; vz /= l; float px = M.m03, py = M.m13, pz = -M.m23;
+                        FreeCam(px - vx * dist * .85f + vz * dist * .5f, py > 2 ? Mathf.Max(up, py * .5f) : up, pz - vz * dist * .85f - vx * dist * .5f, px, py + .2f, pz); Log($"ORNEK {key}: ({px:F1},{py:F1},{pz:F1})");
+                    }); Ready(); Shot($"o{id:00}_{key}", .1f);
+                }
+                Do(() => Log("ORNEK sayılar: " + string.Join(", ", ChunkManager.ScatterN.OrderByDescending(e => e.Value).Select(e => $"{e.Key} {e.Value}")))); return;
+            }
+            if (scen == "yogun0" || scen == "yogun1")
+            {
+                // yerleştirme/instancing turu: altı semtte mesh yükü (tür tür köşe, bellek), çizim çağrısı, kare süresi ve göz hizasından kareler
+                void Ready() { Do(() => { }, 1.2f); Until("gölgelendirici", () => !ShaderUtil.anythingCompiling, 90); Do(() => { }, .4f); }
+                int sn = 0, n0 = 0; float t0 = 0; foreach (var (n, px, pz, cx, cy, cz, tx, ty, tz) in new (string, float, float, float, float, float, float, float, float)[] {
+                    ("sokak", -195, 98, -197.5f, 1.75f, 70, -178, 5.5f, 100), ("merkez", 8, 27, 3, 1.7f, 32, 22, 3.5f, 52), ("banliyo", -900, 900, -899, 1.8f, 868, -884, 3, 900), ("park", -290, -470, -297, 1.8f, -489, -306, 1.5f, -498), ("cadde", -205, -170, -203, 1.8f, -178, -193, 4, -150), ("yuksek", 360, 100, 326.5f, 1.8f, 70, 342, 5, 104) })
+                {
+                    if (sn++ % 2 != (scen == "yogun1" ? 1 : 0)) continue; Do(() => { Teleport(px, pz, 0, .3f, 9); Clock.tod = .3f; FreeCam(cx, cy, cz, tx, ty, tz); QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }, 2); Ready();
+                    Do(() => { n0 = Time.frameCount; t0 = Time.realtimeSinceStartup; }, 3);
+                    Do(() =>
+                    {
+                        float ms = (Time.realtimeSinceStartup - t0) * 1000 / (Time.frameCount - n0); var by = new SortedDictionary<string, long>(); long mem = 0, all = 0;
+                        foreach (var ch in ChunkManager.I.Chunks) foreach (var mf in ch.go.GetComponentsInChildren<MeshFilter>(true)) { var m = mf.sharedMesh; if (!m) continue; string k = mf.transform.parent.name is "agac" ? "agac" : mf.name; by.TryGetValue(k, out long v); by[k] = v + m.vertexCount; all += m.vertexCount; mem += UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(m); }
+                        Log($"YOGUN {n}: {ms:F2} ms, çağrı {UnityStats.drawCalls}, instance {UnityStats.instancedBatchedDrawCalls}, üçgen {UnityStats.triangles / 1000} bin, gölge {UnityStats.shadowCasters}, blok {ChunkManager.I.Chunks.Count()}, köşe {all / 1000} bin, mesh belleği {mem / 1048576} MB, son kurulum {ChunkManager.BuildMs:F1} ms"); var lib = Instancing.Library(); Log($"YOGUN {n} örnekler: {Instancing.Total} yerleşik, {Instancing.Shown} çizilen, {Instancing.Draws} çağrı, {Instancing.Ms:F2} ms; {lib.protos} model, {lib.verts / 1000} bin köşe, {lib.mem / 1048576} MB");
+                        Log($"YOGUN {n} türler: " + string.Join(", ", by.Where(e => e.Value > 20000).OrderByDescending(e => e.Value).Select(e => $"{e.Key} {e.Value / 1000}")));
+                    }); Shot($"n{sn:00}_{n}", .15f);
+                    Do(() => { Clock.tod = .72f; }, .4f); Ready(); Shot($"n{sn:00}_{n}_gece", .15f);
+                }
                 return;
             }
             if (scen == "isikhiz")

@@ -7,6 +7,8 @@ Shader "AsfaltSehir/CityTree"
     Properties
     {
         _Color ("Renk", Color) = (1,1,1,1)
+        _InstLamp ("Lambayı tabanda hesapla", Float) = 0
+        _Tint ("Örnek tonu", Vector) = (1,1,1,0)
         _Wind ("Rüzgâr", Range(0, 2)) = 1
         _MainTex ("Yaprak atlası", 2D) = "white" {}
     }
@@ -19,12 +21,14 @@ Shader "AsfaltSehir/CityTree"
         CGPROGRAM
         #pragma surface surf Tree vertex:vert finalcolor:Fog noambient novertexlights nofog nolightmap nodynlightmap nodirlightmap noshadowmask fullforwardshadows addshadow keepalpha exclude_path:deferred exclude_path:prepass
         #pragma multi_compile_instancing
-        #pragma target 3.0
+        #pragma instancing_options procedural:InstSetup
+        #pragma target 4.5
         #include "CityLight.cginc"
         #include "CityLawn.cginc"
         sampler2D _MainTex; float4 _MainTex_TexelSize; float _GrassFar;
         fixed4 _Color;
-        float _Wind;
+        #include "CityInst.cginc"   // _Tint: örnek boyası (rgb) ve cila farkı (a)
+        float _Wind, _InstLamp;
 
         struct Input { float4 color : COLOR; float2 tuv; float2 luv; float3 worldPos; float3 worldNormal; };
         void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
@@ -39,7 +43,7 @@ Shader "AsfaltSehir/CityTree"
 
         void vert(inout appdata_full v, out Input o)
         {
-            UNITY_INITIALIZE_OUTPUT(Input, o);
+            InstVert(v); UNITY_INITIALIZE_OUTPUT(Input, o);
             float3 wp = mul(unity_ObjectToWorld, v.vertex).xyz;
             float w = v.texcoord.y * _Wind, t = _Time.y;
             float ph = dot(wp.xz, float2(.043, .061));                       // komşu ağaçlar biraz farklı fazda
@@ -90,7 +94,7 @@ Shader "AsfaltSehir/CityTree"
             #ifdef UNITY_PASS_SHADOWCASTER
             return;
             #endif
-            float ao = IN.tuv.x - 2 * bark; fixed3 c = IN.color.rgb * _Color.rgb; float dist = distance(_WorldSpaceCameraPos, p), near = saturate(1 - dist / 110); float3 n = normalize(IN.worldNormal), V = normalize(_WorldSpaceCameraPos - p); float rough = .55, fl = 0;
+            float4 tn = INST_TINT; float ao = IN.tuv.x - 2 * bark; float3 c = IN.color.rgb * _Color.rgb * lerp(tn.a > 0 ? (.86 + .24 * tn.r) * float3(1 + .14 * (tn.g - .5), 1, 1 - .14 * (tn.g - .5)) : tn.rgb, 1, bark);   /* a > 0: yalnız örnek tohumu (ChunkManager.Wear) */ float dist = distance(_WorldSpaceCameraPos, p), near = saturate(1 - dist / 110); float3 n = normalize(IN.worldNormal), V = normalize(_WorldSpaceCameraPos - p); float rough = .55, fl = 0;
             if (bark > .5)
             {   // kabuk: dikey yarıklar, levha levha soyulmuş açık lekeler (Londra çınarı), dipte yosun
                 float2 b = IN.luv; float cr = vnoise3(float3(b.x * 13, b.y * 2.2, 3)), fine = vnoise3(float3(b.x * 40, b.y * 9, 7)), pl = smoothstep(.55, .62, vnoise3(float3(b.x * 3.1, b.y * 1.7, 21)));
@@ -115,6 +119,9 @@ Shader "AsfaltSehir/CityTree"
             }
             half lf = o.Leaf, th = o.Thin, al = o.Alpha; o.N2 = n;
             CityShade(o, p, n, c, rough, .035, 0, false); o.Alpha = al;
+            #ifdef UNITY_PASS_FORWARDBASE
+            if (_InstLamp > .5) o.Emission += CityLamps(p, n, o.Albedo, .7, .02, .3 * lf);
+            #endif
             o.Emission += lf * o.Albedo * _AmbCube[2].rgb * half3(.9, 1.1, .4) * .22 * th;   // taç içinden süzülen gök ışığı
         }
         ENDCG

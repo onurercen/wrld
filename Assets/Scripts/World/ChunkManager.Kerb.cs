@@ -16,7 +16,7 @@ namespace AsfaltSehir
         const float BAY0 = 17, BAY1 = 47, PARKV = 5.95f;
 
         /// <summary>Işıklı kavşak mı (değilse yaya geçidi zebra + Belisha küreleri). Konumdan türer: bloklar arası tutarlı.</summary>
-        static bool Signalled(int I, int J) => !Suburb(I, J) && Geo.TH(I * 64, J * 64, 733) < (District(I, J) > .5f ? .8f : .35f);
+        public static bool Signalled(int I, int J) => !Suburb(I, J) && Geo.TH(I * 64, J * 64, 733) < (District(I, J) > .5f ? .8f : .35f);
 
         /// <summary>Izgara parçasının sg yanında park cebi var mı. Şerit işaretleri, arabalar ve P levhası aynı kararı kullanır.</summary>
         static bool BayOn(bool alongX, int I, int J, int sg)
@@ -91,7 +91,11 @@ namespace AsfaltSehir
                 {
                     float u = s0 + BAY0 + 3 + k * 6, v = c + sg * PARKV, px = alongX ? u : v, pz = alongX ? v : u, h = Geo.TH(px, pz, 751);
                     { var F = new Fr(alongX ? u : c + sg * RW, alongX ? c + sg * RW : u, alongX ? 1 : 0, alongX ? 0 : 1, alongX ? 0 : sg, alongX ? sg : 0); if (BayScene(x, F, k, alongX ? s0 + 32 : v, alongX ? v : s0 + 32, Suburb(x.i, x.j), District(x.i, x.j), dir)) continue; }
-                    if (h > .7f) continue;
+                    if (h > .7f)
+                    {   // boş cep: yoğun semtte bazen motosikletler
+                        if (h < .8f && !Suburb(x.i, x.j) && District(x.i, x.j) > .42f && (Geo.Cuts == null || !Geo.CutPt(px, pz, 3))) Motorbikes(x, new Fr(alongX ? u : c + sg * RW, alongX ? c + sg * RW : u, alongX ? 1 : 0, alongX ? 0 : 1, alongX ? 0 : sg, alongX ? sg : 0));
+                        continue;
+                    }
                     float j1 = (Geo.TH(px, pz, 752) - .5f) * .7f, j2 = (Geo.TH(px, pz, 753) - .5f) * .16f, an = (Geo.TH(px, pz, 754) - .5f) * .05f, f = Geo.TH(px, pz, 755) < .86f ? dir : -dir;
                     float fu = Mathf.Cos(an) * f, fv = Mathf.Sin(an) * f; u += j1; v += j2;
                     ParkedCar(x, alongX ? u : v, alongX ? v : u, alongX ? fu : fv, alongX ? fv : fu, k);
@@ -236,7 +240,8 @@ namespace AsfaltSehir
         /// <summary>Bordür yanındaki eşya yuvası (F.o yuvanın ortası, v ≈ ,66 m). r 0–1 tür seçer; face: levhanın bakacağı u yönü.</summary>
         static void KerbItem(Ctx x, Fr F, float r, float r2, int face, bool suburb, bool bay)
         {
-            if (r < .2f) Bin(x, F, r2 < .35f);
+            if (suburb && r >= .48f && (r < .6f || r >= .84f && !bay)) { if (r2 < .4f) Planter(x, F); return; }   // banliyö caddesi: bisiklet demiri ve bank dizisi yok
+            if (r < .2f) { Bin(x, F, r2 < .35f && !suburb); Litter(x, F, 2, .5f); }
             else if (r < .36f) RoadSign(x, F.At(0, -.25f), face, r2 < .4f ? RS_.Limit20 : bay ? RS_.Parking : r2 < .8f ? RS_.NoWait : RS_.Crossing);
             else if (r < .48f) Bollards(x, F.At(0, -.2f));
             else if (r < .6f) BikeRack(x, F);

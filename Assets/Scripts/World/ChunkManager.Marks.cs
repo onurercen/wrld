@@ -91,8 +91,8 @@ namespace AsfaltSehir
             PrepMarks(i, j);
             var nk = KindOf(i, j, out bool e, out bool w, out bool s, out bool n);
             // ---- parçalar: H(i,j) düğüm (i,j)→(i+1,j), V(i,j) düğüm (i,j)→(i,j+1) ----
-            if (!Net.HClosed(i, j)) Segment(g, true, i * B, j * B, nk, KindOf(i + 1, j, out _, out _, out _, out _), i, j);
-            if (!Net.VClosed(i, j)) Segment(g, false, j * B, i * B, nk, KindOf(i, j + 1, out _, out _, out _, out _), i, j);
+            if (!Net.HClosed(i, j)) Segment(x, true, i * B, j * B, nk, KindOf(i + 1, j, out _, out _, out _, out _), i, j);
+            if (!Net.VClosed(i, j)) Segment(x, false, j * B, i * B, nk, KindOf(i, j + 1, out _, out _, out _, out _), i, j);
             // ---- düğüm: T/L kavşakta kapalı kolların önünde kenar çizgisi ----
             if (nk == NodeKind.Junction || nk == NodeKind.Corner)
             {
@@ -112,9 +112,9 @@ namespace AsfaltSehir
         }
 
         /// <summary>Bir yol parçası: s0 = parçanın başladığı düğümün ekseni üzerindeki konumu (along x ise x), c = yol ekseni.</summary>
-        static void Segment(Geo g, bool alongX, float s0, float c, NodeKind a, NodeKind b, int I, int J)
+        static void Segment(Ctx x, bool alongX, float s0, float c, NodeKind a, NodeKind b, int I, int J)
         {
-            float s1 = s0 + B; bool sa = Signalled(I, J), sb = alongX ? Signalled(I + 1, J) : Signalled(I, J + 1);
+            var g = x.mk; float s1 = s0 + B; bool sa = Signalled(I, J), sb = alongX ? Signalled(I + 1, J) : Signalled(I, J + 1);
             // uçlardaki düğüme göre çizgilerin nerede bittiği
             float Edge(NodeKind k, bool sig) => k == NodeKind.Straight ? 0 : k == NodeKind.Corner ? EDGE0 : k == NodeKind.Junction ? CW1 + (sig ? .5f : ZZ + .6f) : RW;
             float Center(NodeKind k, bool sig) => k == NodeKind.Straight ? 0 : k == NodeKind.Junction ? CW1 + (sig ? 1f : ZZ + .6f) : RW;
@@ -135,8 +135,8 @@ namespace AsfaltSehir
                 float p = Mathf.Max(u + 1, c0), q = Mathf.Min(u + (warn ? 5 : 3), c1); if (q - p > .6f) Strip(g, alongX, p, q, c - .06f, c + .06f, cWht);
             }
             // yaya geçidi: yalnız gerçek kavşak kolunda; yaklaşan şerit (sağdan trafik): x boyunca −x yönü +z yanında, z boyunca −z yönü −x yanında
-            if (a == NodeKind.Junction) Crossing(g, alongX, s0, 1, c, sa, alongX ? 1 : -1);
-            if (b == NodeKind.Junction) Crossing(g, alongX, s1, -1, c, sb, alongX ? -1 : 1);
+            if (a == NodeKind.Junction) Crossing(x, alongX, s0, 1, c, sa, alongX ? 1 : -1);
+            if (b == NodeKind.Junction) Crossing(x, alongX, s1, -1, c, sb, alongX ? -1 : 1);
             // otobüs şeridi: hattın geçtiği yan
             foreach (int sg in new[] { -1, 1 })
                 if (Traffic.BusLane(alongX, I, J, sg)) BusLaneMark(g, alongX, c0 + (a == NodeKind.Junction ? 0 : 1), c1 - (b == NodeKind.Junction ? 0 : 1), c, sg);
@@ -195,10 +195,63 @@ namespace AsfaltSehir
             return true;
         }
 
+        // ---------- "LOOK RIGHT" / "LOOK LEFT" (Unity'ye özel) ----------
+        // Ekranda trafik soldan akar: kaldırımdan inen yaya önce sağına, orta çizgiyi geçince soluna bakar. Yazı yürüyüş yönünde okunur.
+        // Işıklı geçitte noktaların arasında, zebrada şeritlerin kavşak yanında durur. Kaldırım yazısı 5,2 m'de başlar: köşede dik kolun yazısına binmesin.
+        const float LKW = .107f, LKH = .125f, LK0 = 5.2f, LKB = 1.7f;   // harf birimi (en, boy), kaldırım yazısının dış kenarı, iki satırın boyu
+        /// <summary>u: geçidin yol boyunca ortası, c: yol ekseni.</summary>
+        static void LookWords(Ctx x, bool alongX, float u, float c)
+        {
+            foreach (int s in new[] { -1, 1 })   // yayanın indiği kaldırım
+                foreach (bool left in new[] { false, true })
+                {
+                    float near = left ? -s * .3f : s * LK0, far = near - s * LKB; bool ok = true;   // okuyana yakın / uzak kenar
+                    foreach (float du in new[] { -1.15f, 0, 1.15f }) foreach (float v in new[] { near, (near + far) / 2, far }) ok &= alongX ? MarkOk(u + du, c + v, true) : MarkOk(c + v, u + du, false);
+                    if (!ok) continue;   // yarım yazı olmasın
+                    float fx = alongX ? 0 : -s, fz = alongX ? -s : 0;   // yürüyüş yönü; sağı (−fz, fx)
+                    var F = new Fr(alongX ? u : c + near, alongX ? c + near : u, -fz, fx, -fx, -fz);
+                    Share(x, left ? "bak sol" : "bak sag", 0, F, (y, f) => { Word(y.pd, f, "LOOK", LKB - 6 * LKH); Word(y.pd, f, left ? "LEFT" : "RIGHT", 0); });
+                }
+        }
+        // harf: 4×6 birimlik kutuda (x, y) dörtgenleri; bant = dış/iç nokta çiftleri
+        static readonly float[] RING = { 4,3.2f,3,3.2f, 4,5,3,4.6f, 3,6,2.6f,5, 1,6,1.4f,5, 0,5,1,4.6f, 0,1,1,1.4f, 1,0,1.4f,1, 3,0,2.6f,1, 4,1,3,1.4f, 4,3.2f,3,3.2f };
+        static readonly float[] BOWL = { 1,6,1,5, 3,6,2.6f,5, 4,5,3,4.6f, 4,3.6f,3,4, 3,2.6f,2.6f,3.6f, 1,2.6f,1,3.6f };
+        static readonly float[] GBAND = { 4,4.2f,3,4.2f, 4,5,3,4.6f, 3,6,2.6f,5, 1,6,1.4f,5, 0,5,1,4.6f, 0,1,1,1.4f, 1,0,1.4f,1, 3,0,2.6f,1, 4,1,3,1.4f, 4,3.2f,3,3.2f };
+        /// <summary>Tek satır, u ekseninde ortalı; v0: satırın okuyana yakın kenarının uzaklığı.</summary>
+        static void Word(Geo g, Fr F, string w, float v0)
+        {
+            float x = 0; foreach (char ch in w) x += (ch == 'I' ? 1 : 4) + .9f; x = -(x - .9f) / 2;
+            void Q(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy)
+            {
+                Vector3 V(float px, float py) => F.P3((x + px) * LKW, -(v0 + py * LKH), .016f); Vector3 a = V(ax, ay), b = V(bx, by), c = V(cx, cy), d = V(dx, dy);
+                if (Vector3.Cross(b - a, c - a).y > 0) g.Quad(a, b, c, d, Vector3.up, 0, 0, cWht); else g.Quad(d, c, b, a, Vector3.up, 0, 0, cWht);
+            }
+            void R(float x0, float y0, float x1, float y1) => Q(x0, y0, x1, y0, x1, y1, x0, y1);
+            void Band(float[] p) { for (int k = 0; k + 7 < p.Length; k += 4) Q(p[k], p[k + 1], p[k + 4], p[k + 5], p[k + 6], p[k + 7], p[k + 2], p[k + 3]); }
+            foreach (char ch in w)
+            {
+                if (ch != 'O' && ch != 'G' && ch != 'T') R(0, 0, 1, 6);
+                switch (ch)
+                {
+                    case 'O': Band(RING); break;
+                    case 'G': Band(GBAND); R(2.1f, 2.3f, 4, 3.2f); break;
+                    case 'L': R(1, 0, 4, 1); break;
+                    case 'E': R(1, 0, 4, 1); R(1, 5, 4, 6); R(1, 2.5f, 3.4f, 3.5f); break;
+                    case 'F': R(1, 5, 4, 6); R(1, 2.5f, 3.4f, 3.5f); break;
+                    case 'H': R(3, 0, 4, 6); R(1, 2.5f, 3, 3.5f); break;
+                    case 'T': R(1.5f, 0, 2.5f, 5); R(0, 5, 4, 6); break;
+                    case 'R': Band(BOWL); Q(1.6f, 2.6f, 2.8f, 2.6f, 4, 0, 2.8f, 0); break;
+                    case 'K': Q(1, 2.1f, 1, 3.5f, 2.8f, 6, 4, 6); Q(1.5f, 3.2f, 2.3f, 4, 4, 0, 2.8f, 0); break;
+                }
+                x += (ch == 'I' ? 1 : 4) + .9f;
+            }
+        }
+
         /// <summary>Kavşak kolundaki geçit: n düğüm konumu, eu kavşaktan uzaklaşan yön, lane yaklaşan şeridin yanı (±1).</summary>
-        static void Crossing(Geo g, bool alongX, float n, int eu, float c, bool sig, int lane)
+        static void Crossing(Ctx x, bool alongX, float n, int eu, float c, bool sig, int lane)
         {
             if (!CrossOk(alongX, n + eu * (CW0 + CW1) / 2, c)) return;
+            var g = x.mk; LookWords(x, alongX, n + eu * (sig ? (CW0 + CW1) / 2 : CW0 - 1.3f), c);
             void S(float a, float b, float v0, float v1, Color col, float piece = 1) => Strip(g, alongX, Mathf.Min(n + eu * a, n + eu * b), Mathf.Max(n + eu * a, n + eu * b), Mathf.Min(c + v0, c + v1), Mathf.Max(c + v0, c + v1), col, piece);
             if (sig)
             {   // ışıklı geçit: iki sıra 10 cm'lik kare nokta, yaklaşan şeritte dur çizgisi

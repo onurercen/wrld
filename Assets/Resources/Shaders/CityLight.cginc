@@ -138,6 +138,22 @@ half4 LightingCity (CityOut s, half3 l, half3 v, half atten)
     float4 c; c.rgb = (s.Albedo + CitySpec(N, l, v, s.Rough) * f) * nl * _LightColor0.rgb * atten; c.a = s.Alpha; return c;
 }
 
+// ---------------- örneklenen eşyada sokak lambası ----------------
+// Unity ek ışık geçişini (ForwardAdd) RenderMeshInstanced çizimlerine uygulamaz: gece yanan lambalar ve oyuncunun farı taban geçişinde toplanır (DayNight).
+float4 _LampP[8], _LampC, _SpotP, _SpotD, _SpotC; float _LampN;   // P: yer + 1/menzil²; D: yön + cos(dış yarım açı)
+float CityFall(float r2) { return r2 < 1 ? saturate((1 - r2) * 5) / (1 + 25 * r2) : 0; }
+float3 CityLamps(float3 wp, float3 N, float3 alb, float rough, float f0, float wrap)
+{
+    float3 v = normalize(_WorldSpaceCameraPos - wp), sum = 0;
+    for (int k = 0; k < (int)_LampN; k++)
+    {
+        float3 d = _LampP[k].xyz - wp; float r2 = dot(d, d), a = CityFall(r2 * _LampP[k].w); if (a <= 0) continue; float3 l = d / sqrt(max(r2, 1e-4)); float nl = saturate(dot(N, l) * (1 - wrap) + wrap);
+        sum += (alb + CitySpec(N, l, v, rough) * f0) * nl * a * _LampC.rgb;
+    }
+    if (_SpotC.w > 0) { float3 d = _SpotP.xyz - wp; float r2 = dot(d, d), a = CityFall(r2 * _SpotP.w); float3 l = d / sqrt(max(r2, 1e-4)); a *= smoothstep(_SpotD.w, lerp(_SpotD.w, 1, .6), dot(-l, _SpotD.xyz)); sum += (alb + CitySpec(N, l, v, rough) * f0) * saturate(dot(N, l) * (1 - wrap) + wrap) * a * _SpotC.rgb; }
+    return sum;
+}
+
 // ---------------- hava perspektifi ----------------
 float CityHaze(float3 wp, out float3 col)
 {

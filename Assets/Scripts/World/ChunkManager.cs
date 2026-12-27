@@ -18,6 +18,8 @@ namespace AsfaltSehir
             public GameObject go;
             public readonly List<Col> cols = new List<Col>();
             public List<System.Action<Dt>> det; public GameObject near, far;   // cephe üreticileri, yakın/uzak hali (ChunkManager.Arch*.cs)
+            public Instancing.Set ins;   // ortak modellerin yerleri (Instancing.cs)
+            public readonly List<Occlusion.Box> solid = new List<Occlusion.Box>(); public Occlusion.Group occ, occN;   // örten bina kutuları; elenen mesh'ler: blok, yakın cephe (Occlusion.cs)
             public Vector2? shopSpot; public string shop; public bool park;
             public readonly List<Spot> spots = new List<Spot>();   // insanların işi olduğu yerler (ChunkManager.Life.cs → Vehicles/Life.cs)
             public readonly List<Vector3> lamps = new List<Vector3>();   // sokak lambası ampulleri (şehir koord.; DayNight nokta ışıkları)
@@ -137,7 +139,8 @@ namespace AsfaltSehir
             public int i, j; public Rng r; public List<Col> cols;
             // blok kurulumunda yeniden kullanılan Geo'lar (Build eşzamanlı, iç içe çağrılmaz; ToObject mesh'e kopyalar)
             static readonly Geo[] pool = new Geo[9];
-            static Geo P(int k) => (pool[k] ??= new Geo()).Clear();
+            internal static bool own; static Geo P(int k) => own ? new Geo() : (pool[k] ??= new Geo()).Clear();   // own: ortak model üretimi (ChunkManager.Share.cs), blok kurulurken iç içe çalışır
+            public bool cap, lo, hasLo, green; public int style; public Geo pt; public Instancing.Set ins; public List<Occlusion.Box> solid;   // cap: model üretiliyor; lo: uzak hali; pt: boyanabilir yüzeyler; green: blok çimenlik
             public Geo road = P(0), S = P(1), W = P(2), T = P(3), bulb = P(4), mk = P(5), pr = P(6), tx = P(7), pd = P(8);   // pr/pd: iri/ufak sokak eşyası, tx: yazılar (ChunkManager.StreetProps.cs)
             public readonly List<Bld> blds = new List<Bld>(); public readonly List<System.Action<Dt>> det = new List<System.Action<Dt>>(); public readonly List<Vector2> shopAt = new List<Vector2>(); public System.Func<float, float, bool> nearRoad;   // mimari
             public float x0, z0, w, ax, az, A;
@@ -166,7 +169,7 @@ namespace AsfaltSehir
             ch.go.transform.SetParent(transform, false);
             chunks[(i, j)] = ch;
 
-            var x = new Ctx { i = i, j = j, r = new Rng(i, j), cols = ch.cols, go = ch.go.transform, lamps = ch.lamps, spots = ch.spots };
+            var x = new Ctx { i = i, j = j, r = new Rng(i, j), cols = ch.cols, go = ch.go.transform, lamps = ch.lamps, spots = ch.spots, ins = ch.ins = new Instancing.Set(), solid = ch.solid };
             x.r.Next();
             x.x0 = i * B + RW; x.z0 = j * B + RW; x.w = B - 2 * RW; x.ax = x.x0 + SW; x.az = x.z0 + SW; x.A = x.w - 2 * SW;
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -186,6 +189,7 @@ namespace AsfaltSehir
             long t2 = sw.ElapsedMilliseconds;
             if (LogSlow && t2 > 15) Debug.Log($"[AsfaltSehir] yavaş blok {i},{j} {info.kind}{(info.shore ? "/kıyı" : "")}: bilgi {t0} ms, yol {t1 - t0} ms, içerik {t2 - t1} ms");
 
+            ch.ins.Prune((q, at) => { if (!q.detail || at.y > 2) return false; foreach (var c in ch.cols) if (!c.step && c.Contains(at.x, at.z, .02f)) return true; return false; }); ch.ins.Bake(i, j);
             var p = ch.go.transform;
             x.road.ToObject("yol", p, CityAssets.Road, false);
             x.mk.ToObject("serit", p, CityAssets.Marks, false);
@@ -244,7 +248,7 @@ namespace AsfaltSehir
                     float px = a + 3 + x.R() * (c - a - 6), pz = b + 3 + x.R() * (e - b - 6);
                     if (!nearR || RiverD(px, pz) > HWR + 3) tr.Add(new Vector4(px, .25f, pz, .8f + x.R() * .7f));
                 }
-                Trees(x, tr);
+                x.green = true; Trees(x, tr);
                 return;
             }
             // nehre dalan köprüsüz sokak ucu: kıyıya kadar taş döşeli yaya kaldırımı
@@ -363,7 +367,7 @@ namespace AsfaltSehir
         static void SolidTree(Ctx x, float px, float y, float pz, float s)
         {
             if (Geo.Cuts != null && Geo.CutPt(px, pz, 1.2f)) return;
-            x.T.Tree(px, y, pz, s, cTrunk, cLeaf);
+            PutTree(x, px, y, pz, s, cLeaf); Under(x, px, y, pz, s);
             x.cols.Add(Col.AABB(px - .4f, pz - .4f, px + .4f, pz + .4f, 5));
         }
 
@@ -1045,7 +1049,7 @@ namespace AsfaltSehir
                 if (Hypot(px - cx, pz - cz) < keep) continue;
                 tr.Add(new Vector4(px, .25f, pz, .8f + x.R() * .6f));
             }
-            ParkDetail(x, hp, lake, tr);   // Unity'ye özel: yollar, çit, tarh, bank, oyun alanı (ChunkManager.Life.cs)
+            x.green = true; ParkDetail(x, hp, lake, tr);   // Unity'ye özel: yollar, çit, tarh, bank, oyun alanı (ChunkManager.Life.cs)
             Trees(x, tr);
         }
 
