@@ -1979,6 +1979,58 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Log($"şerit işaretleri: {ChunkManager.MarkN} blok, ortalama {ChunkManager.MarkTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Mathf.Max(1, ChunkManager.MarkN):F3} ms/blok"));
                 return;
             }
+            if (scen == "denetim")
+            {
+                // bütün şehirde ortak modellerin yerleşimi: iç içe geçme, dayanaksız (havada) durma, gömülme, şeritte/yaya çizgisinde kutusuz engel. Sonda en sık sorunların görüntüsü.
+                var bad = new Dictionary<string, List<(Vector3 at, string w)>>(); int nI = 0, nB = 0, T = 7; string Nm(string s) => s.Split('#', '~')[0].TrimEnd("0123456789".ToCharArray()); var wall = new HashSet<string> { "menfez", "sayac", "hidrant", "klima", "baca", "canak", "aplik", "kamera", "emlak", "bayrak", "boru" };
+                void Bad(string k, float x, float y, float z, string w) { if (!bad.TryGetValue(k, out var l)) bad[k] = l = new List<(Vector3, string)>(); l.Add((new Vector3(x, y, z), w)); }
+                for (int ti = City.XI0 + 3; ti < City.XI1 + 3; ti += T) for (int tj = City.ZJ0 + 3; tj < City.ZJ1 + 3; tj += T)
+                    {
+                        int I = ti, J = tj; Do(() =>
+                        {
+                            Pl.x = (I + .5f) * City.B; Pl.z = (J + .5f) * City.B; ChunkManager.I.UpdateChunks(Pl.x, Pl.z, 200);
+                            foreach (var ch in ChunkManager.I.Chunks)
+                            {
+                                if (Mathf.Abs(ch.i - I) > 3 || Mathf.Abs(ch.j - J) > 3 || !City.InMap(ch.i, ch.j)) continue; nB++; var own = new List<(Col c, string n, int id, float y)>(); var its = ch.ins.Audit().ToList(); int id = 0;
+                                foreach (var (p, m, b) in its)
+                                {
+                                    id++; nI++; float s = m.GetColumn(0).magnitude; foreach (var c in p.cols)
+                                    {   // modelin çarpışma kutusunun dünyadaki yeri
+                                        var o = m.MultiplyPoint3x4(new Vector3(c.cx, 0, -c.cz)); var u = m.MultiplyVector(new Vector3(c.c, 0, c.s)).normalized; own.Add((new Col { cx = o.x, cz = -o.z, hw = c.hw * s, hd = c.hd * s, c = u.x, s = u.z, h = c.h * s, round = c.round, car = c.car, step = c.step }, Nm(p.name), id, o.y));
+                                    }
+                                }
+                                var other = ch.cols.Where(c => !c.step && c.h > .4f && !own.Any(o => Mathf.Abs(o.c.cx - c.cx) + Mathf.Abs(o.c.cz - c.cz) < .3f && Mathf.Abs(o.c.hw - c.hw) + Mathf.Abs(o.c.hd - c.hd) < .02f)).ToList();
+                                for (int a = 0; a < own.Count; a++)
+                                {
+                                    var A = own[a]; if (A.c.step) continue; for (int q = a + 1; q < own.Count; q++) { var Q = own[q]; if (Q.id != A.id && !Q.c.step && Col.ObbHit(A.c, Q.c, -.08f)) Bad("icice " + string.Join("+", new[] { A.n, Q.n }.OrderBy(t => t)), A.c.cx, 0, A.c.cz, Q.n); }
+                                    foreach (var c in other) if (Col.ObbHit(A.c, c, -.08f)) Bad($"icice {A.n}+{(c.hw * c.hd > 2 ? "yapi" : "kutu")}", A.c.cx, 0, A.c.cz, FormattableString.Invariant($"kutu {c.hw * 2:F1}x{c.hd * 2:F1} h {c.h:F1}"));
+                                }
+                                foreach (var (p, m, b) in its)
+                                {
+                                    string n = Nm(p.name); var o = m.MultiplyPoint3x4(b.center); float x = o.x, z = -o.z, bx = m.m03, bz = -m.m23, lo = 1e9f, hi = -1e9f;
+                                    for (int k = 0; k < 8; k++) { float y = m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3(k % 2 * 2 - 1, k / 2 % 2 * 2 - 1, k / 4 * 2 - 1))).y; lo = Mathf.Min(lo, y); hi = Mathf.Max(hi, y); }
+                                    float g = Net.GY(bx, bz), H = hi - lo; string w = FormattableString.Invariant($"alt {lo:F2} zemin {g:F2} boy {H:F2}");
+                                    if (m.m13 - g > .9f || wall.Contains(n)) { if (!ch.cols.Any(c => c.h > m.m13 - 3 && c.Contains(bx, bz, .45f)) && !its.Any(t => t.p != p && t.b.size.y > 2.5f && Mathf.Abs(t.m.m03 - m.m03) + Mathf.Abs(t.m.m23 - m.m23) < .5f)) Bad("dayanaksiz " + n, bx, m.m13, bz, w); continue; }
+                                    if (lo - g > .1f && !other.Any(c => c.Contains(bx, bz, 0))) Bad("havada " + n, bx, lo, bz, w); if (hi < g - .005f || lo < g - 1) Bad("gomulu " + n, bx, g, bz, w);
+                                    if (n is "agac kaldirim" or "agac park") { float r = Mathf.Max(b.extents.x, b.extents.z) * m.GetColumn(0).magnitude; if (ch.solid.Count > 0 && other.Any(c => c.h > 5 && c.hw * c.hd > 4 && c.Contains(bx, bz, r * .45f))) Bad("tac duvarda " + n, bx, 3, bz, FormattableString.Invariant($"yaricap {r:F1}")); }
+                                    if (p.cols.Count > 0) continue;
+                                    if (H < .3f || n == "motosiklet" || n.StartsWith("bak ")) continue;
+                                    foreach (var c in other) if (c.Contains(x, z, -.1f) && Mathf.Abs(c.cx - x) + Mathf.Abs(c.cz - z) > 1f) { Bad("icinde " + n, x, 0, z, FormattableString.Invariant($"kutu {c.hw * 2:F1}x{c.hd * 2:F1} h {c.h:F1}")); break; }
+                                    if (other.Any(c => c.Contains(x, z, .2f))) continue; float fx = Mathf.Repeat(x + 32, 64) - 32, fz = Mathf.Repeat(z + 32, 64) - 32; int ri = Mathf.FloorToInt(x / 64), rj = Mathf.FloorToInt(z / 64);
+                                    if ((Mathf.Abs(fz) < 5.2f && Mathf.Abs(fx) > 8 && !Net.HClosed(ri, Mathf.RoundToInt(z / 64))) || (Mathf.Abs(fx) < 5.2f && Mathf.Abs(fz) > 8 && !Net.VClosed(Mathf.RoundToInt(x / 64), rj))) Bad("seritte " + n, x, 0, z, w);
+                                }
+                            }
+                        }, .02f);
+                    }
+                Do(() => { Log($"DENETIM {nB} blok, {nI} ornek"); foreach (var e in bad.OrderByDescending(e => e.Value.Count)) Log($"DENETIM {e.Key}: {e.Value.Count} | " + string.Join(" ", e.Value.Take(3).Select(t => FormattableString.Invariant($"({t.at.x:F1},{t.at.z:F1}) {t.w};")))); }, .3f);
+                for (int q = 0; q < 36; q++)
+                {
+                    int k = q; Do(() => { var L = bad.OrderByDescending(e => e.Value.Count).ToList(); if (k / 2 >= L.Count) return; var a = L[k / 2].Value[(L[k / 2].Value.Count - 1) * (1 + k % 2 * 2) / 4].at; Teleport(a.x, a.z, 0, .3f, 9); Clock.tod = .3f; FreeCam(a.x + 4.5f, a.y + 3, a.z + 5, a.x, a.y + .4f, a.z); Log(FormattableString.Invariant($"DENETIM kare {k:00}: {L[k / 2].Key} ({a.x:F1},{a.z:F1})")); }, .4f);
+                    Until("gölgelendirici", () => !ShaderUtil.anythingCompiling, 40); Shot($"d{k:00}", .15f);
+                }
+                Do(() => Rig.enabled = true);
+                return;
+            }
             if (scen == "bakyazi")
             {
                 // geçitlerdeki LOOK RIGHT / LOOK LEFT: ışıklı ve zebralı birer dört kollu kavşak; tepeden, kaldırımdan, yolun ortasından
@@ -2354,7 +2406,7 @@ namespace AsfaltSehir.EditorTools
                     }
                     else { Do(() => Occlusion.On = false, .4f); Shot($"{n}_a", .1f); Do(() => Occlusion.On = true, .3f); Shot($"{n}_c", .1f); Do(() => Log($"ORTME {n}: gizli {Occlusion.Off}, yalnız gölge {Occlusion.ShadowOnly}, örten {Occlusion.Boxes}"), .1f); Do(() => Occlusion.On = false, .3f); Shot($"{n}_b", .1f); }
                 }
-                Do(() => { Time.timeScale = 1; Occlusion.On = true; }); return;
+                Do(() => { Time.timeScale = 1; Occlusion.On = false; }); return;
             }
             if (scen == "insthiz")
             {

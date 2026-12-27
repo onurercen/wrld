@@ -31,8 +31,8 @@ namespace AsfaltSehir
             }
         }
 
-        /// <summary>Test: kapatılırsa her şey eskisi gibi çizilir.</summary>
-        public static bool On = true;
+        /// <summary>Varsayılan kapalı: build'de hesabı 0,7–1 ms, kazancı bundan az (oyun işlemciye bağlı; -asfaltDokum ile ölçüldü).</summary>
+        public static bool On;
         /// <summary>Test: gizlenen ve gölgeye indirilen mesh sayısı, işlemci süresi.</summary>
         public static int Off, ShadowOnly, Boxes; public static double Ms;
 
@@ -105,7 +105,7 @@ namespace AsfaltSehir
             }
         }
 
-        static View V = new View { H = new float[N * S], D = Dirs() }; static bool ready; static readonly List<Renderer> tmp = new List<Renderer>();
+        static View V = new View { H = new float[N * S], D = Dirs() }; static bool ready, was; static readonly List<Renderer> tmp = new List<Renderer>();
         static float[] Dirs()
         {
             var D = new float[2 * N]; for (int k = 0; k < N; k++) { float p = (k + .5f) * STEP, t = p % 1; int q = (int)p; float x = q == 0 ? t : q == 1 ? 1 - t : q == 2 ? -t : t - 1, z = q == 0 ? 1 - t : q == 1 ? -t : q == 2 ? t - 1 : t, l = Mathf.Sqrt(x * x + z * z); D[2 * k] = x / l; D[2 * k + 1] = z / l; } return D;
@@ -115,6 +115,7 @@ namespace AsfaltSehir
         public static void Run(Camera cam, Vector3 ls, bool shadows, float sh)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); Off = ShadowOnly = Boxes = 0; ready = On && cam.transform.position.y < HIGH;   // yüksekten bakınca binalar birbirini az örter
+            if (!ready && !was) return; was = ready;   // kapandığı karede mesh'ler eski haline döner
             if (ready)
             {
                 Look(cam); int m = V.wn * S; var H = V.H; System.Array.Fill(H, NONE, 0, m);

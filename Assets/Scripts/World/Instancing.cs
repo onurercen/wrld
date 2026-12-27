@@ -35,6 +35,8 @@ namespace AsfaltSehir
             public void Prune(System.Func<Proto, Vector3, bool> bad) => raw.RemoveAll(i => bad(i.p, new Vector3(i.m.m03, i.m.m13, -i.m.m23)));
             public IEnumerable<(string name, float x, float y, float z, bool detail)> List() { foreach (var i in it) yield return (i.p.name, i.m.m03, i.m.m13, -i.m.m23, i.p.detail); }
             public IEnumerable<(string name, Matrix4x4 m)> Mats() { foreach (var i in it) yield return (i.p.name, i.m); }
+            /// <summary>Test (denetim): model, yer matrisi, modelin yerel sınırı.</summary>
+            public IEnumerable<(Proto p, Matrix4x4 m, Bounds b)> Audit() { foreach (var i in it) { if (i.p.parts.Count == 0) continue; var b = i.p.parts[0].mesh.bounds; foreach (var q in i.p.parts) b.Encapsulate(q.mesh.bounds); yield return (i.p, i.m, b); } }
             internal void Bake(int ci, int cj)
             {
                 for (int k = 0; k < raw.Count; k++) { var i = raw[k]; int a = Mathf.Clamp((int)((i.m.m03 - ci * B) / 16), 0, 3), b = Mathf.Clamp((int)((-i.m.m23 - cj * B) / 16), 0, 3); i.cell = (b * 4 + a) * 2 + (i.p.detail ? 1 : 0); raw[k] = i; }
@@ -45,7 +47,7 @@ namespace AsfaltSehir
                     for (; n < it.Length && it[n].cell / 2 == id; n++) { if (it[n].p.detail && c.d < 0) c.d = n; c.b.Encapsulate(new Bounds(it[n].c, Vector3.one * (2 * it[n].r))); }
                     c.e = n; if (c.d < 0) c.d = n; if (L.Count == 0) b = c.b; else b.Encapsulate(c.b); L.Add(c);
                 }
-                cells = L.ToArray();
+                cells = L.ToArray(); Dirty = true;
             }
         }
         // GPU'daki düzen: CityInst.cginc
@@ -59,7 +61,8 @@ namespace AsfaltSehir
         /// <summary>Test: son karedeki çizim çağrısı, görünen ve yerleşik örnek sayısı, işlemci süresi.</summary>
         public static int Draws, Shown, Total; public static double Ms;
         /// <summary>Test: bu koşula uyan modeller çizilmez; NoSh: gölge atılmaz.</summary>
-        public static System.Func<string, bool> Skip; public static bool NoSh;
+        public static System.Func<string, bool> Skip; public static bool NoSh; /// <summary>Test (döküm): ayrıntı katmanı kapalı; hesap yapılır ama çizilmez; hiç çalışmaz.</summary>
+        public static bool NoDetail, NoDraw, Idle;
         const int TRI = 32, VC = TRI * 3;   // parça başına üçgen ve köşe
         public const float DETAIL = 46;
         /// <summary>Örneklerin katmanı: lamba ve far ışıkları bu katmanı atlar, aynı ışık taban geçişinde hesaplanır (DayNight.ShareLights).</summary>
@@ -108,15 +111,26 @@ namespace AsfaltSehir
         /// <summary>c'den e'ye süpürülen küre görüş alanına değiyor mu (e: gölgenin ucu).</summary>
         bool Swept(in Vector3 c, in Vector3 e, float r) { for (int k = 0; k < 5; k++) { ref var f = ref fp[k]; if (f.x * c.x + f.y * c.y + f.z * c.z + f.w < -r && f.x * e.x + f.y * e.y + f.z * e.z + f.w < -r) return false; } return true; }
 
+        // Seçim biraz geniş görüş alanıyla yapılır, kamera belirgin kıpırdayana (ya da en çok KEEP kare) kadar tamponlar olduğu gibi yeniden çizilir: hesap işlemcide kare başına ~0,4 ms tutuyordu.
+        const int KEEP = 8; const float WIDE = 3, TURN = .9998f, MOVE = .35f;   // görüş açısına eklenen derece; ~1,1° dönüş; metre
+        /// <summary>Blok kuruldu ya da kalktı: seçim yenilenir.</summary>
+        public static bool Dirty; int kept; Vector3 lastO, lastF, lastU; float lastFov; readonly List<(int k, int first, int n, Bounds b)> calls = new List<(int, int, int, Bounds)>();
+        bool Reuse()
+        {
+            if (Dirty || Occlusion.On || NoSh || NoDetail || NoDraw || Idle || Skip != null || calls.Count == 0 || ++kept > KEEP) return false; var t = cam.transform;
+            return (t.position - lastO).sqrMagnitude < MOVE * MOVE && Vector3.Dot(t.forward, lastF) > TURN && Vector3.Dot(t.up, lastU) > TURN && Mathf.Abs(cam.fieldOfView - lastFov) < .3f;
+        }
+
         void LateUpdate()
         {
-            Draws = Shown = Total = 0; if (!ChunkManager.I) return; if (!cam) cam = Camera.main; if (!cam || (cam.cullingMask & 1) == 0) return;
-            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); while (draws.Count < mats.Count * 2) draws.Add(new Draw()); int ni = 0;
-            GeometryUtility.CalculateFrustumPlanes(cam, fr); for (int k = 0; k < 5; k++) { var n = fr[k].normal; fp[k] = new Vector4(n.x, n.y, n.z, fr[k].distance); }
+            Draws = 0; if (!ChunkManager.I) return; if (!cam) cam = Camera.main; if (!cam || (cam.cullingMask & 1) == 0) return;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); if (Reuse()) { Issue(); Ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; return; }
+            Dirty = NoSh || NoDetail || NoDraw || Idle || Skip != null; kept = 0; calls.Clear(); lastO = cam.transform.position; lastF = cam.transform.forward; lastU = cam.transform.up; lastFov = cam.fieldOfView; Shown = Total = 0; while (draws.Count < mats.Count * 2) draws.Add(new Draw()); int ni = 0;
+            GeometryUtility.CalculateFrustumPlanes(Matrix4x4.Perspective(cam.fieldOfView + WIDE, cam.aspect, cam.nearClipPlane, cam.farClipPlane) * cam.worldToCameraMatrix, fr); for (int k = 0; k < 5; k++) { var n = fr[k].normal; fp[k] = new Vector4(n.x, n.y, n.z, fr[k].distance + MOVE); }
             // kalite: uzaklıklar ve ayrıntı yoğunluğu birlikte iner
             int q = Gfx.Q; float dk = q == 0 ? .6f : q == 1 ? .8f : q == 2 ? 1 : 1.25f, det = DETAIL * dk, sh = QualitySettings.shadowDistance, dens = q == 0 ? .85f : q == 1 ? .72f : 0; var o = cam.transform.position;
             var sun = PauseMenu.Sun; bool shadows = !NoSh && sun && sun.enabled && sun.shadows != LightShadows.None && sun.intensity > .001f; var ld = sun ? sun.transform.forward : Vector3.down; var ls = ld / Mathf.Max(.22f, -ld.y);   // 1 m yüksekliğin gölge yolu
-            Occlusion.Run(cam, ls, shadows, sh);
+            Occlusion.Run(cam, ls, shadows, sh); if (Idle) return; if (NoDetail) det = -1;
             foreach (var ch in ChunkManager.I.Chunks)
             {
                 var S = ch.ins; if (S == null || S.cells == null || !ch.go.activeSelf) continue; Total += S.Items.Length; if (S.cells.Length == 0) continue; var items = S.Items;
@@ -145,7 +159,7 @@ namespace AsfaltSehir
                     }
                 }
             }
-            if (ni > 0) Submit(ni); Ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (NoDraw) foreach (var l in draws) l.n = 0; else if (ni > 0) Submit(ni); Ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         }
 
         static void Fit<T>(ref GraphicsBuffer b, T[] a, int n, int stride) where T : struct
@@ -160,10 +174,17 @@ namespace AsfaltSehir
             Shader.SetGlobalBuffer(INST, bufI); Shader.SetGlobalBuffer(INSTC, bufC); Shader.SetGlobalBuffer(INSTV, bufV); tot = 0;
             for (int k = 0; k < draws.Count; k++)
             {
-                var l = draws[k]; if (l.n == 0) continue; mpb.SetFloat(BASE, tot);
-                var rp = new RenderParams(mats[k / 2]) { layer = UNLITL, matProps = mpb, receiveShadows = true, lightProbeUsage = LightProbeUsage.Off, reflectionProbeUsage = ReflectionProbeUsage.Off,
-                    worldBounds = new Bounds((l.lo + l.hi) / 2, l.hi - l.lo + Vector3.one * (2 * l.r)), shadowCastingMode = k % 2 == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off };
-                Graphics.RenderMeshPrimitives(rp, unit, 0, l.n); Draws++; tot += l.n; l.n = 0;
+                var l = draws[k]; if (l.n == 0) continue; calls.Add((k, tot, l.n, new Bounds((l.lo + l.hi) / 2, l.hi - l.lo + Vector3.one * (2 * l.r)))); tot += l.n; l.n = 0;
+            }
+            Issue();
+        }
+        void Issue()
+        {
+            foreach (var (k, first, n, b) in calls)
+            {
+                mpb.SetFloat(BASE, first); var rp = new RenderParams(mats[k / 2]) { layer = UNLITL, matProps = mpb, receiveShadows = true, lightProbeUsage = LightProbeUsage.Off, reflectionProbeUsage = ReflectionProbeUsage.Off,
+                    worldBounds = b, shadowCastingMode = k % 2 == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off };
+                Graphics.RenderMeshPrimitives(rp, unit, 0, n); Draws++;
             }
         }
     }

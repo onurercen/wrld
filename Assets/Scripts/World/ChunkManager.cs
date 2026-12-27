@@ -93,7 +93,7 @@ namespace AsfaltSehir
         }
 
         void DestroyChunk(Chunk ch)
-        {
+        { Instancing.Dirty = true;
             foreach (var mf in ch.go.GetComponentsInChildren<MeshFilter>()) if (!Sign.Shared(mf)) Destroy(mf.sharedMesh);   // tabela dörtgeni ortak, yazıyı TextMesh siler
             Destroy(ch.go);
         }
@@ -346,7 +346,11 @@ namespace AsfaltSehir
                 var o = cols[k]; float ex = Mathf.Abs(o.c) * o.hw + Mathf.Abs(o.s) * o.hd, ez = Mathf.Abs(o.s) * o.hw + Mathf.Abs(o.c) * o.hd;
                 float X0 = o.cx - ex, X1 = o.cx + ex, Z0 = o.cz - ez, Z1 = o.cz + ez;
                 if (!Geo.CutHit(X0, Z0, X1, Z1, out _)) continue;
-                if (o.round || o.s != 0) { cols.RemoveAt(k); continue; }
+                if (o.round || (Mathf.Abs(o.s) > .01f && Mathf.Abs(o.c) > .01f))
+                {   // çapraz kutu: çevreleyen dikdörtgeni değil kendisi kesiğe giriyorsa kalkar; 90° dönük olan düz kutu gibi kırpılır (kalkınca binanın içinden yürünüyordu)
+                    bool hit = false; foreach (var c in Geo.Cuts) if (Col.ObbHit(o, Col.AABB(c.x, c.y, c.z, c.w, 1), 0)) { hit = true; break; }
+                    if (hit) cols.RemoveAt(k); continue;
+                }
                 if (!Geo.ClipRect(ref X0, ref Z0, ref X1, ref Z1)) cols.RemoveAt(k);
                 else { cols[k] = Col.AABB(X0, Z0, X1, Z1, o.h); cols[k].step = o.step; }
             }

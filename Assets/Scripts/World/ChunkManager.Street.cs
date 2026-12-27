@@ -104,6 +104,7 @@ namespace AsfaltSehir
                     if (mkWater && WetD(p.x, p.y) < r + 1.5f) return false;
                     if (mkAve.Count > 0 && MinSegD(mkAve, p.x, p.y) < RW + SW + r + .5f) return false;
                     if (masked && !(OnW(t - r, v, .2f) && OnW(t + r, v, .2f))) return false;
+                    if (v < 1.6f) for (int q = -1; q < 2; q++) { var e = F.P(t + q * r, -.5f); if (Net.BrY(e.x, e.y) > .25f) return false; }   // köprü rampasının istinat duvarı kaldırımın kenarını kaplar
                     if (mkRb && (Net.OnRbRoad(p.x, p.y) || Net.OnRbRoad(F.P(t, -1).x, F.P(t, -1).y))) return false;
                     foreach (var s in stops) if ((s - p).sqrMagnitude < 8 * 8) return false;
                     if (tram != null && tram.stops.Count > 0 && tram.StopAt(p.x, p.y) != null) return false;
@@ -171,7 +172,7 @@ namespace AsfaltSehir
                         case 2: if (Free(tt, vi, 1.3f)) BikeRack(x, F.At(tt, vi)); break;
                         case 3: if (Free(tt, .45f, 1.1f)) Bollards(x, F.At(tt, .45f)); break;
                         case 4: if (Free(tt, .42f, .3f)) RoadSign(x, F.At(tt, .42f), -dir, entry ? RS_.Limit20 : bay ? RS_.Parking : RS_.NoWait); break;
-                        case 5: if (Free(tt, vi - .03f, .9f)) Cabinet(x, F.At(tt, vi - .03f), r2); break;
+                        case 5: if (Free(tt, vi - .03f, .9f) && Vacant(x, F, tt - .6f, tt + .6f, vi - .4f, vi + .35f)) Cabinet(x, F.At(tt, vi - .03f), r2); break;
                         case 6: if (Free(tt, .68f, .6f)) AdPanel(x, F.At(tt, .68f), side); break;
                         case 7: if (Free(tt, 2.5f, .9f)) Wheelies(x, F.At(tt, 2.5f), r2); break;
                         case 8: if (Free(tt, 2.28f, .5f)) ABoard(x, F.At(tt, 2.28f), side); break;

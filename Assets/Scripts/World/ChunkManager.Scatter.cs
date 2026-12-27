@@ -19,6 +19,7 @@ namespace AsfaltSehir
 
         static void Put(Ctx x, string key, float px, float y, float pz, float vx, float vz, float s = 1, Vector4? tint = null, float sy = 0, float pitch = 0)
         {
+            if (key is "yaprak" or "ot" or "cop" && Mathf.Abs(Net.GY(px, pz) - y) > .2f) return;   // kaldırım köşesinden yola taşan ya da rampanın içinde kalan
             if (Geo.Cuts != null && Geo.CutPt(px, pz, .3f)) return; defs ??= Defs(); var d = defs[key]; int vr = d.n == 1 ? 0 : (int)(Geo.TH(px, pz, 941) * d.n); string k = key + "~" + vr;
             if (!shared.TryGetValue(k, out var p)) shared[k] = p = Capture(k, vr, false, (c, F) => d.mk(c, F, vr), d.far, q => { q.detail = d.far <= Instancing.DETAIL; if (!q.detail) CapFar(q, d.far); });
             x.ins.Add(p, Mtx(px, y, pz, vx, vz, s, sy > 0 ? sy : s, pitch), Mathf.Max(s, sy), tint ?? Wear(px, pz), .62f + .38f * Geo.TH(px, pz, 942)); ScatterN[key] = ScatterN.TryGetValue(key, out int q) ? q + 1 : 1;

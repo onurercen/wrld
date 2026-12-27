@@ -447,6 +447,7 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
 **Test:** `yogun0/1` (altı semtte bellek, köşe, çağrı, süre), `ornek0/1` (her ayrıntı türünün en yakın örneği), `insthiz` (parçaları kapatarak süre dökümü).
 
 ### Örtme elemesi (Unity'ye özel, 2026-12-27)
+- **Varsayılan kapalı** (`Occlusion.On = false`): build'de hesabı 0,7–1 ms, kazancı bundan az; oyun işlemciye bağlı. Kalite 3 / 1080p'de de zararlı çıktı. Önceki kazanç yalnız editörde görülüyordu.
 - `Occlusion.cs`: binaların arkasında kalan blok mesh'leri, simge yapı parçaları ve ortak modeller çizilmez. Şehir çalışırken kurulduğu için Unity'nin pişirilmiş occlusion verisi kullanılamaz; kameranın çevresi 2048 açı dilimine bölünür, her dilimde uzaklığa göre en yüksek bina eğimi tutulur (ufuk haritası).
 - Örten kutular `Chunk.solid`: `Arch` → `Solid` (bina gövdesi), kulelerde `TBox`. Çatı, cumba, balkon sayılmaz. **Yeni bina türü içi dolu değilse (geçit, kemer) `Solid` çağırmamalı.**
 - Gölgesi görünen yere düşebilecek mesh `ShadowsOnly` olur. Göz 45 m'den yüksekteyse eleme kapanır. Kamera dışında bir gözle bakılacaksa (Scene penceresi, ikinci kamera) eksik mesh görülür: `Occlusion.On = false`.
@@ -460,3 +461,10 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
 ### Geçitlerde LOOK RIGHT / LOOK LEFT (Unity'ye özel, 2026-12-27)
 - `ChunkManager.Marks.cs` → `LookWords`: kaldırımdan inene LOOK RIGHT, orta çizgiyi geçene LOOK LEFT (ekranda trafik soldan akar). Işıklı geçitte noktaların arasında, zebrada şeritlerin kavşak yanında.
 - İki ortak model (`Share`), 125 m'ye kadar çizilir; caddeye, göbeğe ya da suya taşan yazı hiç konmaz. Test: `bakyazi`.
+
+### Yerleşim ve başarım doğrulaması (Unity'ye özel, 2026-12-27)
+- `denetim` (editör, ~1,5 dk): bütün şehirdeki ~321 bin örnekte iç içe geçme, dayanaksız/havada durma, gömülme, şeritte kutusuz engel. Sonda en sık sorunların görüntüsü. Kalan kayıtlar zararsız: 8 ağacın dalı duvara değiyor, 2 ağaç saksıda.
+- Düzeltilenler: köprü rampasının istinat duvarına gömülen levha/torba/ağaç (`Free`), yolun üstünde havada kalan yaprak (`Put`), istasyona komşu 90° dönük binanın silinen çarpışma kutusu (`ClipCols`).
+- Build'de: `-asfaltBuildShot <klasör> -asfaltTur` (on semt + sürüş; dosya eski commit'e konup önce/sonra ölçülebilir; `-surus` yalnız sürüş), `-asfaltDokum` (parçaları aynı koşuda dönüşümlü kapatan maliyet dökümü). Laptop ısındıkça süre kayar: sürümler dönüşümlü koşulmalı.
+- `Instancing.Reuse`: örnek seçimi 3° geniş görüş alanıyla yapılır; kamera 0,35 m / ~1,1° kıpırdayana, blok değişene ya da 8 kare geçene kadar yeniden kullanılır (kare başına ~0,4 ms kazanç). Örnek verisini çalışırken değiştiren kod `Instancing.Dirty = true` yapmalı.
+- Sonuç (RTX 4060 Laptop, 1600×900, kalite 2; `fed28d1` → bu sürüm): ortalama 5,64 → 5,76 ms; fark ölçüm oynamasının içinde.
