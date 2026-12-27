@@ -31,7 +31,7 @@ Shader "AsfaltSehir/CityTree"
         float _Wind, _InstLamp;
 
         struct Input { float4 color : COLOR; float2 tuv; float2 luv; float3 worldPos; float3 worldNormal; };
-        void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
+        void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) if (_PlanarMir.x > 0) color.rgb *= color.a; }   // yansımada yaprak kenarı: renk alfayla çarpılı, yoksa gök kenara bir kez daha eklenir
 
         float hash13(float3 p) { p = frac(p * .1031); p += dot(p, p.zyx + 31.32); return frac((p.x + p.y) * p.z); }
         float vnoise3(float3 p)

@@ -12,7 +12,7 @@ Shader "AsfaltSehir/CityGlow"
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
-        Blend [_Src] [_Dst]
+        Blend [_Src] [_Dst], Zero One   // alfa ayrı: yansıma dokusunda alfa "gök buradan görünmez" demektir
         ZWrite Off
         Cull Off
         Pass

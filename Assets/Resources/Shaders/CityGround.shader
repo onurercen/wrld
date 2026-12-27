@@ -397,7 +397,7 @@ Shader "AsfaltSehir/CityGround"
             float3 sn = lmRough > 0 ? gn : normalize(normalize(IN.worldNormal) + float3(o.Bump.x, 0, o.Bump.y) * .5);
             float fr = clamp((lmRough > 0 ? lmRough : lerp(.94, .5, saturate(gloss))) + PbrR, .04, 1), ff0 = lmTrace ? .06 : sky > 0 ? .04 : .03;
             // ---- su: göletler ve ıslak zemin (CityPlanar.cginc). Kuru havada ve gölet dışında hiçbir şey değişmez ----
-            float3 vc = IN.color.rgb; float2 wp2 = w;
+            float3 vc = IN.color.rgb;
             UNITY_BRANCH if (IN.worldNormal.y > .8 && _CityOut > .5)
             {
                 UNITY_BRANCH if (_Mode < .5 && IN.worldPos.y < .95 && vc.b > vc.g * 1.08 && vc.b > vc.r * 1.3 && vc.g > vc.r * 1.1 && vc.b > .35)

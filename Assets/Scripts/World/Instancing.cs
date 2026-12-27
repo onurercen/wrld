@@ -108,7 +108,7 @@ namespace AsfaltSehir
 
         // ---------- eleme ----------
         // Düzlemsel yansımanın listesi ayrıdır: aynalanmış görüşe giren, yeterince yakın ve iri modeller, daha sade düzeyde, yalnız yansıma kamerasına. Noktayı aynalamak düzlemleri aynalamakla aynıdır.
-        int mir; readonly float[] mirY = new float[2]; float mirFar, mirSmall; bool Mir(in Vector3 c, float r) { for (int k = 0; k < mir; k++) if (Side(new Vector3(c.x, mirY[k] - c.y, c.z)) > -r) return true; return false; }
+        int mir; readonly float[] mirY = new float[2]; float mirFar, mirSmall; bool Mir(in Vector3 c, float r) { r += (c - lastO).magnitude * .04f; for (int k = 0; k < mir; k++) if (Side(new Vector3(c.x, mirY[k] - c.y, c.z)) > -r) return true; return false; }
         float Side(in Vector3 c) { float m = 1e9f; for (int k = 0; k < 5; k++) { ref var f = ref fp[k]; float d = f.x * c.x + f.y * c.y + f.z * c.z + f.w; if (d < m) m = d; } return m; }
         /// <summary>c'den e'ye süpürülen küre görüş alanına değiyor mu (e: gölgenin ucu).</summary>
         bool Swept(in Vector3 c, in Vector3 e, float r) { for (int k = 0; k < 5; k++) { ref var f = ref fp[k]; if (f.x * c.x + f.y * c.y + f.z * c.z + f.w < -r && f.x * e.x + f.y * e.y + f.z * e.z + f.w < -r) return false; } return true; }

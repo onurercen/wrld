@@ -114,8 +114,9 @@ void CityIndirect(float3 wp, float3 n, float3 V, float3 alb, float rough, float3
     float so = saturate(pow(nv + ao, exp2(-16 * rough - 1)) - 1 + ao);
     float3 R = reflect(-V, n);
     float3 env; UNITY_BRANCH if (PlW < .995) env = CityEnv(wp + n * .3, R, rough * 5, vis, trace); else env = 0;
-    UNITY_BRANCH if (PlW > 0) { float3 Rs = normalize(float3(R.x, max(R.y, .01), R.z)), back; if (_CityOut > .5) back = lerp(SkyAt(Rs, min(rough * 9, 2.5)), SkyAt(Rs, 3.5), smoothstep(.12, .36, rough)); else back = SkyCube(R) * .55; env = lerp(env, PlC.rgb + back * (1 - saturate(PlC.a)), PlW) * PlK; }
-    spec = env * (f0 * ab.x + ab.y) * so;
+    UNITY_BRANCH if (PlW > 0) { float3 Rs = normalize(float3(R.x, max(R.y, .01), R.z)), back; if (_CityOut > .5) back = lerp(SkyAt(Rs, min(rough * 9, 2.5)), SkyAt(Rs, 3.5), smoothstep(.12, .36, rough)); else back = SkyCube(R) * .55; env = lerp(env, PlC.rgb + back * (1 - saturate(PlC.a)), PlW); }
+    float3 br = f0 * ab.x + ab.y; br = min(br * PlK, max(br, .9));   // güç ayarı yansımayı kaynağından parlak yapamaz
+    spec = env * br * so;
 }
 
 /// Gamma renkleri alıp o'yu doldurur. em doğrusal ek ışıma.
@@ -170,12 +171,15 @@ float3 CityLamps(float3 wp, float3 N, float3 alb, float rough, float3 f0, float 
 float3 CityLamps(float3 wp, float3 N, float3 alb, float rough, float f0, float wrap) { return CityLamps(wp, N, alb, rough, f0.xxx, wrap, 0); }
 
 // ---------------- hava perspektifi ----------------
+float2 _PlanarMir;   // yansıma çizilirken x: 1, y: düzlem yüksekliği (PlanarReflection)
 float CityHaze(float3 wp, out float3 col)
 {
-    float3 d = wp - _WorldSpaceCameraPos; float L = length(d); d /= max(L, .001);
+    float3 d = wp - _WorldSpaceCameraPos; float L = length(d), ey = _WorldSpaceCameraPos.y; d /= max(L, .001);
+    // yansımada göz düzlemin altındadır: göz–yüzey arasının pusunu yansıtan yüzey kendisi ekler, burada yalnız yüzey–cisim arası sayılır
+    if (_PlanarMir.x > 0) { L *= saturate((wp.y - _PlanarMir.y) / max(wp.y - ey, .01)); ey = _PlanarMir.y; }
     if (_CityOut < .5) { col = ToLin(unity_FogColor.rgb); return 1 - saturate(L * unity_FogParams.z + unity_FogParams.w); }
     // yere yakın pus daha yoğun; yükseldikçe hava temizlenir. Dünyanın bittiği yerde (blok sınırı) gökle kaynaşır.
-    float hy = max(.5 * (wp.y + _WorldSpaceCameraPos.y), 0); float k = 1 - exp(-L * _HazeP.x * lerp(.45, 1, exp(-hy * .02)));
+    float hy = max(.5 * (wp.y + ey), 0); float k = 1 - exp(-L * _HazeP.x * lerp(.45, 1, exp(-hy * .02)));
     float e = smoothstep(.66, 1, length(wp.xz - _WorldSpaceCameraPos.xz) / _HazeP.y);
     col = SkyClear(normalize(float3(d.x, max(d.y * .5, 0) + .03, d.z)), 1.5);
     return 1 - (1 - k) * (1 - e);

@@ -5,7 +5,7 @@ Shader "AsfaltSehir/SignText"
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
-        Blend SrcAlpha OneMinusSrcAlpha
+        Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha   // alfa ayrı: yansıma dokusunda alfa "gök buradan görünmez" demektir
         ZWrite Off
         Cull Back
         Offset -1, -1

@@ -103,7 +103,7 @@ Shader "AsfaltSehir/CityWater"
                     pc /= max(pw, .001); pw = saturate(pw / ws) * _PlanarS[PS_WATER].w;
                 }
                 UNITY_BRANCH if (pw < .995) town = lerp(sky, CityEnv(i.wp + float3(0, .4, 0), r, 2, 1, true), .85);   // düşük kalite, dokunun dışı: yükseklik haritasından yaklaşık
-                sky = lerp(town, (pc.rgb + sky * (1 - saturate(pc.a))) * _PlanarS[PS_WATER].x, pw);
+                sky = lerp(town, (pc.rgb + sky * (1 - saturate(pc.a))) , pw); fres = min(fres * lerp(1, _PlanarS[PS_WATER].x, pw), max(fres, .9));
                 // gövde: Thames'in bulanık, zeytin-kahve suyu; askıda kil ışığı geri verir
                 float3 L = normalize(_WorldSpaceLightPos0.xyz); float sh = SHADOW_ATTENUATION(i) * CitySun(i.wp); float silt = noised(p / 23 + 7).x * .5 + .5;
                 float3 body = lerp(ToLin(_Deep.rgb), ToLin(_Shallow.rgb), saturate(silt * .7 + g.x * 1.2 + .1)); body *= _LightColor0.rgb * saturate(L.y) * sh * .75 + _AmbCube[2].rgb * .9;
