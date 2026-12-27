@@ -62,6 +62,7 @@ float CitySun(float3 wp)
 }
 
 // ışının çarptığı bina ya da gök: camlar ve boyalı saclar için (x: vurdu mu)
+static float MatAO = 1;   // malzemenin kendi kovuk karartması (CityPbr): yalnız ortam ışığını ve yansımayı kısar
 static float EnvGround = .13, EnvSoft = 0;   // yansıyan zeminin yansıtma payı; ufuk çizgisinin ek yumuşaklığı. Metal kendi değerlerini koyar (CityProp)
 float3 CityEnv(float3 wp, float3 R, float mip, float vis, bool trace)
 {
@@ -93,7 +94,7 @@ float CityAOAt(float3 wp) { return _CityAOn > .5 ? tex2Dlod(_CityAO, float4(City
 // Ortam: gök (kapanma payıyla) + karşı duvardan ve zeminden seken ışık; ayna: gök/bina yansıması. n dünya normali.
 void CityIndirect(float3 wp, float3 n, float3 V, float3 alb, float rough, float3 f0, bool trace, out float3 diff, out float3 spec)
 {
-    float ao = CityAOAt(wp); float vis = 1; float3 amb;
+    float ao = CityAOAt(wp) * MatAO; float vis = 1; float3 amb;
     if (_CityOut > .5)
     {
         float2 uv = GIuv(wp.xz + n.xz * 2.6); float in_ = GIin(uv); float4 v4 = tex2Dlod(_GIV, float4(uv, 0, 0)), b4 = tex2Dlod(_GIB, float4(uv, 0, 0));

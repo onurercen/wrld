@@ -30,6 +30,7 @@ namespace AsfaltSehir
             QualitySettings.shadowResolution = ShRes[q];
             QualitySettings.shadowDistance = ShDist[q];
             QualitySettings.shadowCascades = ShCasc[q];
+            Pbr.Apply();   // Düşük: taranmış malzeme kapalı
             int f = FpsVals[Fps];
             QualitySettings.vSyncCount = f == 0 ? 1 : 0;
             Application.targetFrameRate = f == 0 ? -1 : f;

@@ -14,7 +14,7 @@ namespace AsfaltSehir
         {
             if (ready) return;
             ready = true;
-            Surface.Init(); RoadTex = MakeRoadTex();
+            Surface.Init(); Pbr.Apply(); RoadTex = MakeRoadTex();
             WinTex = MakeWinTex();
             Road = Mat(Color.white, RoadTex, "AsfaltSehir/CityGround");
             Road.SetFloat("_Mode", 1);   // asfalt ayrıntısı (Unity'ye özel)

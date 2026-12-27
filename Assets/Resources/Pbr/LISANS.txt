@@ -1,0 +1,26 @@
+Bu klasördeki dokular Poly Haven ve ambientCG taramalarından Tools/pbr_kutuphane.py ile üretildi.
+Lisans: CC0 1.0 (kamu malı), https://creativecommons.org/publicdomain/zero/1.0/
+Lisans sayfaları: https://polyhaven.com/license · https://docs.ambientcg.com/license/
+
+tugla_kirmizi: https://ambientcg.com/view?id=Bricks101
+tugla_eski: https://polyhaven.com/a/red_brick
+tugla_londra: https://polyhaven.com/a/factory_brick
+tugla_koyu: https://polyhaven.com/a/red_brick_03
+beton_duz: https://polyhaven.com/a/concrete_wall_008
+beton_eski: https://polyhaven.com/a/dirty_concrete
+siva_boyali: https://polyhaven.com/a/painted_plaster_wall
+siva_eski: https://polyhaven.com/a/plastered_wall_03
+tas_yuzey: https://polyhaven.com/a/rock_08
+asfalt_temiz: https://polyhaven.com/a/clean_asphalt
+asfalt_eski: https://polyhaven.com/a/asphalt_02
+kaldirim_plaka: https://polyhaven.com/a/granular_concrete
+granit: https://ambientcg.com/view?id=Granite002A
+tas_kesme: https://polyhaven.com/a/marble_01
+tas_dogal: https://ambientcg.com/view?id=Bricks084
+kaldirim_parke: https://polyhaven.com/a/concrete_pavement
+kiremit: https://polyhaven.com/a/clay_roof_tiles_03
+arduvaz: https://polyhaven.com/a/roof_slates_02
+ahsap: https://polyhaven.com/a/weathered_planks
+metal_boyali: https://ambientcg.com/view?id=PaintedMetal012
+metal_fircali: https://ambientcg.com/view?id=Metal009
+metal_ciplak: https://ambientcg.com/view?id=Metal032

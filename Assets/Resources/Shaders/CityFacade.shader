@@ -19,7 +19,8 @@ Shader "AsfaltSehir/CityFacade"
         #pragma target 3.5
         #include "CityLight.cginc"
         fixed4 _Color;
-        float _CityNight; sampler2D _DetTex, _DetN;
+        #include "CityPbr.cginc"
+        float _CityNight;
 
         struct Input { float4 q0; float4 q1; float4 color : COLOR; float3 worldPos; float3 worldNormal; INTERNAL_DATA };
         void Fog (Input IN, CityOut o, inout fixed4 color) { CITY_FOG(IN, color) }
@@ -78,7 +79,7 @@ Shader "AsfaltSehir/CityFacade"
                 // ---------------- duvar ----------------
                 float2 q = float2(wp.x + wp.z, wp.y), q2 = float2(wp.x - wp.z, wp.y);
                 float blot = vn(q * .33) * .55 + vn(q2 * 1.6) * .45, streak = vn(float2(q.x * 2.2, wp.y * .16 + seed)), fine = vn(q * 9);
-                al = base; float4 dt = tex2D(_DetTex, uv * 1.1), dn = tex2D(_DetN, uv * 1.1); float nk = saturate(1.3 - dist / 45); fine = lerp(fine, dt.g, .6); float2 bev = 0;
+                al = base; float4 dt = DET(uv * 1.1), dn = DETN(uv * 1.1); float nk = saturate(1.3 - dist / 45); fine = lerp(fine, dt.g, .6); float2 bev = 0;
                 if (mat > .93)
                 {   // tuğla: 22,5 × 7,5 cm, şaşırtmalı örgü; ton farkı, yer yer yenilenmiş bölge
                     float2 b = uv / float2(.225, .075), f = fw0 / float2(.225, .075); float row = floor(b.y); b.x += frac(row * .5);
@@ -117,13 +118,37 @@ Shader "AsfaltSehir/CityFacade"
                     float2 e = abs(frac(b) - .5); al *= .95 + .06 * fine;
                     float g1 = max(ln(b.y, .1, f.y), ln(b.x, .036, f.x)); al = lerp(al, al * .55, g1 * .85); float2 fb = frac(b) - .5; bev = smoothstep(float2(.45, .39), .49, abs(fb)) * sign(fb) * .9 * saturate(1.3 - max(f.x, f.y) * 3);
                 }
+                // taranmış malzeme (CityPbr): tuğlada desenin yerine geçer (sıra yine 7,5 cm), ötekilerde derz ve lekelerin altındaki yüzeydir
+                float pk = mat > .32 && mat < .48 ? 0 : PbrAmt(wp, dist); float2 pn = 0; float2 px_ = ddx(uv), py_ = ddy(uv);
+                float3 pT = float3(-wn.z, 0, wn.x); float side = dot(ddx(wp), pT) * px_.x + dot(ddy(wp), pT) * py_.x < 0 ? -1 : 1;   // uv duvarda ters yöne akıyorsa normalin x'i çevrilir
+                UNITY_BRANCH if (pk > .003)
+                {
+                    Pbr s; float hs = h12(float2(seed * 71.3, 5.1)); float2 so = float2(hs, h12(float2(seed * 43.7, 8.3))) * 40;
+                    if (mat > .93)
+                    {
+                        float lum = dot(base, float3(.3, .59, .11)); s = PbrTap(lum < .33 && base.r - base.b < .12 ? P_DARK : base.r < base.g * 1.45 ? P_LONDON : hs < .5 ? P_RED : P_OLD, uv + so, px_, py_);
+                        float3 fl = lerp(base, float3(.6, .57, .52), .112) * .97; fl *= lerp(1, float3(1.1, 1.06, 1.02), smoothstep(.66, .7, vn(uv * float2(.22, .3) + seed * 7)));   // uzak tuğla tonu ve yenilenmiş bölge
+                        al = lerp(al, fl * s.k, pk); bev *= 1 - pk; o.Normal.xy *= 1 - pk;
+                    }
+                    else
+                    {
+                        if (mat > .78) s = PbrFree(hs < .6 ? P_PLAS : P_PLASW, uv + so, px_, py_, vn(uv * .45 + so));
+                        else if (mat > .48 && mat < .62) s = PbrFree(hs < .5 ? P_CONC : P_CONCW, uv + so, px_, py_, vn(uv * .35 + so));
+                        else
+                        {   // her blok taşın başka yerinden kesilmiş
+                            float2 b = uv / (mat > .62 ? float2(.9, .45) : float2(1.1, .38)); b.x += frac(floor(b.y) * .5); b = floor(b); s = PbrTap(mat > .62 ? P_STONE : P_PLAS, uv + float2(h12(b + so), h12(b + so + 17)) * 9, px_, py_);
+                        }
+                        al *= lerp(1, s.k, pk);
+                    }
+                    pn = s.n * float2(side, 1) * pk; PbrR = s.r * pk; MatAO = lerp(1, s.ao, pk);
+                }
                 // yıpranma: leke, yağmur izi, yola yakın kir, tepede kurum
                 float porous = mat > .32 && mat < .48 ? .4 : 1;
                 al *= 1.06 * lerp(1, .86 + .16 * blot, porous) * lerp(1, .91 + .11 * streak, porous);
                 al *= lerp(1, lerp(float3(.66, .63, .58), 1, saturate(wp.y / (1.1 + 1.2 * blot))), porous);
                 al = lerp(al, al * float3(.78, .77, .75), smoothstep(.55, .85, vn(float2(q.x * .7, wp.y * .09 + seed * 3))) * .5 * porous);
                 if (wn.y > .5) al = lerp(al, float3(.36, .35, .32), .35);
-                o.Normal = normalize(float3(o.Normal.xy + bev + (dn.ba * 2 - 1) * (mat > .32 && mat < .48 ? .05 : .3) * nk, o.Normal.z)); rough = lerp(rough, rough * (.86 + .2 * dt.g), nk);
+                o.Normal = normalize(float3(o.Normal.xy + bev + (dn.ba * 2 - 1) * (mat > .32 && mat < .48 ? .05 : .3) * nk * (1 - pk) + pn, o.Normal.z)); rough = clamp(lerp(rough, rough * (.86 + .2 * dt.g), nk * (1 - pk)) + PbrR, .2, 1);
             }
             else
             {
