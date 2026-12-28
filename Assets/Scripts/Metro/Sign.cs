@@ -10,7 +10,7 @@ namespace AsfaltSehir
     public static class Sign
     {
         static Font font, tflFont;
-        static readonly Dictionary<Font, Material> textMats = new Dictionary<Font, Material>();
+        static readonly Dictionary<(Font, bool), Material> textMats = new Dictionary<(Font, bool), Material>();
         static readonly Dictionary<Color, Material> bgMats = new Dictionary<Color, Material>();
         static Mesh quad;
 
@@ -27,11 +27,12 @@ namespace AsfaltSehir
             }
             return tfl && tflFont ? tflFont : font;
         }
-        static Material TextMat(Font f)
+        /// <summary>lit: gece aydınlatmalı tabela yazısı (Emissive.Letter).</summary>
+        static Material TextMat(Font f, bool lit = false)
         {
-            if (!textMats.TryGetValue(f, out var m) || !m)
+            if (!textMats.TryGetValue((f, lit), out var m) || !m)
             {
-                textMats[f] = m = new Material(Shader.Find("AsfaltSehir/SignText"));
+                textMats[(f, lit)] = m = new Material(Shader.Find("AsfaltSehir/SignText")); m.SetFloat("_Lit", lit ? 1 : 0);
                 Font.textureRebuilt += r => { if (r == f && m) m.mainTexture = r.material.mainTexture; };
             }
             m.mainTexture = f.material.mainTexture;
@@ -60,7 +61,7 @@ namespace AsfaltSehir
             var t = new GameObject("yazi"); t.transform.SetParent(root, false); t.transform.localPosition = new Vector3(0, 0, -.01f);
             var tm = t.AddComponent<TextMesh>(); tm.font = fnt; tm.fontSize = 64; tm.characterSize = .1f; tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center;
             tm.fontStyle = fnt == font ? FontStyle.Bold : FontStyle.Normal; tm.color = fg; tm.text = text;
-            var tr = t.GetComponent<MeshRenderer>(); tr.sharedMaterial = TextMat(fnt); tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var tr = t.GetComponent<MeshRenderer>(); tr.sharedMaterial = TextMat(fnt, layer == 0 && fg.grayscale > bg.grayscale); tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             // yazıyı tabelaya sığdır (JS: font boyu yükseklikle, gerekirse genişlikle sınırlı)
             var b = tr.bounds.size; float k = Mathf.Min(h * .62f / Mathf.Max(b.y, 1e-3f), w * .92f / Mathf.Max(b.x, 1e-3f));
             t.transform.localScale = Vector3.one * k;

@@ -1,5 +1,5 @@
 // Kamera sonrası geçişler (Atmosphere.cs). 0 ekran uzayı kovuk karartması (yarım çözünürlük; ışıklandırmadan ÖNCE çalışır, yalnız dolaylı ışığı kısar),
-// 1 kenar korumalı bulanıklık, 2 gölge yumuşatma, 3-4 parlama zinciri, 5 pozlama + film eğrisi (AgX) + renk düzeni + ince gren.
+// 1 kenar korumalı bulanıklık, 2 gölge yumuşatma, 3-4 eski parlama zinciri (Bloom.On = false; yenisi CityBloom.shader), 5 pozlama + film eğrisi (AgX) + renk düzeni + ince gren.
 Shader "Hidden/AsfaltSehir/CityPost"
 {
     Properties { _MainTex ("", 2D) = "white" {} }
@@ -10,7 +10,7 @@ Shader "Hidden/AsfaltSehir/CityPost"
         #include "UnityCG.cginc"
         #pragma target 3.5
         sampler2D _MainTex, _Bloom; float4 _MainTex_TexelSize; UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture); float4 _CameraDepthTexture_TexelSize;
-        float _CityExp, _BloomK; float4 _Grade; float2 _Dir;
+        float _CityExp, _BloomK, _BloomA; float4 _Grade; float2 _Dir;
         struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
         v2f vert (appdata_img v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
         float Eye(float2 uv) { return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture, float4(uv, 0, 0))); }
@@ -86,12 +86,17 @@ Shader "Hidden/AsfaltSehir/CityPost"
             float3 AgXOut(float3 c) { return float3(dot(c, float3(1.19687900512, -.0980208811, -.0990297441)), dot(c, float3(-.0528968518, 1.15190312990, -.0989611768)), dot(c, float3(-.0529716355, -.0980434501, 1.15107367264))); }
             float4 f (v2f i) : SV_Target
             {
-                float3 c = max(tex2D(_MainTex, i.uv).rgb, 0); c = lerp(c, tex2D(_Bloom, i.uv).rgb, _BloomK) * _CityExp;
+                float3 c = max(tex2D(_MainTex, i.uv).rgb, 0); c = (c * _BloomA + tex2D(_Bloom, i.uv).rgb * _BloomK) * _CityExp;
                 float2 q = (i.uv - .5) * float2(_ScreenParams.x / _ScreenParams.y, 1); c *= 1 - .16 * saturate(dot(q, q) * 1.1);   // mercek kenarı
                 c = AgX(c); float l = dot(c, float3(.2126, .7152, .0722)); c = pow(max(c, 0), _Grade.x); c = l * 0 + lerp(dot(c, float3(.2126, .7152, .0722)), c, _Grade.y);
                 c = AgXOut(c); c *= lerp(float3(1, 1, 1), float3(1 + _Grade.z, 1, 1 - _Grade.z), saturate(l * 1.4 - .2)); c += float3(-.004, 0, .008) * _Grade.w * (1 - saturate(l * 2));
                 float n = frac(sin(dot(i.pos.xy + frac(_Time.y * 7) * 91, float2(12.9898, 78.233))) * 43758.5) - .5; return float4(c + n * .011, 1);
             }
+        ENDCG }
+        Pass { CGPROGRAM   // 6: yansıma dokusu aktarımı. Her ek ışık geçişi alfaya 1 ekler; 1'i aşan alfa bulanık yansımada göğün payını siler
+            #pragma vertex vert
+            #pragma fragment f
+            float4 f (v2f i) : SV_Target { float4 c = tex2D(_MainTex, i.uv); c.a = saturate(c.a); return c; }
         ENDCG }
     }
     Fallback Off

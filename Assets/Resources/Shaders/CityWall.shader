@@ -113,7 +113,7 @@ Shader "AsfaltSehir/CityWall"
             if (hw > .78) lit *= float3(1, .8, .55) * .7;                                     // perde arkası: loş, sıcak
             float glow = on * .95 * (.75 + .25 * hash12(cell + 77));
             // cam: içerisi loş (gök ışığı alır), yüzeyde göğün ve karşı binaların yansıması; duvar mat
-            o.Emission = ToLin(_Emission.rgb) * _CityUnl + glass * (ToLin(inside * tint) * _AmbCube[2].rgb * .8 * (1 - on) + ToLin(lit * glow) * .55 * _CityUnl) * (1 - refl);
+            o.Emission = ToLin(_Emission.rgb) * _CityUnl + glass * (ToLin(inside * tint) * _AmbCube[2].rgb * .8 * (1 - on) + ToLin(lit * glow) * .55 * _CityUnl * (1 + _EmK.z)) * (1 - refl);
             float3 rn = normalize(n + (float3(hash12(cell + 21), hash12(cell + 22), hash12(cell + 23)) - .5) * .05 * glass);
             bool g = glass > .5;
             CityShade(o, IN.worldPos, rn, wall * (1 - glass), g ? .05 : .88, g ? .06 : .035, 0, g);

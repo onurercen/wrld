@@ -51,8 +51,8 @@ Shader "AsfaltSehir/CityProp"
             float worn = frac(dot(dye, float4(17.3, 41.7, 9.1, 0)));                          // örnek başına yıpranma
             float low = 1 - saturate(wp.y / .9);                                   // yerden sıçrayan kir
             float3 em = 0; float rough = .82, f0 = .04, met = 0; bool tr = false;
-            if (a < .05) { em = ToLin(c) * _CityUnl; c *= .25; }
-            else if (a < .15) { c *= .9 + .12 * blot; em = ToLin(c * .8) * _CityNight * _CityUnl; rough = .45; }
+            if (a < .05) { em = ToLin(c) * _CityUnl * (1 + _EmK.x); c *= .25; }
+            else if (a < .15) { c *= .9 + .12 * blot; em = ToLin(c * .8) * _CityNight * _CityUnl * (1 + _EmK.y); rough = .45; }
             else if (a < .25)
             {
                 // vitrin: içeride raflar/loş hacim, camda karşı kaldırımın ve göğün yansıması; gece dükkânların çoğu aydınlık
@@ -62,7 +62,7 @@ Shader "AsfaltSehir/CityProp"
                 float3 inside = lerp(float3(.09, .095, .1), float3(.42, .38, .32), goods * .6) * (.6 + .7 * hs);
                 float lit = step(hs, .78) * _CityNight, shop = step(hs, .78);
                 em = ToLin(inside) * (_AmbCube[2].rgb * .35 + shop * float3(.05, .042, .03) * (1 - _CityNight))
-                   + lit * ToLin(lerp(float3(1, .86, .62), float3(.86, .93, 1), step(.6, hs))) * (.1 + .4 * goods * goods + .05 * wp.y) * _CityUnl;
+                   + lit * ToLin(lerp(float3(1, .86, .62), float3(.86, .93, 1), step(.6, hs))) * (.1 + .4 * goods * goods + .05 * wp.y) * _CityUnl * (1 + _EmK.w);
                 c = 0; rough = .06; f0 = .05; tr = true;
             }
             else

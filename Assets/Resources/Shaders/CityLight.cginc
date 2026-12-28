@@ -18,6 +18,7 @@ float4 _CloudP;         // xy: rüzgâr kayması (m), z: örtü eşiği, w: yer 
 float _CityOut;         // 1 sokak, 0 yer altı / iç mekân
 float _CityExp, _CityUnl; // pozlama; ışıksız yüzeylerin (tabela, ekran, lamba) parlaklığı
 float _CityAOn, _ShFar;
+float4 _EmK; float _EmL;   // ışıma çarpanı − 1 (Emissive.cs): x sürekli yanan işaret, y gece levhası, z pencere, w vitrin; _EmL tabela yazısı
 
 struct CityOut { float3 Albedo; float3 Normal; float3 Emission; half Rough; half3 F0; half Sun; half Leaf; half Thin; half2 Bump; float3 N2; fixed Alpha; };   // N2: doluysa ışığın kullanacağı dünya normali ( o.Normal yazmak teğet uzayı ister)
 

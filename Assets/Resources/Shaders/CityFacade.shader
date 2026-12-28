@@ -221,7 +221,7 @@ Shader "AsfaltSehir/CityFacade"
                 float pane = gls * (1 - saturate(ff));
                 al = lerp(lerp(dirt * float3(.5, .48, .44), spc, spand), fc, saturate(ff + solid));
                 // oda: gündüz göğün camdan giren payı, gece kendi lambası
-                em = gls * (1 - refl) * (ToLin(inside * 1.5) * _AmbCube[2].rgb * .85 * (1 - on) + on * ToLin(saturate(inside * 2.1 + .1)) * ToLin(lit) * lampy * 1.1 * _CityUnl);
+                em = gls * (1 - refl) * (ToLin(inside * 1.5) * _AmbCube[2].rgb * .85 * (1 - on) + on * ToLin(saturate(inside * 2.1 + .1)) * ToLin(lit) * lampy * 1.1 * _CityUnl * (1 + _EmK.z));
                 bool gp = gls + spand > .5; rough = gp ? .045 : solid > .5 ? .5 : .55; f0 = gp ? .055 : .04; tr = gp;
                 if (gp) sn = normalize(wn + T * wob.x + float3(0, wob.y, 0));
             }

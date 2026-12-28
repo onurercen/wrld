@@ -19,12 +19,12 @@ namespace AsfaltSehir
         static readonly List<(Material m, string k)> mats = new List<(Material, string)>();
         static bool under;
 
-        /// <summary>Gece/gündüze göre ışıması değişen malzeme. k: nlamp, nclock, ntband, nhead, ntail.</summary>
+        /// <summary>Gece/gündüze göre ışıması değişen malzeme. k: nlamp, nclock, ntband, nbus, nhead, ntail; nneon: renk sabit, yalnız şiddeti artar.</summary>
         public static void Register(Material m, string k) { if (!m) return; mats.Add((m, k)); Set(m, k); }
 
         static void Set(Material m, string k)
         {
-            Color c; float n = Night;
+            Emissive.Apply(m, k); Color c; float n = Night;
             switch (k)
             {
                 case "nlamp": c = Ct.Hex(0xffd890) * n * 1.4f; break;
@@ -85,7 +85,7 @@ namespace AsfaltSehir
             Shader.SetGlobalFloat("_CityNight", Night);
 
             under = Metro.I != null && Metro.I.EnvMode > 0;
-            foreach (var (m, k) in mats) if (m) Set(m, k);
+            Emissive.Push(!under); foreach (var (m, k) in mats) if (m) Set(m, k);
 
             if (under || !sun || !cam)
             {   // yer altı / ev / sinema: ortamı Metro.ApplyEnv yönetir

@@ -12,7 +12,7 @@ namespace AsfaltSehir
     /// <summary>
     /// Build'de taranmış malzeme karşılaştırması: AsfaltSehir.exe -asfaltBuildShot &lt;klasör&gt; -asfaltPbr &lt;görüşler.txt&gt; [-olc]. Aynı karede kapalı (_once) ve açık (_sonra) görüntü;
     /// -olc: iki durum dönüşümlü ölçülür (ısınma ikisine eşit dağılır; ekran kartı süresi enableFrameTimingStats ister). Dosya satırları (şehir koordinatı):
-    /// islak 0–2 · duzey cozunurluk hz uzak ufak esya sade lod yuva aa (o anki PlanarReflection.L) · yansi yüzey güç pürüz bulanıklık karışım (PlanarReflection.Surfaces) · gor ad  kamera x y z  hedef x y z · bolge x z yarıçap uzaklık · ayar malzeme normal renk · saat gunduz|gece|ikisi
+    /// parlama eşik şiddet yayılma (gece; -parlama ile) · islak 0–2 · duzey cozunurluk hz uzak ufak esya sade lod yuva aa (o anki PlanarReflection.L) · yansi yüzey güç pürüz bulanıklık karışım (PlanarReflection.Surfaces) · gor ad  kamera x y z  hedef x y z · bolge x z yarıçap uzaklık · ayar malzeme normal renk · saat gunduz|gece|ikisi
     /// </summary>
     public class PbrTour : MonoBehaviour
     {
@@ -35,13 +35,15 @@ namespace AsfaltSehir
                 else if (q[0] == "ayar") { var m = Pbr.Used.First(k => k.ad == q[1]); m.normal = f(2); m.renk = f(3); Pbr.Push(); }
                 else if (q[0] == "yansi") { var m = PlanarReflection.Surfaces.First(k => k.ad == q[1]); m.k = f(2); m.puruz = f(3); m.bulanik = f(4); m.karisim = f(5); PlanarReflection.Push(); }
                 else if (q[0] == "duzey") { var m = PlanarReflection.L; m.coz = f(1); m.hz = f(2); m.uzak = f(3); m.ufak = f(4); m.esya = f(5); m.sade = f(6); m.lod = f(7); m.yuva = (int)f(8); m.aa = q.Length > 9 ? (int)f(9) : 1; }
+                else if (q[0] == "parlama") { var b = Atmosphere.I.bloom; b.threshold = f(1); b.intensity = f(2); b.radius = f(3); }
                 else if (q[0] == "islak") Save.wet = (int)f(1);
                 else if (q[0] == "saat") saat = q[1];
             }
         }
         /// <summary>-yansima: malzeme yerine düzlemsel yansıma kapatılıp açılır. -kalite n: 0–3. -ykalite n: Save.yan. -hz x: yenileme. -denetim: PlanarCheck. -titre: kamera karede 0,03° dönerken 12'şer kare (_k/_a/_b: kapalı, açık, iki karede bir yenilenen). -bayat derece metre: _bayat görüntüsü, kamera bu kadar oynadıktan sonra eski dokuyla. -dalga x: yansımalı suda dalga payı (0 = ayna gibi durgun; geometri denetimi).</summary>
         static readonly bool Yan = Array.IndexOf(Environment.GetCommandLineArgs(), "-yansima") >= 0;
-        static void Set(bool on) { if (Yan) { PlanarReflection.On = on; return; } Pbr.On = on; Pbr.Apply(); }
+        static readonly bool Par = Array.IndexOf(Environment.GetCommandLineArgs(), "-parlama") >= 0;   // -parlama: eski / yeni parlama ve ışıma
+        static void Set(bool on) { if (Par) { Bloom.On = on; return; } if (Yan) { PlanarReflection.On = on; return; } Pbr.On = on; Pbr.Apply(); }
         void Go(Vector3 c, Vector3 t) { pl.x = c.x; pl.z = c.z + 4; pl.y = Net.GY(pl.x, pl.z); ChunkManager.I.UpdateChunks(c.x, c.z, 200); cam.position = Ct.W(c.x, c.y, c.z); cam.LookAt(Ct.W(t.x, t.y, t.z)); }
         IEnumerator Shot(string n) { yield return null; yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, n + ".png")); yield return null; }
 
@@ -55,7 +57,7 @@ namespace AsfaltSehir
             foreach (var v in V) foreach (float tod in T)
                 {
                     string ad = v.n + (tod < .5f ? "_gunduz" : "_gece"); Go(v.c, v.t); for (int k = 0; k < 100; k++) { Clock.tod = tod; yield return null; }
-                    if (!Olc) { Time.timeScale = 0; Set(false); yield return Shot(ad + "_once"); Set(true); if (Yan) for (int k = 0; k < 4; k++) yield return null; yield return Shot(ad + "_sonra"); if (Array.IndexOf(Environment.GetCommandLineArgs(), "-denetim") >= 0) yield return PlanarCheck.Run(ad, Camera.main, Log); int kb = Array.IndexOf(Environment.GetCommandLineArgs(), "-bayat"); if (kb >= 0) { var ar = Environment.GetCommandLineArgs(); float fb(int k) => float.Parse(ar[kb + k], CultureInfo.InvariantCulture); PlanarReflection.Hold = true; cam.Rotate(0, fb(1), 0, Space.World); cam.position += cam.forward * fb(2); yield return Shot(ad + "_bayat"); PlanarReflection.Hold = false; yield return null; yield return null; yield return Shot(ad + "_taze"); } if (Array.IndexOf(Environment.GetCommandLineArgs(), "-titre") >= 0)
+                    if (!Olc) { Time.timeScale = 0; Set(false); yield return Shot(ad + "_once"); Set(true); if (Yan || Par) for (int k = 0; k < 4; k++) yield return null; yield return Shot(ad + "_sonra"); if (Array.IndexOf(Environment.GetCommandLineArgs(), "-denetim") >= 0) yield return PlanarCheck.Run(ad, Camera.main, Log); int kb = Array.IndexOf(Environment.GetCommandLineArgs(), "-bayat"); if (kb >= 0) { var ar = Environment.GetCommandLineArgs(); float fb(int k) => float.Parse(ar[kb + k], CultureInfo.InvariantCulture); PlanarReflection.Hold = true; cam.Rotate(0, fb(1), 0, Space.World); cam.position += cam.forward * fb(2); yield return Shot(ad + "_bayat"); PlanarReflection.Hold = false; yield return null; yield return null; yield return Shot(ad + "_taze"); } if (Array.IndexOf(Environment.GetCommandLineArgs(), "-titre") >= 0)
                             foreach (string dz in new[] { "k", "a", "b" })
                             {
                                 var r0 = cam.rotation; Set(dz != "k"); for (int k = 0; k < 4; k++) yield return null;

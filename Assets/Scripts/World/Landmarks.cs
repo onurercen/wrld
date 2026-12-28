@@ -424,7 +424,7 @@ namespace AsfaltSehir
                 if (glow)
                 {
                     if (em[0] == 'n') DayNight.Register(mt, em);
-                    else if (ColorUtility.TryParseHtmlString("#" + em, out var ec)) mt.SetColor("_Emission", ec);
+                    else if (ColorUtility.TryParseHtmlString("#" + em, out var ec)) { mt.SetColor("_Emission", ec); DayNight.Register(mt, "nneon"); }
                 }
             }
             mats[key] = mt; return mt;

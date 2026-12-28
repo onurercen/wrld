@@ -26,7 +26,7 @@ namespace AsfaltSehir
             Wall = Mat(Color.white, WinTex, "AsfaltSehir/CityWall");  // cam yansıması + kirlenme (Unity'ye özel)
             Plain = Mat(Color.white);   // zemin, çatı, eşyalar: renk köşe renginden gelir
             Tree = Mat(Color.white, Foliage.Atlas, "AsfaltSehir/CityTree");   // Unity'ye özel: rüzgâr, yaprak kümeleri, AO, ışık geçirgenliği
-            Bulb = Mat(Color.white); DayNight.Register(Bulb, "nlamp");   // gece yanar (JS: M.lamp.emissiveIntensity = gece·1,4)
+            Bulb = Mat(Color.white); Bulb.SetFloat("_EmTint", 1); DayNight.Register(Bulb, "nlamp");   // gece yanar (JS: M.lamp.emissiveIntensity = gece·1,4)
             Prop = Mat(Color.white, null, "AsfaltSehir/CityProp");   // Unity'ye özel: sokak eşyası, park etmiş arabalar, dükkân önleri (köşe alfası = yüzey türü)
 PropI = new Material(Prop); PropI.SetFloat("_InstLamp", 1); TreeI = new Material(Tree); TreeI.SetFloat("_InstLamp", 1);   // Instancing.cs: lamba ışığı taban geçişinde
                         Facade = Mat(Color.white, null, "AsfaltSehir/CityFacade"); Rail = Mat(Color.white, null, "AsfaltSehir/CityRail");   // Unity'ye özel: bina cepheleri (FacGeo, ChunkManager.Arch.cs)

@@ -95,7 +95,7 @@ namespace AsfaltSehir
         /// <summary>Sokak: S güneşin yönü (Unity), light sahnenin yönlü ışığı. Işığın rengini/şiddetini, ortamı ve pozlamayı kurar.</summary>
         public void Street(Vector3 S, Light light, float night)
         {
-            Hook(light); Shader.SetGlobalFloat("_CityOut", 1);
+            Hook(light); Shader.SetGlobalFloat("_CityOut", 1); bloomNight = night;
             bool day = S.y > -.012f; var L = day ? S : -S; var T = Trans(.05f, Mathf.Max(S.y, 0)) * SUN;
             var sc = day ? T * 1.22f * Mathf.SmoothStep(0, 1, (S.y + .012f) / .05f) : new Vector3(.42f, .56f, 1) * (.0085f * Mathf.SmoothStep(0, 1, (-S.y - .012f) / .15f));
             SunTint = new Color(T.x, T.y, T.z);
@@ -129,7 +129,7 @@ namespace AsfaltSehir
         /// <summary>Yer altı / iç mekân: ortam Metro.ApplyEnv'in yazdığı üç renkten; pozlama sabit.</summary>
         public void Indoor()
         {
-            Shader.SetGlobalFloat("_CityOut", 0); Exposure = 1.3f; Vector4 u = Lin(RenderSettings.ambientSkyColor), e = Lin(RenderSettings.ambientEquatorColor), g = Lin(RenderSettings.ambientGroundColor);
+            Shader.SetGlobalFloat("_CityOut", 0); bloomNight = 0; Exposure = 1.3f; Vector4 u = Lin(RenderSettings.ambientSkyColor), e = Lin(RenderSettings.ambientEquatorColor), g = Lin(RenderSettings.ambientGroundColor);
             cube[0] = cube[1] = cube[4] = cube[5] = e; cube[2] = u; cube[3] = g; Shader.SetGlobalVectorArray("_AmbCube", cube); skySun = Vector3.down * 9;
             Shader.SetGlobalVector("_CitySunCol", Vector4.zero); cam.backgroundColor = Lin(RenderSettings.fogColor); Globals(.85f); post.SetVector("_Grade", new Vector4(1.1f, 1.16f, .006f, 0));
         }
@@ -219,13 +219,15 @@ namespace AsfaltSehir
             hooked = false;
         }
 
+        public Bloom bloom = new Bloom(); float bloomNight;
         readonly RenderTexture[] mip = new RenderTexture[6];
         void OnRenderImage(RenderTexture src, RenderTexture dst)
         {
-            int w = src.width, h = src.height, n = Gfx.Q == 0 ? 3 : 6; var s = src;
+            if (Bloom.On) { bloom.Render(src, dst, post, bloomNight, Gfx.Q); return; }
+            int w = src.width, h = src.height, n = Gfx.Q == 0 ? 3 : 6; var s = src;   // eski yol
             for (int k = 0; k < n; k++) { w = Mathf.Max(2, w / 2); h = Mathf.Max(2, h / 2); mip[k] = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGBHalf); mip[k].filterMode = FilterMode.Bilinear; mip[k].wrapMode = TextureWrapMode.Clamp; Graphics.Blit(s, mip[k], post, 3); s = mip[k]; }
             for (int k = n - 1; k > 0; k--) Graphics.Blit(mip[k], mip[k - 1], post, 4);
-            post.SetTexture("_Bloom", mip[0]); post.SetFloat("_BloomK", .035f / n * 2); Graphics.Blit(src, dst, post, 5);   // parlama: mercek saçılması kadar, eşiksiz
+            post.SetTexture("_Bloom", mip[0]); post.SetFloat("_BloomK", .035f / n * 2); post.SetFloat("_BloomA", 1 - .035f / n * 2); Graphics.Blit(src, dst, post, 5);   // parlama: mercek saçılması kadar, eşiksiz
             for (int k = 0; k < n; k++) RenderTexture.ReleaseTemporary(mip[k]);
         }
     }
