@@ -7,7 +7,7 @@ namespace AsfaltSehir
     /// JS'deki Geo sınıfı: şehir koordinatlarında düz gölgeli (flat) birleşik mesh kurar.
     /// ToMesh() z'yi çevirip üçgen sırasını ters çevirerek Unity mesh'i üretir.
     /// </summary>
-    public class Geo
+    public partial class Geo
     {
         readonly List<Vector3> p = new List<Vector3>();
         readonly List<Vector3> n = new List<Vector3>();
@@ -101,6 +101,7 @@ namespace AsfaltSehir
         }
         public static bool CutPt(float x, float z, float m)
         {
+            if (Zone != null && Zone(x, z) < m + .8f) return true;   // organik sokak bölgesi (StreetZone)
             foreach (var c in Cuts) if (x > c.x - m && x < c.z + m && z > c.y - m && z < c.w + m) return true;
             return false;
         }

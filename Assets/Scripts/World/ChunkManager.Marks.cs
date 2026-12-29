@@ -28,6 +28,7 @@ namespace AsfaltSehir
         static NodeKind KindOf(int I, int J, out bool e, out bool w, out bool s, out bool n)
         {
             e = !Net.HClosed(I, J); w = !Net.HClosed(I - 1, J); s = !Net.VClosed(I, J); n = !Net.VClosed(I, J - 1);
+            if (StreetZone.On) { e |= StreetZone.Arm(I, J, 1, 0); w |= StreetZone.Arm(I, J, -1, 0); s |= StreetZone.Arm(I, J, 0, 1); n |= StreetZone.Arm(I, J, 0, -1); }   // organik sokak kapısı
             if (Net.RbAt(I, J) != null || Net.PEDN.Contains((I, J))) return NodeKind.None;   // göbek / yaya meydanı kendi işaretini çizer
             int arms = (e ? 1 : 0) + (w ? 1 : 0) + (s ? 1 : 0) + (n ? 1 : 0);
             if (Net.AVN.ContainsKey((I, J)) && arms > 0) return NodeKind.Junction;
@@ -66,7 +67,7 @@ namespace AsfaltSehir
             return false;
         }
         static bool MarkOk(float x, float z, bool alongX) =>
-            (!mkWater || !Wet(x, z)) && (!mkRb || !Net.OnRbRoad(x, z)) && (mkAve.Count == 0 || !OnCrossAve(x, z, alongX));
+            (!StreetZone.On || !StreetZone.In(x, z) || StreetZone.Inner(x, z) < -1 || StreetZone.StreetD(x, z) > 0) && (!mkWater || !Wet(x, z)) && (!mkRb || !Net.OnRbRoad(x, z)) && (mkAve.Count == 0 || !OnCrossAve(x, z, alongX));
 
         /// <summary>Eksen hizalı işaret şeridi: (u0..u1) boyunca, (v0..v1) enine; along x ise u = x, v = z. 1 m'lik parçalar halinde,
         /// her parça ayrı denetlenir (cadde/göbek/su).</summary>
@@ -74,7 +75,7 @@ namespace AsfaltSehir
         {
             if (u1 - u0 < .05f) return;
             // çevrede cadde/göbek/su yoksa bölmeye gerek yok: tek dörtgen
-            bool clear = !mkWater && !mkRb && mkAve.Count == 0;
+            bool clear = !mkWater && !mkRb && mkAve.Count == 0 && !StreetZone.In(alongX ? (u0 + u1) / 2 : v0, alongX ? v0 : (u0 + u1) / 2);
             int k = clear ? 1 : Mathf.Max(1, Mathf.CeilToInt((u1 - u0) / piece)); float st = (u1 - u0) / k, vm = (v0 + v1) / 2;
             for (int q = 0; q < k; q++)
             {
@@ -98,10 +99,11 @@ namespace AsfaltSehir
             {
                 // kavşakta açık kolların kenar çizgisi kaldırım köşesinde (RW) başlar → kapalı kol çizgisi de ±RW; L'de iki çizgi köşede birleşir
                 float cx = i * B, cz = j * B, L = nk == NodeKind.Junction ? RW : EDGE1;
-                if (!n) Yellow(g, true, cx - L, cx + L, cz, -1);
-                if (!s) Yellow(g, true, cx - L, cx + L, cz, 1);
-                if (!w) Yellow(g, false, cz - L, cz + L, cx, -1);
-                if (!e) Yellow(g, false, cz - L, cz + L, cx, 1);
+                // (organik bölgenin kapattığı kolda bordürü ve çizgisini bölge çizer)
+                if (!n && !StreetZone.ClosedV(i, j - 1)) Yellow(g, true, cx - L, cx + L, cz, -1);
+                if (!s && !StreetZone.ClosedV(i, j)) Yellow(g, true, cx - L, cx + L, cz, 1);
+                if (!w && !StreetZone.ClosedH(i - 1, j)) Yellow(g, false, cz - L, cz + L, cx, -1);
+                if (!e && !StreetZone.ClosedH(i, j)) Yellow(g, false, cz - L, cz + L, cx, 1);
             }
         }
 

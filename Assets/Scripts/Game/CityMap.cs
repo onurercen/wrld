@@ -194,6 +194,13 @@ namespace AsfaltSehir
                     else if (Net.DeadNode(i, j)) { g.Fill = bc; R(i * B - RW, j * B - RW, i * B + RW, j * B + RW); }
                 }
 
+            if (StreetZone.On)
+            {   // organik sokak bölgesi: iç zemin düz, sokaklar gerçek genişliğinde (caddeler aşağıda üstüne çizilir)
+                StreetZone.Ready(); g.Fill = H("#33373e"); R(StreetZone.X0 + RW, StreetZone.Z0 + RW, StreetZone.X1 - RW, StreetZone.Z1 - RW);
+                foreach (var S in StreetZone.Streets) { g.Round = true; g.Stroke = H("#5a606b"); g.LineWidth = 2 * S.hw * s; StrokePoly(S.p, S.hw); }
+                foreach (var mw in StreetZone.Mews) { g.Stroke = H("#4a4b52"); g.LineWidth = 2 * mw.hw * s; StrokePoly(new[] { mw.a, mw.b }, mw.hw); }
+                foreach (var q in StreetZone.Squares) { g.Fill = green; R(q.r.x, q.r.y, q.r.z, q.r.w); }
+            }
             foreach (var st in SITES)   // stad alanı ve sahası
             {
                 if (st.X1 < cx - hw || st.X0 > cx + hw || st.Z1 < cz - hh || st.Z0 > cz + hh) continue;
@@ -283,6 +290,17 @@ namespace AsfaltSehir
                 Painter.Angle = a * Mathf.Rad2Deg;
                 Painter.TextAbs(A.name, q.x, q.y, 11, FontStyle.BoldAndItalic, H("#d8dde4"), true, OL);
                 Painter.Angle = 0;
+            }
+            if (big && s > 1.4f && StreetZone.On)
+                foreach (var S in StreetZone.Streets)
+                {
+                    var c = StreetZone.At(S.p, S.cum, S.Len * .5f, out var u); var q = Q(c.x, c.y); if (!Vis(q)) continue; float a = Mathf.Atan2(u.y, u.x); if (Mathf.Abs(a) > Mathf.PI / 2) a += Mathf.PI;
+                    Painter.Angle = a * Mathf.Rad2Deg; Painter.TextAbs(S.name, q.x, q.y, S.major ? 11 : 10, FontStyle.BoldAndItalic, H("#d8dde4"), true, OL); Painter.Angle = 0;
+                }
+            if (big && s > 2.2f && StreetZone.On)
+            {
+                foreach (var mw in StreetZone.Mews) { var q = Q((mw.a.x + mw.b.x) / 2, (mw.a.y + mw.b.y) / 2); if (Vis(q)) Painter.TextAbs(mw.name, q.x, q.y, 9, FontStyle.Italic, H("#c3c8d0"), true, OL); }
+                foreach (var mw in StreetZone.Squares) { var q = Q((mw.r.x + mw.r.z) / 2, (mw.r.y + mw.r.w) / 2); if (Vis(q)) Painter.TextAbs(mw.name, q.x, q.y, 9, FontStyle.Bold, H("#cfe8c9"), true, OL); }
             }
             if (big && s > 1.2f)
                 foreach (var S in Traffic.BSTOPS)

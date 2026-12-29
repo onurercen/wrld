@@ -38,6 +38,8 @@ namespace AsfaltSehir
         public Traffic.Next next;
         public Traffic.AveState av;
         public Traffic.RbState rb;
+        /// <summary>Organik sokak bölgesinde (Traffic.Zone.cs); null: ızgara, cadde ya da göbekte.</summary>
+        public Traffic.ZoneState zs;
         // ---- hat otobüsü (JS: li, s, si, dw, cur) ----
         public int li, si, cur; public float s, dw;
 

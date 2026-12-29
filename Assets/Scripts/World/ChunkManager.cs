@@ -183,9 +183,10 @@ namespace AsfaltSehir
             MarkTicks += sw.ElapsedTicks - tm0; MarkN++;
             long t1 = sw.ElapsedMilliseconds;
             facS.Clear();
-            Geo.Cuts = Metro.CutsAt(i, j);   // istasyon binası / Overground merdiveni alanı (JS: CUTS)
-            try { BuildBlock(x, info, ch); if ((i, j) == NEASDEN) NeasdenSteps(x); if ((i, j) == BRITISH) BritishSteps(x); MuseumSigns(x); PedAveLayer(x); Arch(x, ch); if (Geo.Cuts != null) ClipCols(ch.cols); }   // PedAveLayer: Unity'ye özel yaya caddeleri
-            finally { Geo.Cuts = null; }
+            bool zone = StreetZone.Block(i, j); if (zone) { StreetZone.Ready(); Geo.Zone = StreetZone.Keep; }   // organik sokaklar (ChunkManager.Zone.cs)
+            Geo.Cuts = Metro.CutsAt(i, j) ?? (zone ? new List<Vector4>() : null);   // istasyon binası / Overground merdiveni alanı (JS: CUTS)
+            try { BuildBlock(x, info, ch); if ((i, j) == NEASDEN) NeasdenSteps(x); if ((i, j) == BRITISH) BritishSteps(x); MuseumSigns(x); PedAveLayer(x); if (zone) ZoneBlock(x); Arch(x, ch); if (Geo.Cuts != null) ClipCols(ch.cols); }   // PedAveLayer: Unity'ye özel yaya caddeleri
+            finally { Geo.Cuts = null; Geo.Zone = null; }
             ch.spots.RemoveAll(s => { if (s.act == Act.Sit || s.act == Act.Ground) return false; foreach (var c in ch.cols) if (!c.step && c.Contains(s.x, s.z, .12f)) return true; return false; });   // sonradan konan eşyanın içinde kalan yer
             long t2 = sw.ElapsedMilliseconds;
             if (LogSlow && t2 > 15) Debug.Log($"[AsfaltSehir] yavaş blok {i},{j} {info.kind}{(info.shore ? "/kıyı" : "")}: bilgi {t0} ms, yol {t1 - t0} ms, içerik {t2 - t1} ms");
@@ -290,6 +291,7 @@ namespace AsfaltSehir
             if (info.lm != null && System.Text.RegularExpressions.Regex.IsMatch(info.lm, "^[crgv]park$")) lamps.Clear();
             if (Net.CAMB.Contains((i, j))) { var cm = Net.CAM; lamps.RemoveAll(p => p.x > cm.xMin - 2 && p.x < cm.xMax + 2 && p.z > cm.yMin - 2 && p.z < cm.yMax + 2); }
             var site = SiteAt(i, j); if (site != null) lamps.RemoveAll(p => SiteIn(site, p.x, p.z, RW + SW));   // stad: yalnız çevre kaldırımında
+            if (Geo.Zone != null) lamps.RemoveAll(p => { float q = StreetZone.Asphalt(p.x, p.z); return q < .4f || q > 2.6f || StreetZone.StreetD(p.x, p.z) < 1; });
             Lamps(x, lamps);
             if ((info.kind == BlockKind.Normal || info.kind == BlockKind.Park || info.kind == BlockKind.Home) && !InCommon(i, j))
                 SidewalkDetail(x);   // Unity'ye özel: bordür, hissedilir zemin, sokak eşyası (ChunkManager.Street.cs); Rng tüketmez
@@ -542,7 +544,7 @@ namespace AsfaltSehir
             if (!semi) { Row(ax, az, A, true); Row(ax, az + A - dep, A, true); Row(ax, az + dep, A - 2 * dep, false); Row(ax + A - dep, az + dep, A - 2 * dep, false); }
             foreach (var g in cut)
             {
-                if (g.ped) continue;   // yaya caddesinde şerit çizgisi yok
+                if (g.ped || Geo.Zone != null) continue;   // yaya caddesinde şerit çizgisi yok; bölgede ZoneMarks çizer
                 float ang = Mathf.Atan2(-g.dz, g.dx);
                 for (float t = 1.5f; t < g.len; t += 6)
                 {
@@ -755,7 +757,7 @@ namespace AsfaltSehir
         {
             int i = x.i, j = x.j;
             if (Net.SiteH(i, j)) x.S.Box(i * B + RW, 0, j * B - RW, (i + 1) * B - RW, .25f, j * B + RW, cWalk);   // stad alanının içi: düz zemin
-            else if (Net.HRem(i, j))
+            else if (Net.HRem0(i, j))
             {
                 if (Net.RailAH(i, j)) RailGround(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true);
                 else if (Net.RailH(i, j)) { BoxC(x.S, (i + .5f) * B, .125f, j * B, B - 2 * RW, .25f, 2 * RW, cWalk); EndBollards(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true, NodeOpen(i, j), NodeOpen(i + 1, j)); }
@@ -764,7 +766,7 @@ namespace AsfaltSehir
                 else Plaza(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true, HP(i, j) && HP(i, j - 1), PKP(i, j) && PKP(i, j - 1));
             }
             if (Net.SiteV(i, j)) x.S.Box(i * B - RW, 0, j * B + RW, i * B + RW, .25f, (j + 1) * B - RW, cWalk);
-            else if (Net.VRem(i, j))
+            else if (Net.VRem0(i, j))
             {
                 if (Net.RailAV(i, j)) RailGround(x, i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, false);
                 else if (Net.RailV(i, j)) { BoxC(x.S, i * B, .125f, (j + .5f) * B, 2 * RW, .25f, B - 2 * RW, cWalk); EndBollards(x, i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, false, NodeOpen(i, j), NodeOpen(i, j + 1)); }

@@ -46,7 +46,7 @@ namespace AsfaltSehir
         class BFace { public Fr F; public float len, set; public int kind; public bool shop, main; }   // kind: 0 komşuya yaslı, 1 sokak, 2 avlu
         class Bld
         {
-            public float cx, cz, w, d, a, h, seed; public int st, n, front; public bool free, tower, plainFront, noProj; public Color pf; public float yb = .25f;
+            public float cx, cz, w, d, a, h, seed; public int st, n, front, face = -1; public bool free, tower, plainFront, noProj; public Color pf; public float yb = .25f;
             public Color wall, trim, frame, door; public float[] fy; public BFace[] f; public Col col;
             public float Top => fy[n];
             public Vector2 P(float u, float v) { float c = Mathf.Cos(a), s = Mathf.Sin(a); return new Vector2(cx + u * c + v * s, cz - u * s + v * c); }
@@ -65,6 +65,7 @@ namespace AsfaltSehir
         /// <summary>Arsaya bina koy (OBox ölçüleri). h istenen yükseklik; çarpışma yüksekliği üslubun kat yüksekliklerine göre düzeltilir.</summary>
         static Bld AddB(Ctx x, float cx, float cz, float w, float d, float a, float h, Col col, bool free = false, int st = -1, float yb = .25f)
         {
+            if (Geo.Zone != null && StreetZone.Removed(cx, cz)) return null;   // yeni sokağın üstünde kalan bina
             if (Geo.Cuts != null)
             {
                 float c = Mathf.Abs(Mathf.Cos(a)), s = Mathf.Abs(Mathf.Sin(a)), ex = c * w / 2 + s * d / 2, ez = s * w / 2 + c * d / 2;
@@ -99,6 +100,12 @@ namespace AsfaltSehir
             var mix = MIX[infill ? 3 : Zone(x.i, x.j, d)]; for (int k = 0; k < 9; k++) { if (r < mix[k]) return Tall(k, n); r -= mix[k]; }
             return Tall(VICT, n);
         }
+        /// <summary>Chelsea bölgesi: savaş sonrası/çağdaş/depo üslubu yerine Georgian, sıvalı, Viktorya ve kırmızı tuğla konak (boyut ve yer değişmez).</summary>
+        static int Chelsea(Bld b)
+        {
+            if (b.st <= MANS || b.n > 6) return b.st; float r = Geo.TH(Mathf.Floor(b.cx / 18), Mathf.Floor(b.cz / 18), 824);
+            return b.n >= 5 || Mathf.Min(b.w, b.d) > 13 ? MANS : r < .3f ? GEOR : r < .55f ? STUC : VICT;
+        }
         /// <summary>Sıra ev üslupları 5 kattan yükseğe çıkmaz: apartman ya da taş cepheye döner.</summary>
         static int Tall(int st, int n) => n > 8 && st < STON ? CONT : n > 5 && (st == GEOR || st == VICT) ? MANS : n > 6 && st == STUC ? STON : n > 6 && st == POST ? CONT : st;
 
@@ -107,7 +114,7 @@ namespace AsfaltSehir
         // =====================================================================
         static void Arch(Ctx x, Chunk ch)
         {
-            var L = x.blds; float ax = x.ax, az = x.az, A = x.A, dn = District(x.i, x.j); ch.det = x.det;
+            var L = x.blds; float ax = x.ax, az = x.az, A = x.A, dn = District(x.i, x.j); ch.det = x.det; bool zn = StreetZone.Block(x.i, x.j);   // organik bölge: cephe yönü gerçek sokağa göre
             foreach (var b in L)
             {
                 b.n = Mathf.Max(1, JsRound((b.h - b.yb) / 3.2f)); if (!b.tower) b.n = Mathf.Min(b.n, Mathf.Max(2, JsRound(Mathf.Min(b.w, b.d) * 1.05f + .5f)));   // dar arsada kalem gibi bina olmasın
@@ -118,13 +125,19 @@ namespace AsfaltSehir
                     var f = b.f[q]; int cov = 0;
                     for (int k = 1; k <= 3; k++) { var p = f.F.P(f.len * k / 4, -.6f); foreach (var o in L) if (o != b && o.col != null && o.col.Contains(p.x, p.y, 0)) { cov++; break; } }
                     var m = f.F.P(f.len / 2, -2.2f); bool street = b.free || m.x < ax - .4f || m.x > ax + A + .4f || m.y < az - .4f || m.y > az + A + .4f || (x.nearRoad != null && x.nearRoad(m.x, m.y));
+                    float fd = 0; if (zn) { fd = StreetZone.FrontD(m.x, m.y); street = b.free || fd < 6.5f; if (b.face == q) { street = true; cov = 0; } }
                     f.kind = cov >= 2 ? 0 : street ? 1 : 2;
                     foreach (var s in x.shopAt) { float du = (s.x - f.F.ox) * f.F.ux + (s.y - f.F.oz) * f.F.uz, dv = (s.x - f.F.ox) * f.F.vx + (s.y - f.F.oz) * f.F.vz; if (Mathf.Abs(dv) < .5f && du > 0 && du < f.len) f.shop = true; }
-                    if (f.kind == 1) { float sc = f.len + (q < 2 ? 4 : 0) + (f.shop ? 6 : 0) + Geo.TH(b.cx, b.cz, 830 + q); if (sc > best) { best = sc; b.front = q; } }
+                    if (f.kind == 1) { float sc = f.len + (q < 2 ? 4 : 0) + (f.shop ? 6 : 0) + Geo.TH(b.cx, b.cz, 830 + q); if (zn) sc = 60 - 4 * fd + (f.shop ? 30 : 0) + f.len * .3f + (b.face == q ? 200 : 0); if (sc > best) { best = sc; b.front = q; } }
+                }
+                if (zn && best < 0)
+                {   // hiçbir yüzü sokağa yakın değil: en yakın sokağa bakan açık yüz ön cephe olur
+                    float bd = 1e9f; int bq = -1; for (int q = 0; q < 4; q++) { if (b.f[q].kind == 0) continue; var m = b.f[q].F.P(b.f[q].len / 2, -2.2f); float fd = StreetZone.FrontD(m.x, m.y); if (fd < bd) { bd = fd; bq = q; } }
+                    if (bq >= 0) { b.f[bq].kind = 1; b.front = bq; best = 0; }
                 }
                 if (best >= 0) b.f[b.front].main = true;
                 bool shop = false; foreach (var f in b.f) shop |= f.shop;
-                if (b.st < 0) b.st = PickStyle(x, b, dn, b.n, shop);
+                if (b.st < 0) { b.st = PickStyle(x, b, dn, b.n, shop); if (zn) b.st = Chelsea(b); }
                 Palette(b); if (b.plainFront) { b.wall = b.pf; b.trim = Mt(Mul(b.pf, .82f), FacGeo.STONE); b.front = 0; foreach (var f in b.f) f.main = false; b.f[0].main = true; }
                 if (!b.tower) Floors(b, shop); else { b.n = 1; b.fy = new[] { b.yb, b.h }; }
                 // cephe geri çekmesi: dükkânsız sıra evlerde blok kenarı boyunca ortak (ön bahçe / avlu); sokak böylece yer yer genişler
@@ -134,7 +147,7 @@ namespace AsfaltSehir
                     for (int q = 0; q < 4; q++)
                     {
                         var f = b.f[q]; if (f.kind != 1 || f.shop || b.st > MANS) continue;
-                        float across = q < 2 ? b.d : b.w; if (across < 8.5f) continue;
+                        float across = q < 2 ? b.d : b.w; if (b.face >= 0) { if (q == b.face && across > 6.3f) set[q] = 1.35f; continue; } if (across < 8.5f) continue;
                         int side = Mathf.Abs(f.F.vx) > Mathf.Abs(f.F.vz) ? (f.F.vx > 0 ? 0 : 1) : (f.F.vz > 0 ? 2 : 3); float r = Geo.TH(x.i * 64 + side * 7, x.j * 64, 831);
                         set[q] = b.st == MANS ? (r < .5f ? 1.1f : 0) : r < .2f ? 0 : r < .5f ? 1.35f : r < .8f ? 1.9f : 2.5f;
                     }

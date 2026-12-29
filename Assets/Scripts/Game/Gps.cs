@@ -65,7 +65,7 @@ namespace AsfaltSehir
 
         static void Build()
         {
-            E.Clear(); OUT.Clear(); NP.Clear();
+            E.Clear(); OUT.Clear(); NP.Clear(); zone.Clear();
             NJ = ZJ1 - ZJ0 + 1;
             for (int I = XI0; I <= XI1; I++) for (int J = ZJ0; J <= ZJ1; J++) AddNode(new Vector2(I * B, J * B));
             nGrid = NP.Count;
@@ -74,7 +74,12 @@ namespace AsfaltSehir
                 {
                     var p = new Vector2(I * B, J * B);
                     if (I < XI1 && !Net.HClosed(I, J)) AddRoad(GridId(I, J), GridId(I + 1, J), new[] { p, p + new Vector2(B, 0) });
-                    if (J < ZJ1 && !Net.VClosed(I, J)) AddRoad(GridId(I, J), GridId(I, J + 1), new[] { p, p + new Vector2(0, B) });
+                    if (J < ZJ1 && !Net.VClosed(I, J))
+                    {
+                        StreetZone.Node mid = null; foreach (var n in StreetZone.On ? ZNodes() : NOZ) if (n.mid && n.I == I && n.J == J) mid = n;   // parça ortasındaki kapı
+                        if (mid == null) AddRoad(GridId(I, J), GridId(I, J + 1), new[] { p, p + new Vector2(0, B) });
+                        else { int m = zone[mid] = AddNode(mid.p); AddRoad(GridId(I, J), m, new[] { p, mid.p }); AddRoad(m, GridId(I, J + 1), new[] { mid.p, p + new Vector2(0, B) }); }
+                    }
                 }
             // caddeler: uçlar ızgara düğümü, bağlantı noktaları ara düğüm; yaya kısmı (trafik gibi ±6 m payla) atlanır
             for (int k = 0; k < Net.AVE.Count; k++)
@@ -86,6 +91,7 @@ namespace AsfaltSehir
                     int I = JsRound(p.x / B), J = JsRound(p.y / B);
                     cut.Add((s, I >= XI0 && I <= XI1 && J >= ZJ0 && J <= ZJ1 ? GridId(I, J) : AddNode(p)));
                 }
+                foreach (var zn in StreetZone.On ? ZNodes() : NOZ) if (zn.k == k) { int m = AddNode(AvePt(A, zn.s)); zone[zn] = m; cut.Add((zn.s, m)); }
                 foreach (var L in Traffic.LINKS)
                     if (L.k == k)
                     {
@@ -104,8 +110,18 @@ namespace AsfaltSehir
                     AddRoad(cut[q].node, cut[q + 1].node, run);
                 }
             }
+            // organik sokak bölgesi (StreetZone): düğümler ızgara kapısı, cadde kavşağı ya da iç kavşak
+            if (StreetZone.On)
+            {
+                foreach (var n in ZNodes()) if (n.grid) zone[n] = GridId(n.I, n.J); else if (n.k < 0 && !n.mid) zone[n] = AddNode(n.p);
+                for (int q = 0; q < StreetZone.Dirs.Count; q += 2)
+                { var d = StreetZone.Dirs[q]; var P = (Vector2[])d.c.Clone(); int a = zone[StreetZone.Nodes[d.a]], b = zone[StreetZone.Nodes[d.b]]; P[0] = NP[a]; P[P.Length - 1] = NP[b]; AddRoad(a, b, P); }
+            }
             builtLinks = Traffic.LINKS.Count;
         }
+        static readonly Dictionary<StreetZone.Node, int> zone = new Dictionary<StreetZone.Node, int>();
+        static readonly List<StreetZone.Node> NOZ = new List<StreetZone.Node>();
+        static List<StreetZone.Node> ZNodes() { StreetZone.Ready(); return StreetZone.Nodes; }
 
         // ---------- yola oturtma ----------
         struct Snap { public int e; public float t; public Vector2 p; public float d; }   // e: çift (yol) indeksi 2k, t: a'dan uzaklık

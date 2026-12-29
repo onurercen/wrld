@@ -111,7 +111,8 @@ namespace AsfaltSehir
             if (Cars.myCar != null && Hypot(Cars.myCar.x - x, Cars.myCar.z - z) < 40) { Hud.Toast("Araban hemen yanında"); return; }
             if (!Save.Spend(25)) return;
             float lx = Mod(x, B), lz = Mod(z, B), dx = Mathf.Min(lx, B - lx), dz = Mathf.Min(lz, B - lz), cx, cz, h;
-            if (dx < dz) { float k = JsRound(x / B) * B, s = Mathf.Sign(x - k); if (x == k) s = 1; cx = k + s * (RW - 1.1f); cz = z + 4; h = 0; }
+            if (StreetZone.Park(x, z, out cx, out cz, out h)) { }   // organik sokak bölgesi
+            else if (dx < dz) { float k = JsRound(x / B) * B, s = Mathf.Sign(x - k); if (x == k) s = 1; cx = k + s * (RW - 1.1f); cz = z + 4; h = 0; }
             else { float k = JsRound(z / B) * B, s = Mathf.Sign(z - k); if (z == k) s = 1; cz = k + s * (RW - 1.1f); cx = x + 4; h = Mathf.PI / 2; }
             Cars.PlaceOwned(Save.sel, cx, cz, h, pcar);
             Hud.Toast(CarKind.All[Save.sel].name + " geldi");

@@ -85,13 +85,14 @@ namespace AsfaltSehir
             float half = A / 2; const int N = 3;
             float gap = (A - N * PW) / (N + 1), vb = VB;
             var S = x.S;
+            var cFence = StreetZone.Block(x.i, x.j) ? cStock : ChunkManager.cFence;
             if (backFence) F.Box(S, 0, half - .05f, A, half + .05f, .3f, 1.7f, cFence);
             if (backFence) x.cols.Add(F.Col(0, half - .05f, A, half + .05f, 1.7f));
             // ikiz ev aralarındaki yan yollar (araba yolu) ve sokak tarafındaki ön bahçe sınırı
             for (int g = 0; g <= N; g++)
             {
                 float u0 = g * (PW + gap), u1 = u0 + gap;
-                F.Box(S, u0 + .15f, 0, u1 - .15f, vb + .5f, .295f, .32f, cDrive);
+                if (!StreetZone.Block(x.i, x.j)) F.Box(S, u0 + .15f, 0, u1 - .15f, vb + .5f, .295f, .32f, cDrive);
                 // yan yolun sonunda bahçe kapısı ve çit: arka bahçeleri ayırır (blok uçlarında da)
                 if (g > 0 && g < N) { F.Box(S, u0 + gap / 2 - .04f, vb, u0 + gap / 2 + .04f, half, .3f, 1.7f, cFence); x.cols.Add(F.Col(u0 + gap / 2 - .04f, vb, u0 + gap / 2 + .04f, half, 1.7f)); }
                 F.Box(S, u0 + .2f, vb + .2f, u1 - .2f, vb + .28f, .3f, 1.8f, Mul(cFence, .85f));
@@ -124,6 +125,7 @@ namespace AsfaltSehir
 
         static void SemiPair(Ctx x, Frame F, float u0, float back, float ge, List<Vector4> tr)
         {
+            if (StreetZone.Block(x.i, x.j)) { ZonePair(x, F, u0, back, tr); return; }   // Chelsea: aynı tabanda iki sıra ev (ChunkManager.Zone.cs)
             var S = x.S; var W = x.W; float vb = VB, half = back;
             float um = u0 + HW, u1 = u0 + PW;
             // ortak duvar boyunca arka bahçe çiti

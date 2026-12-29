@@ -245,7 +245,9 @@ namespace AsfaltSehir
         public static bool SiteNode(int I, int J) => SiteH(I, J) && SiteH(I - 1, J) && SiteV(I, J);
 
         /// <summary>Yatay sokak parçası (i,j)→(i+1,j) araçlara kapalı mı (meydan/mews/park/ray). JS: hRem.</summary>
-        public static bool HRem(int i, int j)
+        public static bool HRem(int i, int j) => StreetZone.ClosedH(i, j) || HRem0(i, j);
+        /// <summary>Organik sokak bölgesi sayılmadan (eski ızgaradaki hali).</summary>
+        public static bool HRem0(int i, int j)
         {
             if (RailH(i, j) || SiteH(i, j)) return true;
             if (HOut(i, j) || HW(i, j) || (ProtH(i, j) && !PEDH.Contains((i, j))) || RbSegH(i, j) || (AVS.Contains((true, i, j)) && !remH.Contains((i, j)))) return false;
@@ -253,7 +255,8 @@ namespace AsfaltSehir
             if (HP(i, j) && HP(i, j - 1)) return true;
             return remH.Contains((i, j));
         }
-        public static bool VRem(int i, int j)
+        public static bool VRem(int i, int j) => StreetZone.ClosedV(i, j) || VRem0(i, j);
+        public static bool VRem0(int i, int j)
         {
             if (RailV(i, j) || SiteV(i, j)) return true;
             if (VOut(i, j) || VW(i, j) || VBr(i, j) || ProtV(i, j) || RbSegV(i, j) || (AVS.Contains((false, i, j)) && !PEDV.Contains((i, j)) && !remV.Contains((i, j)))) return false;
@@ -322,6 +325,7 @@ namespace AsfaltSehir
         /// <summary>Kapalı sokak / meydan zemini (yükseltilmiş). JS: onPlaza.</summary>
         public static bool OnPlaza(float x, float z)
         {
+            if (StreetZone.In(x, z)) return !InBlock(x, z) && StreetZone.Asphalt(x, z) >= 0;
             if (OnAveRoad(x, z)) return false;
             float a = Mod(x, B), b = Mod(z, B); bool nh = b < RW || b > B - RW, nv = a < RW || a > B - RW;
             if (nh && nv) { int I = JsRound(x / B), J = JsRound(z / B); return PEDN.Contains((I, J)) || ParkNode(I, J) || DeadNode(I, J) || RivN(I, J) || RailNode(I, J) || (ShoreNode(I, J) && ShorePocket(x, z, I, J)); }
@@ -330,7 +334,7 @@ namespace AsfaltSehir
             return false;
         }
 
-        public static float GY0(float x, float z) => (InBlock(x, z) && !OnAveRoad(x, z) && !OnRbRoad(x, z)) || Field(x, z) || OnPlaza(x, z)
+        public static float GY0(float x, float z) => StreetZone.In(x, z) ? (StreetZone.Asphalt(x, z) >= 0 ? .25f : 0) : (InBlock(x, z) && !OnAveRoad(x, z) && !OnRbRoad(x, z)) || Field(x, z) || OnPlaza(x, z)
             || (OnPedAve(x, z) && !OnOpenGrid(x, z)) ? .25f : 0;
         public static float BrY(float x, float z)
         {

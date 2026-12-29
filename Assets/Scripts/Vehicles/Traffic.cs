@@ -12,13 +12,13 @@ namespace AsfaltSehir
     /// Araçlar ızgarada sağdan gider (laneOf), kavşakta düz/sağa/sola rastgele döner, göbekte döner, caddelere girer.
     /// </summary>
     [DefaultExecutionOrder(10)] // oyuncudan sonra (JS frame: updateCar/updateFoot → updateAI → updatePeds)
-    public class Traffic : MonoBehaviour
+    public partial class Traffic : MonoBehaviour
     {
         public static Traffic I { get; private set; }
         public const int MaxCars = 26;
         static readonly float RE = Mathf.Sqrt(Net.RC * Net.RC - LANE * LANE);
 
-        public class Next { public float at; public Vector2Int nd; public int aveK = -1, aveDn; public float aveS = -1; public Net.RB rbR; public Vector2Int rbOd; }
+        public class Next { public float at; public Vector2Int nd; public int aveK = -1, aveDn; public float aveS = -1; public Net.RB rbR; public Vector2Int rbOd; public int zd = -1; }
         public class AveState { public int k, dn; public float s; }
         public class RbState { public Net.RB R; public Vector2Int od; public float a, aE, ex, ez; }
 
@@ -90,11 +90,11 @@ namespace AsfaltSehir
         /// <summary>Izgara düğümünden d yönünde düz gidip caddeye ortasından katılma. Tower Bridge: ızgarada köprü (8,8) parçasında
         /// biter, (8,9) ray geçişi yüzünden kapalı; oysa tabliye güneyde Tooley Street'e (z≈621) iner. Araç (8,9) düğümünü geçip
         /// at'ta caddeye s noktasından girer; caddede o noktadan geçen araç da köprüye (−d yönünde) dönebilir.</summary>
-        public class Link { public int I, J; public Vector2Int d; public int k; public float s, at; }
+        public class Link { public int I, J; public Vector2Int d; public int k, dn; public float s, at; }   // dn: katılım yönü (0: iki yön; dar açılı katılımda yalnız akış yönü)
         public static readonly List<Link> LINKS = new List<Link>();
         static void MakeLinks()
         {
-            LINKS.Clear();
+            LINKS.Clear(); ZoneJoins();
             int k = Net.AVE.FindIndex(A => A.name == "Tooley Street"); if (k < 0) return;
             var T = Net.AVE[k]; float bx = 8 * B, best = 1e9f, bs = 0;
             for (float q = 0; q <= T.len; q += .25f) { var pp = AvePos(T, q); if (Mathf.Abs(pp.x - bx) < best) { best = Mathf.Abs(pp.x - bx); bs = q; } }
@@ -114,10 +114,11 @@ namespace AsfaltSehir
         }
 
         /// <summary>Sonraki dönüş noktasını seç. JS: planNext.</summary>
-        static void PlanNext(Car c)
+        static void PlanNext(Car c, bool noZone = false)
         {
             var d = Dir(c);
             bool ax = d.x != 0; float p = ax ? c.x : c.z; int s = ax ? d.x : d.y; var rt = RightOf(d);
+            if (StreetZone.On && !noZone && !c.bike && ZonePlan(c, d, p, s)) return;   // organik sokak kapısı
             int road = JsRound((ax ? c.z : c.x) / B);
             float n = s > 0 ? (Mathf.Floor(p / B) + 1) * B : (Mathf.Ceil(p / B) - 1) * B;
             var opts = new List<Opt>(6);
@@ -130,7 +131,7 @@ namespace AsfaltSehir
                 if (lk != null)
                     foreach (var (dn, w) in new[] { (1, .7f), (-1, .3f) })
                     {
-                        var A = Net.AVE[lk.k]; if (A.PedS(lk.s + dn * 8)) continue;
+                        var A = Net.AVE[lk.k]; if (lk.dn != 0 && dn != lk.dn || A.PedS(lk.s + dn * 8)) continue;
                         opts.Add(new Opt { w = w, aveK = lk.k, aveDn = dn, aveS = lk.s, at = lk.at });
                     }
                 if (opts.Count == 0) opts.Add(new Opt { d = -d, w = 1, aveK = -1 });
@@ -204,9 +205,10 @@ namespace AsfaltSehir
         static void AveMove(Car c, float dt)
         {
             var A = Net.AVE[c.av.k]; float s0 = c.av.s; c.av.s += c.av.dn * c.sp * dt;
+            if (StreetZone.On && ZoneFromAve(c, s0)) return;   // organik sokağa dönüş
             // bağlantı noktasından geçerken köprüye dön (%40)
             foreach (var L in LINKS)
-                if (L.k == c.av.k && (s0 - L.s) * (c.av.s - L.s) < 0 && Random.value < .4f)
+                if (L.k == c.av.k && (L.dn == 0 || c.av.dn == -L.dn) && (s0 - L.s) * (c.av.s - L.s) < 0 && Random.value < .4f)
                 {
                     var bd = -L.d; var bl = LaneOf(bd); float ox = c.x, oz = c.z;
                     nLinkOut++; c.av = null; SetDir(c, bd);
@@ -236,6 +238,7 @@ namespace AsfaltSehir
         public Car SpawnCar(bool near, bool bike = false)
         {
             float px0 = pl.x, pz0 = pl.z;
+            if (!bike && StreetZone.On) { var zc = ZoneSpawn(px0, pz0, near); if (zc != null) return zc; }
             if (!bike && Random.value < .3f)
                 for (int tries = 0; tries < 8; tries++)
                 {
@@ -291,13 +294,14 @@ namespace AsfaltSehir
             for (int n = Cars.all.Count - 1; n >= 0; n--)
             {
                 var c = Cars.all[n];
-                if (c.ai && !c.bl && c.av == null && c.rb == null && !c.parked && (Net.OnPlaza(c.x, c.z) || Water(c.x, c.z)) && !OnLink(c.x, c.z)) Cars.Remove(c);
+                if (c.ai && !c.bl && c.av == null && c.rb == null && c.zs == null && !c.parked && (Net.OnPlaza(c.x, c.z) || Water(c.x, c.z)) && !OnLink(c.x, c.z)) Cars.Remove(c);
             }
             foreach (var c in Cars.all)
             {
                 if (!c.ai) continue;
                 if (c.bl) { if (!c.tram) BusStep(c, dt); continue; }   // tramvayları Tramlink sürer
                 if (c.Down) { c.sp = 0; continue; }   // yere düşmüş bisikletli (BikeFall.cs)
+                if (c.zs != null) { ZoneStep(c, dt); continue; }
                 bool blocked = false, fallen = FallenAhead(c, 10);
                 if (c.ghost > 0) c.ghost -= dt;
                 else
@@ -308,7 +312,7 @@ namespace AsfaltSehir
                 float rl = c.ghost > 0 ? 99 : RiderAhead(c);   // bisikletlinin arkasında yavaşlar, ~3,5 sn sonra sollar
                 if (fallen) { blocked = true; c.wait = 0; }   // düşenin üstünden geçmez, kalkmasını bekler
                 else if (blocked || rl < c.max && !c.bike) { if ((c.wait += dt) > 3.5f) { c.ghost = 2.5f; c.wait = 0; } } else c.wait = 0;
-                float tgt = blocked || PedAhead(c, 10) ? 0 : Mathf.Min(c.max, rl); c.sp += Clamp(tgt - c.sp, -22 * dt, 7 * dt);   // Unity'ye özel: geçitteki yayaya yol ver, bisikletlinin arkasında yavaşla
+                float tgt = blocked || PedAhead(c, 10) || StreetZone.On && ZoneHold(c) ? 0 : Mathf.Min(c.max, rl); c.sp += Clamp(tgt - c.sp, -22 * dt, 7 * dt);   // Unity'ye özel: geçitteki yayaya yol ver, bisikletlinin arkasında yavaşla
                 if (c.av != null) AveMove(c, dt);
                 else if (c.rb != null) RbMove(c, dt);
                 else
@@ -318,7 +322,8 @@ namespace AsfaltSehir
                     {
                         if (ax) c.x = c.next.at; else c.z = c.next.at;
                         var nx = c.next;
-                        if (nx.aveK >= 0) AveEnter(c, nx.aveK, nx.aveDn, nx.aveS >= 0 ? nx.aveS : nx.aveDn > 0 ? 0 : Net.AVE[nx.aveK].len);
+                        if (nx.zd >= 0) { if (!ZoneFromGrid(c, nx.zd)) PlanNext(c, true); }
+                        else if (nx.aveK >= 0) AveEnter(c, nx.aveK, nx.aveDn, nx.aveS >= 0 ? nx.aveS : nx.aveDn > 0 ? 0 : Net.AVE[nx.aveK].len);
                         else if (nx.rbR != null) RbEnter(c, nx.rbR, nx.rbOd);
                         else { SetDir(c, nx.nd); PlanNext(c); }
                     }

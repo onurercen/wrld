@@ -110,6 +110,7 @@ namespace AsfaltSehir
         static readonly Color cAsph = Ct.Hex(0x3b3e44);
         static void KerbPiece(Geo g, Geo mk, Fr F, float a, float b, float uv0)
         {
+            if (Geo.Zone != null) return;   // bölgede bordürü ZoneBlock tek çizgiden kurar
             const float V = -.015f, Y = .264f;
             Vector3 A = F.P3(a, V, Y), A2 = F.P3(b, V, Y), C2 = F.P3(b, .22f, Y), C1 = F.P3(a, .22f, Y), D0 = F.P3(a, V, 0), D1 = F.P3(b, V, 0);
             // oluk: bordür dibinde ,85 m'lik asfalt şeridi; kir ve yaprak CityGround'da uv.y ile (GUTV + bordüre yakınlık)
@@ -169,7 +170,7 @@ namespace AsfaltSehir
                         if (!Edge(F.P((a + b) / 2, .18f)) && !Strip25(F.P((a + b) / 2, .18f), F.P((a + b) / 2, -.3f))) continue;
                         if (Geo.Cuts != null && (Geo.CutPt(F.P(a, .1f).x, F.P(a, .1f).y, .2f) || Geo.CutPt(F.P(b, .1f).x, F.P(b, .1f).y, .2f))) continue;
                         KerbPiece(x.S, x.mk, F, a, b, g.s0);
-                        if (!AveBay(g, sd, g.s0 + (a + b) / 2)) { Flat4(x.mk, F, a, b, -.45f, -.35f, MY, cYel); Flat4(x.mk, F, a, b, -.65f, -.55f, MY, cYel); }
+                        if (Geo.Zone == null && !AveBay(g, sd, g.s0 + (a + b) / 2)) { Flat4(x.mk, F, a, b, -.45f, -.35f, MY, cYel); Flat4(x.mk, F, a, b, -.65f, -.55f, MY, cYel); }
                     }
                     // S: cadde boyunca mutlak konum → kısa (kıvrımlı) parçalarda da aralık bozulmaz
                     void Every(float step, float off, System.Action<float, Fr> f)
@@ -223,7 +224,7 @@ namespace AsfaltSehir
             {
                 var g = A.segs[0]; foreach (var o in A.segs) if (s >= o.s0) g = o;
                 if (g.ped) return false;
-                float t = s - g.s0, px = g.ax + g.dx * t + g.nx * sd * PARKV, pz = g.az + g.dz * t + g.nz * sd * PARKV; if (!InMap(Mathf.FloorToInt(px / B), Mathf.FloorToInt(pz / B))) return false;
+                float t = s - g.s0, px = g.ax + g.dx * t + g.nx * sd * PARKV, pz = g.az + g.dz * t + g.nz * sd * PARKV; if (StreetZone.In(px, pz) && (StreetZone.StreetD(px, pz) < 8 || ZoneCrossNear(px, pz))) return false; if (!InMap(Mathf.FloorToInt(px / B), Mathf.FloorToInt(pz / B))) return false;
                 // keskin dönüş: cebin iç yanı caddenin öteki parçasındaki şeride taşmasın (park yeri her parçadan ~PARKV uzakta kalmalı)
                 foreach (var o in A.segs) if (Net.SegDist(px, pz, o) < PARKV - .3f) return false;
                 if (((int)((s - s0) / 1.5f) & 3) != 2) continue;   // aşağıdaki pahalı denetimler 6 m'de bir (araba ortaları)

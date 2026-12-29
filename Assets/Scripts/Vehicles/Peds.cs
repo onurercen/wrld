@@ -13,7 +13,7 @@ namespace AsfaltSehir
     /// (araba boşluğu bekler, yola inince Traffic durur: Crossers). Durakta inenler Adopt ile buraya katılır.
     /// </summary>
     [DefaultExecutionOrder(11)]
-    public class Peds : MonoBehaviour
+    public partial class Peds : MonoBehaviour
     {
         public const int MaxPeds = 150;
         const float PE = RW + 1.5f, PL = B - 2 * PE, XL = 2 * PE;
@@ -22,7 +22,7 @@ namespace AsfaltSehir
         {
             public Person p, m; public Pet dog; public float[] seg; public int i, j;
             public float lat, t, dir, sp, off, down, ph, x, z, face, y = .25f, cy = .25f, amt = .6f, ms = .62f;
-            public int cr, ck, cd; public float q, cw, cx, cz; public Vector2 slide;   // cr: 1 geçitte; ck kenar, cd yön; q ilerleme; slide: çizgiye kayarak katılma payı
+            public int cr, ck, cd; public float q, cw, cx, cz; public Vector2 slide; public int lp = -1; public StreetZone.Cross zx; public bool zb;   // lp: bölge kaldırım döngüsü, zx: bölge geçişi (zb: b'den a'ya) · cr: 1 geçitte; ck kenar, cd yön; q ilerleme; slide: çizgiye kayarak katılma payı
         }
 
         readonly List<Ped> peds = new List<Ped>();
@@ -45,6 +45,7 @@ namespace AsfaltSehir
             {
                 foreach (var (i, j) in Net.PEDH) PEDSEG.Add(new[] { i * B + RW, j * B, (i + 1) * B - RW, j * B });
                 foreach (var (i, j) in Net.PEDV) PEDSEG.Add(new[] { i * B, j * B + RW, i * B, (j + 1) * B - RW });
+                if (StreetZone.On) { StreetZone.Ready(); foreach (var p in StreetZone.Passages) PEDSEG.Add(new[] { p.x, p.y, p.z, p.w, .9f }); }   // iki cadde arası yaya geçitleri
                 foreach (var s in SITES)   // stad çevresindeki kaldırım: blok boyu parçalar (5. sayı: dar şerit, ortadan en çok bu kadar sapar)
                 {
                     const float o = RW + 2.9f; for (int a = s.i; a < s.i + s.w; a++) foreach (float z in new[] { s.Z0 + o, s.Z1 - o }) PEDSEG.Add(new[] { a * B + RW, z, (a + 1) * B - RW, z, 1.2f });
@@ -60,7 +61,7 @@ namespace AsfaltSehir
         static T Pick<T>(IList<T> a) => a[Mathf.Min(a.Count - 1, (int)(Random.value * a.Count))];
         static bool PedH(int i, int j) => Net.PEDH.Contains((i, j)) && Net.HRem(i, j);
         static bool PedV(int i, int j) => Net.PEDV.Contains((i, j)) && Net.VRem(i, j);
-        static bool BlkOk(int i, int j) => InMap(i, j) && !WB(i, j) && !ShoreB(i, j) && Net.RbBlk(i, j) == null && !Net.CAMB.Contains((i, j)) && SiteAt(i, j) == null;   // stad çevresi: PEDSEG
+        static bool BlkOk(int i, int j) => !StreetZone.Block(i, j) && InMap(i, j) && !WB(i, j) && !ShoreB(i, j) && Net.RbBlk(i, j) == null && !Net.CAMB.Contains((i, j)) && SiteAt(i, j) == null;   // stad çevresi: PEDSEG
 
         /// <summary>Sokağın kalabalığı: sabah ve akşam işe gidiş geliş, gece seyrek.</summary>
         public static float Busy(float h) => h < 5.5f ? .2f : h < 7 ? .5f : h < 9.5f ? 1 : h < 16 ? .85f : h < 19.5f ? 1 : h < 22 ? .7f : h < 23.5f ? .45f : .28f;
@@ -100,6 +101,7 @@ namespace AsfaltSehir
             }
             // yakın bloklar daha sık seçilir (iki zarın toplamı); seyrek semtte ve banliyöde sokak daha sakin
             int bi = JsRound(pl.x / B - .5f + (Random.value + Random.value - 1) * 2.6f), bj = JsRound(pl.z / B - .5f + (Random.value + Random.value - 1) * 2.6f);
+            if (StreetZone.Block(bi, bj)) { ZoneSpawn(bi, bj); return; }
             if (!BlkOk(bi, bj) || Random.value > (ChunkManager.Suburb(bi, bj) ? .3f : .45f + District(bi, bj))) return;
             var Q = new Ped { i = bi, j = bj, t = Random.value * PL * 4, dir = Random.value < .5f ? 1 : -1, sp = 1.1f + Random.value * .6f, ph = Random.value * 6 };
             var w = Pos(Q); Q.x = w.x; Q.z = w.y; if (!first && Seen(Q.x, Q.z)) return; Dress(Q, District(bi, bj)); Q.y = Mathf.Max(0, GY(Q.x, Q.z)); peds.Add(Q); Put(Q);
@@ -116,13 +118,14 @@ namespace AsfaltSehir
         /// <summary>Durağın yanından tek başına geçen biri beklemeye durur: yayalardan çıkarılıp verilir.</summary>
         public Person Take(float x, float z, float r, out Vector2 at, out float face)
         {
-            at = default; face = 0; for (int n = 0; n < peds.Count; n++) { var P = peds[n]; if (P.m != null || P.dog != null || P.down > 0 || P.cr == 1 || P.seg != null || P.amt > .9f || Hypot(P.x - x, P.z - z) > r) continue; at = new Vector2(P.x, P.z); face = P.face; peds.RemoveAt(n); return P.p; }
+            at = default; face = 0; for (int n = 0; n < peds.Count; n++) { var P = peds[n]; if (P.m != null || P.dog != null || P.down > 0 || P.cr != 0 || P.lp >= 0 || P.seg != null || P.amt > .9f || Hypot(P.x - x, P.z - z) > r) continue; at = new Vector2(P.x, P.z); face = P.face; peds.RemoveAt(n); return P.p; }
             return null;
         }
 
         /// <summary>(x, z, normal x, normal z) — normal: kenara çekilme yönü. JS: pedPos.</summary>
         static Vector4 Pos(Ped p)
         {
+            if (p.lp >= 0) { var q = StreetZone.LoopAt(p.lp, p.t, out var nn); return new Vector4(q.x, q.y, nn.x, nn.y); }
             if (p.seg != null)
             {
                 float a = p.seg[0], b = p.seg[1], c = p.seg[2], d = p.seg[3], L = Hypot(c - a, d - b), t = Mod(p.t, 2 * L), f = t < L ? t : 2 * L - t, ux = (c - a) / L, uz = (d - b) / L;
@@ -171,10 +174,11 @@ namespace AsfaltSehir
                     // yere düşmüş: JS rotation.x = -1.45·k (Three'de x, yönelmeden sonra dünya x ekseninde)
                     P.down -= dt; float k = Mathf.Min(1, P.down * 2);
                     tr.SetPositionAndRotation(Ct.W(P.x, P.y + .3f * k, P.z), Quaternion.Euler(1.45f * k * Mathf.Rad2Deg, 0, 0) * Ct.Yaw(P.face)); P.m?.Idle(Time.time, n);
-                    if (P.cr == 1) Crossers.Add(new Vector2(P.x, P.z)); continue;
+                    if (P.cr != 0) Crossers.Add(new Vector2(P.x, P.z)); continue;
                 }
                 float ox = P.x, oz = P.z; bool stand = false; Vector4 v;
-                if (P.cr == 1)
+                if (P.cr == 2 || P.lp >= 0) v = ZoneWalk(P, dt, out stand);
+                else if (P.cr == 1)
                 {
                     int hx = HX[P.ck] * P.cd, hz = HZ[P.ck] * P.cd; const float W0 = .95f;
                     if (P.q < W0) P.q = Mathf.Min(W0, P.q + P.sp * dt);
@@ -189,7 +193,8 @@ namespace AsfaltSehir
                     if (P.seg == null && k0 != k1 && P.slide.sqrMagnitude < .1f && Random.value < .5f)
                     {   // köşe: karşıya geç
                         float x0 = P.i * B + PE, z0 = P.j * B + PE; int cn = P.dir > 0 ? k1 : k0; float kx = cn == 1 || cn == 2 ? x0 + PL : x0, kz = cn >= 2 ? z0 + PL : z0; int d = P.dir > 0 ? 1 : -1, hx = HX[k0] * d, hz = HZ[k0] * d;
-                        if (BlkOk(P.i + hx, P.j + hz) && ChunkManager.PedCross(kx, kz, hx, hz)) { P.cr = 1; P.ck = k0; P.cd = d; P.q = 0; P.cw = 0; P.cx = kx; P.cz = kz; v = new Vector4(kx, kz, k0 == 1 ? -1 : k0 == 3 ? 1 : 0, k0 == 0 ? 1 : k0 == 2 ? -1 : 0); }
+                        var zx = StreetZone.On ? StreetZone.OuterCross(P.i, P.j, k0, d) : null; if (zx != null) { ZoneCross(P, zx, true); v = Pos0(P); }
+                        else if (BlkOk(P.i + hx, P.j + hz) && ChunkManager.PedCross(kx, kz, hx, hz)) { P.cr = 1; P.ck = k0; P.cd = d; P.q = 0; P.cw = 0; P.cx = kx; P.cz = kz; v = new Vector4(kx, kz, k0 == 1 ? -1 : k0 == 3 ? 1 : 0, k0 == 0 ? 1 : k0 == 2 ? -1 : 0); }
                         else v = Pos(P);
                     }
                     else v = Pos(P);
@@ -199,7 +204,7 @@ namespace AsfaltSehir
                 if (P.slide != Vector2.zero) P.slide = Vector2.MoveTowards(P.slide, Vector2.zero, dt * 1.1f);
                 float keep = P.seg != null ? 0 : (P.cr == 1 ? P.cd : P.dir) * .2f;   // sağdan yürü: karşılaşanlar birbirinin içinden geçmesin
                 P.x = v.x + v.z * (P.off + keep) + P.slide.x; P.z = v.y + v.w * (P.off + keep) + P.slide.y;
-                if (P.cr == 0) Avoid(P, v.z, v.w);
+                if (P.cr == 0 && P.lp < 0) Avoid(P, v.z, v.w);
                 if (c != null && Hypot(c.x - P.x, c.z - P.z) < 1.9f && Mathf.Abs(c.v) > 3) { P.down = 3; c.v *= .75f; continue; }
                 if ((fr + n) % 5 == 0 || dt > .04f) P.cy = P.seg != null ? .25f : Mathf.Max(0, GY(P.x, P.z)); P.y = Mathf.MoveTowards(P.y, P.cy, dt * 1.6f);
                 float mv = Hypot(P.x - ox, P.z - oz);

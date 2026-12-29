@@ -14,7 +14,7 @@ namespace AsfaltSehir.EditorTools
     /// Normal kullanımda hiçbir şey yapmaz.
     /// </summary>
     [InitializeOnLoad]
-    public static class AutoShot
+    public static partial class AutoShot
     {
         struct Step { public float wait; public Action act; public string shot; public Func<bool> until; public string what; }
         [Serializable] class LmCol { public float x0, x1, z0, z1, h, cx, cz, r; }
@@ -97,6 +97,7 @@ namespace AsfaltSehir.EditorTools
         static void Build()
         {
             steps.Clear();
+            if (scen.StartsWith("ch_")) { Chelsea(); return; }
             if (scen == "surus")
             {
                 Car taxi = null;
