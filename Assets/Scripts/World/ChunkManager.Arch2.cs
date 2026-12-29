@@ -22,7 +22,7 @@ namespace AsfaltSehir
             float r = Geo.TH(b.cx, b.cz, 870), r2 = Geo.TH(b.cx, b.cz, 871), top = b.Top, hw = b.w / 2, hd = b.d / 2; var fs = facS; bool small = b.w < 4 || b.d < 5;
             Vector3 P(float u, float v, float y) { var p = b.P(u, v); return new Vector3(p.x, y, p.y); }
             float[] PH = { .86f, .74f, 0, .5f, .8f, .9f, .5f, .94f, .6f }; float ph = b.plainFront ? .78f : PH[b.st];
-            bool pitched = b.st == VICT && !small, mans = !small && !b.plainFront && b.n > 1 && (b.st == GEOR && r < .35f || b.st == STUC && r < .5f || b.st == MANS && r < .8f || b.st == STON && r < .6f);
+            bool pitched = b.st == VICT && !small, mans = !small && !b.plainFront && b.n > 1 && (b.st == GEOR && r < .35f * b.mansK || b.st == STUC && r < .5f * b.mansK || b.st == MANS && r < .8f * b.mansK || b.st == STON && r < .6f * b.mansK);
             var slate = Tint(r2 < .72f || b.st != VICT ? fSlate : C(ROOFS[(int)(r * 5)]), b.cx, b.cz, 872);
             if (!pitched) for (int q = 0; q < 4; q++)
                 {   // parapet: sokakta cephenin devamı, arkada/komşuda alçak duvar
@@ -78,7 +78,7 @@ namespace AsfaltSehir
             else
             {
                 FlatRoof(x, b.cx, b.cz, b.w - .5f, b.d - .5f, b.a, top, b.wall, Mul(b.wall, .5f), parapet: false, equip: b.st >= STON || b.plainFront);
-                if ((b.st == CONT || b.st == OFFI || b.st == WARE) && r < .5f && b.w > 8 && b.d > 9)
+                if (!b.noAttic && (b.st == CONT || b.st == OFFI || b.st == WARE) && r < .5f && b.w > 8 && b.d > 9)
                 {   // geri çekilmiş çatı katı ve teras korkuluğu
                     var F = b.f[0].F; float m = 2.1f, y1 = top + 3.05f; var fr = Mt(b.frame, FacGeo.METAL); for (int q = 0; q < 4; q++) { var f = b.f[q]; var o = f.F.P(m, m); var I = new Fr(o.x, o.y, f.F.ux, f.F.uz, f.F.vx, f.F.vz); Grid(fs, I, f.len - 2 * m, top, y1, fr, 1.6f, 3.05f, .04f, b.seed); }
                     FB(fs, F, m - .5f, b.w - m + .5f, m - .5f, b.d - m + .5f, y1, y1 + .22f, Mt(Ct.Hex(0x8b8b86), FacGeo.CONC), b.seed);
@@ -125,6 +125,7 @@ namespace AsfaltSehir
             {   // iki kaydırılmış dilim, biri daha alçak
                 float s = b.d * (.42f + .14f * r), k = 1.4f + 2 * r; TBox(x, b, -hw, hw - k, -hd, -hd + s, y, h, true); TBox(x, b, -hw + k, hw, -hd + s, hd, y, y + (h - y) * (.7f + .3f * r), false);
             }
+            else if (r < .67f && h - y > 34 && Quarter(x.i, x.j) == Q_CITY) TierTower(x, b, y, h);
             else if (r < .67f && h - y > 34)
             {   // kademeli: üst üçte bir içeri çekilir
                 float m = Mathf.Min(b.w, b.d) * .13f, ym = y + (h - y) * (.6f + .2f * r); TBox(x, b, -hw, hw, -hd, hd, y, ym, false); TBox(x, b, -hw + m, hw - m, -hd + m, hd - m, ym, h, true);

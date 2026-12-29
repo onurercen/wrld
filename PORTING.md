@@ -403,6 +403,14 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
 - Simge yapılar, kampüsler ve ek yapılar hâlâ eski `CityWall` dokusunu kullanır.
 - Test: `-asfaltShot <klasör> mimari0` / `mimari1` (semt türlerine göre görüntüler, iki yarı aynı anda koşabilir).
 
+### Semte göre kütle düzeni (Unity'ye özel, 2026-12-30)
+- `ChunkManager.Massing.cs`: `Arch()`'ın üslup, kat sayısı, çatı ve üst kat kararlarına semt kuralı uygular. Kurallar `RULE` tablosunda, sınırlar `Quarter(i, j)`'de (City, Soho, Westminster, Chelsea, nehir kıyısı). Arsalar, yollar ve `Rng` sırası değişmez; seçimler `Geo.TH` tuzları 1101–1120. Kuralı olmayan bloklar eskisiyle birebir aynıdır; `MassingOn = false` bütün şehri eski haline döndürür (blok kurulmadan önce).
+- **City**: Viktorya evlerinin bir bölümü ~18 m'lik gruplarla taş/ofis/çağdaş yapıya döner (tarihî yapılar kalır); uygun çağdaşta 1–3 kademe, camlı kulelerde 2–4 (`TierTower`). **Nehir**: uygun çağdaşların ~%35'i kademeli, derin teras nehre bakar. **Westminster / Chelsea**: ortak saçak ve daha çok mansart, kademe yok. **Soho**: ±1 kat, bitişik evlerde tek tük dar arka kanat (`RearWing`).
+- Sınırlar: geri çekme derinliğin %8–18'i, en az 1,5 m; üst hacim en az 6,5 m; ortak duvarda çekme yok. Komşusuz dar bina yükselmez (yoksa meydanda ince kule gibi durur). St Paul's ve Tower of London'ın 130 m çevresinde yükseltme 6 katla sınırlı.
+- Kademe: `Split` binayı alt gövde ve üst hacimlere (`Bld.upper`) ayırır; hepsi bloğun birleşik mesh'lerine girer, her hacmin kendi `Col` kutusu vardır. Cephe dört yüzlü dikdörtgene bağlı olduğundan L/U plan desteklenmez.
+- Ölçüm (RTX 4060 Laptop, 1600×900, kalite 2, 22 kamera, dönüşümlü üçer koşu): ortalama 8,94 → 9,05 ms, çizim 1664 → 1687, üçgen 1,53 → 1,56 M. `west_orta` görünümü her koşuda ~0,75 ms yavaş, nedeni bulunmadı.
+- Test: `AsfaltSehir.exe -asfaltBuildShot <klasör> -asfaltKutle` (`-gorselsiz`: yalnız ölçüm; `Test/MassTour.cs`).
+
 ### Işık ve atmosfer (Unity'ye özel, 2026-12-26)
 - Proje **Gamma** uzayında ve Built-in RP'de kalır (arayüz ve köşe renkleri değişmesin diye); dünya ise doğrusal ve HDR hesaplanır. Şehir gölgelendiricileri renkleri gamma'da karıştırır, en sonda `CityShade` (`CityLight.cginc`) doğrusala çevirip ortamı ve yansımayı ekler, güneşi/lambaları `LightingCity` (GGX) hesaplar. Ekrana `CityPost` çevirir (pozlama → AgX → hafif renk düzeni). Yeni gölgelendirici `CityLight.cginc`'i kullanmalı; doğrusal HDR yerine gamma renk yazarsa soluk görünür. Işıksız yüzeyler `ToLin(renk) * _CityUnl`.
 - `Atmosphere.cs` (kamerada; sokakta `Street`, içeride `Indoor`, ikisini de `DayNight` çağırır): güneş rengi, altı yönlü ortam ve pozlama tek saçılma formülünden. Formül C# (`SkyRad`) ve `CityAtmo.shader`'da (`Sky`) iki kez yazılıdır, birlikte değişmeli.
