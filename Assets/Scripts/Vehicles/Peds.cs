@@ -46,6 +46,11 @@ namespace AsfaltSehir
                 foreach (var (i, j) in Net.PEDH) PEDSEG.Add(new[] { i * B + RW, j * B, (i + 1) * B - RW, j * B });
                 foreach (var (i, j) in Net.PEDV) PEDSEG.Add(new[] { i * B, j * B + RW, i * B, (j + 1) * B - RW });
                 if (StreetZone.On) { StreetZone.Ready(); foreach (var p in StreetZone.Passages) PEDSEG.Add(new[] { p.x, p.y, p.z, p.w, .9f }); }   // iki cadde arası yaya geçitleri
+                foreach (var c in ChunkManager.CHURCHES) if (ChunkManager.ChurchBlock(c.i, c.j))   // iki bloğa yayılan kilise: kuzey, güney ve iki uç kaldırımı
+                {
+                    const float o = RW + 1.5f; float x0 = c.i * B, x1 = x0 + 2 * B, z0 = c.j * B, z1 = z0 + B;
+                    foreach (float z in new[] { z0 + o, z1 - o }) PEDSEG.Add(new[] { x0 + o, z, x1 - o, z, .6f }); foreach (float x in new[] { x0 + o, x1 - o }) PEDSEG.Add(new[] { x, z0 + o, x, z1 - o, .6f });
+                }
                 foreach (var s in SITES)   // stad çevresindeki kaldırım: blok boyu parçalar (5. sayı: dar şerit, ortadan en çok bu kadar sapar)
                 {
                     const float o = RW + 2.9f; for (int a = s.i; a < s.i + s.w; a++) foreach (float z in new[] { s.Z0 + o, s.Z1 - o }) PEDSEG.Add(new[] { a * B + RW, z, (a + 1) * B - RW, z, 1.2f });
@@ -61,7 +66,7 @@ namespace AsfaltSehir
         static T Pick<T>(IList<T> a) => a[Mathf.Min(a.Count - 1, (int)(Random.value * a.Count))];
         static bool PedH(int i, int j) => Net.PEDH.Contains((i, j)) && Net.HRem(i, j);
         static bool PedV(int i, int j) => Net.PEDV.Contains((i, j)) && Net.VRem(i, j);
-        static bool BlkOk(int i, int j) => !StreetZone.Block(i, j) && InMap(i, j) && !WB(i, j) && !ShoreB(i, j) && Net.RbBlk(i, j) == null && !Net.CAMB.Contains((i, j)) && SiteAt(i, j) == null;   // stad çevresi: PEDSEG
+        static bool BlkOk(int i, int j) => !StreetZone.Block(i, j) && InMap(i, j) && !WB(i, j) && !ShoreB(i, j) && Net.RbBlk(i, j) == null && !Net.CAMB.Contains((i, j)) && SiteAt(i, j) == null && !ChunkManager.ChurchBlock(i, j);   // stad çevresi: PEDSEG
 
         /// <summary>Sokağın kalabalığı: sabah ve akşam işe gidiş geliş, gece seyrek.</summary>
         public static float Busy(float h) => h < 5.5f ? .2f : h < 7 ? .5f : h < 9.5f ? 1 : h < 16 ? .85f : h < 19.5f ? 1 : h < 22 ? .7f : h < 23.5f ? .45f : .28f;

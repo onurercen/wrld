@@ -18,14 +18,14 @@ namespace AsfaltSehir
 
         static void ZoneBlock(Ctx x)
         {
-            Geo.Zone = null; float bx = x.i * B, bz = x.j * B; bool Mine(Vector2 p) => p.x >= bx && p.x < bx + B && p.y >= bz && p.y < bz + B;
+            Geo.Zone = null; bool luke = LukeNear(x.i, x.j); float bx = x.i * B, bz = x.j * B; bool Mine(Vector2 p) => p.x >= bx && p.x < bx + B && p.y >= bz && p.y < bz + B;
             var hs = new List<StreetZone.House>(); foreach (var h in StreetZone.Houses) if (Hypot(h.o.cx - bx - 32, h.o.cz - bz - 32) < 62) hs.Add(h);
-            float Sd(float px, float pz) { float d = StreetZone.StreetD(px, pz) - ZWALK; foreach (var h in hs) d = Mathf.Min(d, StreetZone.ColD(h.o, px, pz) - .5f); foreach (var p in StreetZone.Passages) d = Mathf.Min(d, StreetZone.SegD(p, px, pz) - 1.9f); return Mathf.Min(d, StreetZone.PavedD(px, pz) - .3f); }
+            float Sd(float px, float pz) { float d = StreetZone.StreetD(px, pz) - ZWALK; foreach (var h in hs) d = Mathf.Min(d, StreetZone.ColD(h.o, px, pz) - .5f); foreach (var p in StreetZone.Passages) d = Mathf.Min(d, StreetZone.SegD(p, px, pz) - 1.9f); if (luke) d = Mathf.Min(d, LUKE.D(px, pz) - LUKEM); return Mathf.Min(d, StreetZone.PavedD(px, pz) - .3f); }
             // 1) eski zemin ve koridor
             bool Flat(Vector3 a, Vector3 b, Vector3 c) => Mathf.Max(a.y, Mathf.Max(b.y, c.y)) <= .27f && StreetZone.Inner((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3) > -.02f;
             bool No(Vector3 a, Vector3 b, Vector3 c) => false;
             x.S.ZoneCut(Flat, Sd, .27f); foreach (var g in new[] { x.pr, x.pd, x.T, x.tx }) g.ZoneCut(No, Sd, .27f);
-            ZoneCols(x.cols, Sd); x.spots.RemoveAll(s => StreetZone.Asphalt(s.x, s.z) < .3f || Sd(s.x, s.z) < 0 && StreetZone.StreetD(s.x, s.z) > ZWALK);
+            if (luke) x.cols.RemoveAll(o => o.h > 4 && o.hw > 1.5f && o.hd > 1.5f && LukeHit(o)); ZoneCols(x.cols, Sd); LukeBlock(x); x.spots.RemoveAll(s => StreetZone.Asphalt(s.x, s.z) < .3f || Sd(s.x, s.z) < 0 && StreetZone.StreetD(s.x, s.z) > ZWALK);
             x.ins.Prune((q, at) => { float d = StreetZone.Asphalt(at.x, at.z); return StreetZone.StreetD(at.x, at.z) < .25f || (d > 3 && Sd(at.x, at.z) < 0); });
             // 2) zemin: kaldırım, bahçe çimi
             float X0 = Mathf.Max(bx, StreetZone.X0 + RW), X1 = Mathf.Min(bx + B, StreetZone.X1 - RW), Z0 = Mathf.Max(bz, StreetZone.Z0 + RW), Z1 = Mathf.Min(bz + B, StreetZone.Z1 - RW);
@@ -36,7 +36,7 @@ namespace AsfaltSehir
             // 3) yeni evler
             foreach (var h in StreetZone.Houses)
             {
-                if (!Mine(new Vector2(h.o.cx, h.o.cz))) continue; bool hit = false;
+                if (!Mine(new Vector2(h.o.cx, h.o.cz)) || luke && LukeHit(h.o)) continue; bool hit = false;
                 foreach (var c in x.cols) if (c.h > 4 && c.hw > 1.5f && c.hd > 1.5f && Col.ObbHit(c, h.o, -.1f)) { hit = true; break; }
                 if (hit) { ZoneSkipped++; Debug.LogWarning($"[AsfaltSehir] yeni ev yer bulamadı {h.o.cx:F1},{h.o.cz:F1}"); continue; }
                 var o = new Col { cx = h.o.cx, cz = h.o.cz, hw = h.o.hw, hd = h.o.hd, c = h.o.c, s = h.o.s, h = h.h }; x.cols.Add(o); ZoneHouses++;
@@ -92,7 +92,7 @@ namespace AsfaltSehir
             for (int a = Mathf.FloorToInt(bx / 8); a <= (bx + B) / 8; a++) for (int b = Mathf.FloorToInt(bz / 8); b <= (bz + B) / 8; b++)
                 {
                     var p = new Vector2((a + .2f + .6f * Geo.TH(a, b, 983)) * 8, (b + .2f + .6f * Geo.TH(a, b, 984)) * 8);
-                    if (!Mine(p) || Geo.TH(a, b, 985) > .45f || StreetZone.Asphalt(p.x, p.y) < 5 || StreetZone.AveD(p.x, p.y) < 13 || PassD(p.x, p.y) < 3.5f || StreetZone.PavedD(p.x, p.y) < 1.6f) continue;
+                    if (!Mine(p) || luke && LUKE.D(p.x, p.y) < 2.4f || Geo.TH(a, b, 985) > .45f || StreetZone.Asphalt(p.x, p.y) < 5 || StreetZone.AveD(p.x, p.y) < 13 || PassD(p.x, p.y) < 3.5f || StreetZone.PavedD(p.x, p.y) < 1.6f) continue;
                     bool ok = true; foreach (var c in x.cols) if (Mathf.Abs(c.cx - p.x) < 16 && Mathf.Abs(c.cz - p.y) < 16 && c.Contains(p.x, p.y, c.h > 4 ? 2.4f : .7f)) { ok = false; break; }
                     if (ok) foreach (var h in hs) if (StreetZone.ColD(h.o, p.x, p.y) < 2.4f) { ok = false; break; } if (ok) SolidTree(x, p.x, .25f, p.y, .65f + .4f * Geo.TH(a, b, 986));
                 }

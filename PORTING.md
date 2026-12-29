@@ -61,6 +61,9 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
      ChunkManager.Museums.cs: MusDoors kapı listesi, BuildMuseum girişte iç mekânı MUS_Y = -170'te kurar (katman UL), çıkışta DropMuseum siler. ms = "mus", Metro.ENV_MUS.
      Çarpışma Museum.cols (yükseklikler yerel, Col.step çalışır), eserler Mu.Ex, gezen ziyaretçiler Mu.Loop. Yeni müze: MusDoors'a satır + In... kurucusu. Test: muze (-muze id1,id2).
    - Ek (Unity'ye özel): ChunkManager.Extra.cs — boş kenar bölgelerde 5 yeni simge yapı (Abbey Mills, Olympia, Hoover Building, Wimbledon Windmill, Shooters Hill Water Tower). Test: -asfaltShot <klasör> ek.
+   - Kiliseler (Unity'ye özel, ChunkManager.Churches.cs): Westminster Cathedral (−9..−8,3), Southwark Cathedral (3..4,10), Christ Church Spitalfields (9..10,−4), St Luke's Chelsea
+     (Sydney Street, organik bölge). Ölçüler kodda gerçek metre (plan: OpenStreetMap izi); dördü de aynı CHK = 0,92 oranıyla küçülür. İlk üçü iki bloğa yayılır: çizim batı bloğunda,
+     çarpışma iki bloğa bölünür; aradaki sokak zaten kapalıydı (ChurchV: mews kurulmaz), yayalar dış kaldırımda (Peds PEDSEG). Test: -asfaltShot <klasör> kilise.
 7. ✅ Ekonomi ve arayüz: taksi görevleri, para, galeri/atölye/butik/emlak, HUD, mini harita, M haritası, duraklatma menüsü, kayıt.
    - ✅ Duraklatma ve ayarlar (Game/PauseMenu.cs; JS: #pause, openPause/closePause, applySettings, #reset): Esc/P — önce açık dükkan
      menüsünü, sonra büyük haritayı kapatır, yoksa duraklatmayı açar/kapatır (Esc'in tek sahibi; Hud/CameraRig/CityMap'teki Esc

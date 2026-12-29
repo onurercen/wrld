@@ -1206,6 +1206,14 @@ namespace AsfaltSehir.EditorTools
                 Do(() => Trees(true));
                 return;
             }
+            if (scen == "kilise")
+            {   // dört kilise (ChunkManager.Churches.cs): ön ve arka çapraz bakış
+                foreach (var (n, px, py, pz, lx, ly, lz) in new (string, float, float, float, float, float, float)[] {
+                    ("wcath_on", -400, 26, 285, -490, 28, 224), ("wcath_arka", -595, 50, 150, -510, 22, 224), ("southwark_on", 170, 22, 738, 250, 20, 672), ("southwark_arka", 345, 40, 612, 258, 18, 672),
+                    ("spitalfields_on", 552, 10, -198, 600, 26, -224), ("spitalfields_arka", 668, 28, -288, 615, 22, -224), ("stluke_on", -850, 9, 424, -806, 18, 402), ("stluke_ust", -735, 45, 345, -790, 12, 402) })
+                { Do(() => { Teleport(px, pz, 0, .3f, 9); FreeCam(px, py, pz, lx, ly, lz); }, 3); Shot("kilise_" + n); }
+                return;
+            }
             if (scen == "clapham")
             {
                 Do(() =>

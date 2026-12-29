@@ -47,6 +47,7 @@ namespace AsfaltSehir
             RegisterKingsCross();           // King's Cross istasyonu (ChunkManager.KingsCross.cs)
             RegisterCampus();               // University of London, Bloomsbury (ChunkManager.Campus.cs)
             RegisterImperial();             // Imperial College London, South Kensington (ChunkManager.Imperial.cs)
+            RegisterChurches();             // dört kilise (ChunkManager.Churches.cs)
             bool Ok(int i, int j)
             {
                 var info = GetBlockInfo(i, j);
@@ -189,7 +190,7 @@ namespace AsfaltSehir
                     return true;
                 }
             }
-            return KingsCross(x, key) || SainsburysExtra(x, key) || CampusExtra(x, key) || ImperialExtra(x, key) || LandmarksExtra(x, key);
+            return ChurchExtra(x, key) || KingsCross(x, key) || SainsburysExtra(x, key) || CampusExtra(x, key) || ImperialExtra(x, key) || LandmarksExtra(x, key);
         }
     }
 

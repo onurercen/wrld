@@ -66,6 +66,7 @@ namespace AsfaltSehir
         static Bld AddB(Ctx x, float cx, float cz, float w, float d, float a, float h, Col col, bool free = false, int st = -1, float yb = .25f)
         {
             if (Geo.Zone != null && StreetZone.Removed(cx, cz)) return null;   // yeni sokağın üstünde kalan bina
+            if (Geo.Zone != null && LukeNear(x.i, x.j) && LukeHit(col ?? Col.OBB(cx, cz, w / 2, d / 2, a, h))) return null;   // St Luke's Chelsea'nin yeri
             if (Geo.Cuts != null)
             {
                 float c = Mathf.Abs(Mathf.Cos(a)), s = Mathf.Abs(Mathf.Sin(a)), ex = c * w / 2 + s * d / 2, ez = s * w / 2 + c * d / 2;

@@ -291,6 +291,7 @@ namespace AsfaltSehir
             if (info.lm != null && System.Text.RegularExpressions.Regex.IsMatch(info.lm, "^[crgv]park$")) lamps.Clear();
             if (Net.CAMB.Contains((i, j))) { var cm = Net.CAM; lamps.RemoveAll(p => p.x > cm.xMin - 2 && p.x < cm.xMax + 2 && p.z > cm.yMin - 2 && p.z < cm.yMax + 2); }
             var site = SiteAt(i, j); if (site != null) lamps.RemoveAll(p => SiteIn(site, p.x, p.z, RW + SW));   // stad: yalnız çevre kaldırımında
+            if (info.lm != null && ChurchOf(info.lm) is Church chu) lamps.RemoveAll(p => chu.Hit(p.x, p.z, 1) || Mathf.Abs(p.x - (chu.i + 1) * B) < RW + SW);   // kilisenin ve kapalı sokağın içinde lamba olmaz
             if (Geo.Zone != null) lamps.RemoveAll(p => { float q = StreetZone.Asphalt(p.x, p.z); return q < .4f || q > 2.6f || StreetZone.StreetD(p.x, p.z) < 1; });
             Lamps(x, lamps);
             if ((info.kind == BlockKind.Normal || info.kind == BlockKind.Park || info.kind == BlockKind.Home) && !InCommon(i, j))
@@ -766,6 +767,7 @@ namespace AsfaltSehir
                 else Plaza(x, i * B + RW, j * B - RW, (i + 1) * B - RW, j * B + RW, true, HP(i, j) && HP(i, j - 1), PKP(i, j) && PKP(i, j - 1));
             }
             if (Net.SiteV(i, j)) x.S.Box(i * B - RW, 0, j * B + RW, i * B + RW, .25f, (j + 1) * B - RW, cWalk);
+            else if (ChurchV(i, j)) x.S.Box(i * B - RW, 0, j * B + RW, i * B + RW, .25f, (j + 1) * B - RW, cWalk);   // iki bloğa yayılan kilise: mews yerine düz zemin
             else if (Net.VRem0(i, j))
             {
                 if (Net.RailAV(i, j)) RailGround(x, i * B - RW, j * B + RW, i * B + RW, (j + 1) * B - RW, false);
@@ -1010,7 +1012,7 @@ namespace AsfaltSehir
         }
 
         /// <summary>Simge yapı bloğunun iç zemini taş mı (değilse çimen).</summary>
-        static bool StoneLm(string lm) => System.Text.RegularExpressions.Regex.IsMatch(lm, "^(trafalgar|strata|abbey|globe|cw|leicester|covent|monument|rcj|somerset|tate|stpancras|walkie|cheese|harrods|emirates|olympic|orbit|craven|stamford|spurs|brixton|selhurst|nocroydon|brentford|camden|loftus|den|cutty|ebrixton|picture|bmuseum|lloyds|wembley|abbeyrd|portobello|trellick|neasden|blib|granary|boxpark|bricklane|aquatics|lbstation|xolympia|xhoover|xabbeymills|xkx0|xkx1|xsainsburys|xbarbican|xpeckham|xwalthamstow|xbbc|xtwickenham)$") || lm.StartsWith("xuol");
+        static bool StoneLm(string lm) => System.Text.RegularExpressions.Regex.IsMatch(lm, "^(trafalgar|strata|abbey|globe|cw|leicester|covent|monument|rcj|somerset|tate|stpancras|walkie|cheese|harrods|emirates|olympic|orbit|craven|stamford|spurs|brixton|selhurst|nocroydon|brentford|camden|loftus|den|cutty|ebrixton|picture|bmuseum|lloyds|wembley|abbeyrd|portobello|trellick|neasden|blib|granary|boxpark|bricklane|aquatics|lbstation|xolympia|xhoover|xabbeymills|xkx0|xkx1|xsainsburys|xbarbican|xpeckham|xwalthamstow|xbbc|xtwickenham|xwcath)$") || lm.StartsWith("xuol");
 
         /// <summary>Nokta taş döşeli zeminde mi (kaldırım, meydan, yaya caddesi); park çimeni ve asfalt değil. Yer üstü, adım sesi için.</summary>
         public static bool OnPavement(float x, float z)
