@@ -28,7 +28,7 @@ namespace AsfaltSehir
         // radyo (Unity'ye özel): istasyon (0 kapalı) ve ses
         public static int rad = 1; public static float rvol = .6f;
         // grafik (Unity'ye özel, Gfx): kalite 0–3 (2 = Yüksek), kare sınırı 0–4 (4 = VSync)
-        public static int gq = 2, fps = 4, wet, yan;   // wet: ıslak zemin 0–2 (0 = kuru); yan: yansıma 0 = kaliteye göre, 1–5 = PlanarReflection.Levels
+        public static int gq = 2, fps = 4, wet, yan, hac, renk = 1;   // wet: ıslak zemin 0–2 (0 = kuru); yan: yansıma 0 = kaliteye göre, 1–5 = PlanarReflection.Levels; hac: hacimsel ışık, aynı düzen (Volumetric.Levels); renk: sinema renk düzeni
 
         public static bool Spend(float p)
         {
@@ -65,7 +65,7 @@ namespace AsfaltSehir
             public List<string> props = new List<string>();
             public float sens = 1; public int snd = 1, shd = 1;
             public int rad = 1; public float rvol = .6f;
-            public int gq = 2, fps = 4, wet, yan;   // eski kayıtta yoksa bu varsayılanlar kalır
+            public int gq = 2, fps = 4, wet, yan, hac, renk = 1;   // eski kayıtta yoksa bu varsayılanlar kalır
         }
 
         /// <summary>Varsayılana dön (JS: DEF). Domain reload kapalı olduğundan her Play'de gerekli.</summary>
@@ -80,14 +80,14 @@ namespace AsfaltSehir
             Up.motor = Mathf.Clamp(d.motor, 0, 3); Up.nitro = d.nitro > 0 ? 1 : 0; Up.grip = d.grip > 0 ? 1 : 0;
             shirt = d.shirt; hat = d.hat; gl = d.gl; hatOn = d.hatOn; glOn = d.glOn;
             props.Clear(); if (d.props != null) props.AddRange(d.props);
-            sens = d.sens > 0 ? d.sens : 1; snd = d.snd; shd = d.shd; gq = d.gq; fps = d.fps; wet = d.wet; yan = Mathf.Clamp(d.yan, 0, 5);
+            sens = d.sens > 0 ? d.sens : 1; snd = d.snd; shd = d.shd; gq = d.gq; fps = d.fps; wet = d.wet; yan = Mathf.Clamp(d.yan, 0, 5); hac = Mathf.Clamp(d.hac, 0, 5); renk = d.renk; Grading.On = renk != 0;
             rad = Mathf.Clamp(d.rad, 0, Radio.Names.Length - 1); rvol = Mathf.Clamp01(d.rvol);
         }
 
         static Data Capture()
         {
             var d = new Data { m = m, n = n, sel = sel ?? "", motor = Up.motor, nitro = Up.nitro, grip = Up.grip,
-                shirt = shirt, hat = hat, gl = gl, hatOn = hatOn, glOn = glOn, sens = sens, snd = snd, shd = shd, gq = gq, fps = fps, wet = wet, yan = yan, rad = rad, rvol = rvol };
+                shirt = shirt, hat = hat, gl = gl, hatOn = hatOn, glOn = glOn, sens = sens, snd = snd, shd = shd, gq = gq, fps = fps, wet = wet, yan = yan, hac = hac, renk = renk, rad = rad, rvol = rvol };
             d.cars.AddRange(cars); d.props.AddRange(props);
             foreach (var kv in col) d.col.Add(new KV { k = kv.Key, v = kv.Value });
             return d;

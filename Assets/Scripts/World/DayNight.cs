@@ -118,7 +118,7 @@ namespace AsfaltSehir
                     if (Mathf.Abs((ch.i + .5f) * B - cx) > 140 || Mathf.Abs((ch.j + .5f) * B - cz) > 140) continue;
                     foreach (var p in ch.lamps) { float d = (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz); if (d < 90 * 90) near.Add((d, p)); }
                 }
-                near.Sort((u, v) => u.d.CompareTo(v.d));
+                near.Sort((u, v) => u.d.CompareTo(v.d)); if (Atmosphere.I) Atmosphere.I.vol.Lamps(near);
                 for (int k = 0; k < pool.Length; k++)
                 {
                     if (k < near.Count) { pool[k].transform.position = Ct.W(near[k].p.x, near[k].p.y - .4f, near[k].p.z); pool[k].enabled = true; }

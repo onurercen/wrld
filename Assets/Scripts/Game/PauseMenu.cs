@@ -78,6 +78,8 @@ namespace AsfaltSehir
             UiKit.Check(p, "Gölgeler (kapatmak oyunu hızlandırır)", Save.shd != 0, on => { Save.shd = on ? 1 : 0; Apply(); });
             UiKit.Choice(p, "Zemin", Gfx.WetNames, Mathf.Clamp(Save.wet, 0, 2), Re(i => Save.wet = i));
             UiKit.Stepper(p, "Yansımalar", PlanarReflection.Name, Save.yan > 0, Save.yan < PlanarReflection.Levels.Length, Re(() => Save.yan--), Re(() => Save.yan++));
+            UiKit.Stepper(p, "Hacimsel ışık", Volumetric.Name, Save.hac > 0, Save.hac < Volumetric.Levels.Length, Re(() => Save.hac--), Re(() => Save.hac++));
+            UiKit.Check(p, "Sinema renk düzeni", Save.renk != 0, on => { Save.renk = on ? 1 : 0; Grading.On = on; });
             UiKit.Choice(p, "Kare sınırı", Gfx.FpsNames, Gfx.Fps, Re(i => { Save.fps = i; Apply(); }));
             if (!Application.isEditor || Save.Testing)   // editörde ekran ayarı etkisiz; testte satırlar yine görünsün
             {
@@ -106,8 +108,8 @@ namespace AsfaltSehir
         /// <summary>JS: #reset — ayarlar korunur, geri kalan her şey varsayılana döner; sahip olunan araba kaldırılır.</summary>
         public static void ResetProgress()
         {
-            float sens = Save.sens; int snd = Save.snd, shd = Save.shd, gq = Save.gq, fps = Save.fps, wet = Save.wet, yan = Save.yan, rad = Save.rad; float rvol = Save.rvol;
-            Save.Reset(); Save.sens = sens; Save.snd = snd; Save.shd = shd; Save.gq = gq; Save.fps = fps; Save.wet = wet; Save.yan = yan; Save.rad = rad; Save.rvol = rvol;
+            float sens = Save.sens; int snd = Save.snd, shd = Save.shd, gq = Save.gq, fps = Save.fps, wet = Save.wet, yan = Save.yan, hac = Save.hac, renk = Save.renk, rad = Save.rad; float rvol = Save.rvol;
+            Save.Reset(); Save.sens = sens; Save.snd = snd; Save.shd = shd; Save.gq = gq; Save.fps = fps; Save.wet = wet; Save.yan = yan; Save.hac = hac; Save.renk = renk; Grading.On = renk != 0; Save.rad = rad; Save.rvol = rvol;
             var pl = FindAnyObjectByType<PlayerController>();
             if (pl)
             {

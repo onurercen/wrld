@@ -124,6 +124,7 @@ namespace AsfaltSehir
             GI(L, jump); Clouds(S, jump);
             Shader.SetGlobalVector("_HazeP", new Vector4(1 / Mathf.Lerp(820, 420, Mathf.Max(low, night * .6f)), B * CR * .98f, 0, cloudF));
             post.SetVector("_Grade", new Vector4(1.24f, 1.12f, Mathf.Lerp(.008f, .022f, low * (1 - night)), Mathf.Lerp(.35f, 1, night)));
+            grading.Push(post, S.y, Gfx.WetK, false, jump); volOn = true; volSun = sc; volSunY = S.y;
         }
 
         /// <summary>Yer altı / iç mekân: ortam Metro.ApplyEnv'in yazdığı üç renkten; pozlama sabit.</summary>
@@ -131,7 +132,7 @@ namespace AsfaltSehir
         {
             Shader.SetGlobalFloat("_CityOut", 0); bloomNight = 0; Exposure = 1.3f; Vector4 u = Lin(RenderSettings.ambientSkyColor), e = Lin(RenderSettings.ambientEquatorColor), g = Lin(RenderSettings.ambientGroundColor);
             cube[0] = cube[1] = cube[4] = cube[5] = e; cube[2] = u; cube[3] = g; Shader.SetGlobalVectorArray("_AmbCube", cube); skySun = Vector3.down * 9;
-            Shader.SetGlobalVector("_CitySunCol", Vector4.zero); cam.backgroundColor = Lin(RenderSettings.fogColor); Globals(.85f); post.SetVector("_Grade", new Vector4(1.1f, 1.16f, .006f, 0));
+            Shader.SetGlobalVector("_CitySunCol", Vector4.zero); cam.backgroundColor = Lin(RenderSettings.fogColor); Globals(.85f); post.SetVector("_Grade", new Vector4(1.1f, 1.16f, .006f, 0)); grading.Push(post, 0, 0, true, false); volOn = false;
         }
         void Globals(float unl) { Shader.SetGlobalFloat("_CityExp", Exposure); Shader.SetGlobalFloat("_CityUnl", unl); }
 
@@ -219,9 +220,14 @@ namespace AsfaltSehir
             hooked = false;
         }
 
-        public Bloom bloom = new Bloom(); float bloomNight;
+        public Bloom bloom = new Bloom(); public Grading grading = new Grading(); public Volumetric vol = new Volumetric(); float bloomNight, volSunY; bool volOn; Vector4 volSun; PlayerController pl;
         readonly RenderTexture[] mip = new RenderTexture[6];
         void OnRenderImage(RenderTexture src, RenderTexture dst)
+        {
+            if (!pl) pl = FindAnyObjectByType<PlayerController>();
+            vol.Render(volOn ? cam : null, pl, post, volSun, bloomNight, volSunY); Glow(src, dst); vol.Done();
+        }
+        void Glow(RenderTexture src, RenderTexture dst)
         {
             if (Bloom.On) { bloom.Render(src, dst, post, bloomNight, Gfx.Q); return; }
             int w = src.width, h = src.height, n = Gfx.Q == 0 ? 3 : 6; var s = src;   // eski yol
