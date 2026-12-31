@@ -736,6 +736,8 @@ namespace AsfaltSehir
     public class Col
     {
         public float cx, cz, hw, hd, c = 1, s = 0, h;
+        /// <summary>0'dan büyükse yerden havada duran kütle (avlu geçidinin üstündeki kat): altından geçilir; ışık haritası ve kamera için vardır.</summary>
+        public float lo;
         public static Col AABB(float x0, float z0, float x1, float z1, float h) =>
             new Col { cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hw = Mathf.Abs(x1 - x0) / 2, hd = Mathf.Abs(z1 - z0) / 2, h = h };
         public static Col OBB(float cx, float cz, float hw, float hd, float a, float h) =>
@@ -775,6 +777,7 @@ namespace AsfaltSehir
         /// <summary>r yarıçaplı daireyi kutunun dışına iter. Değiştiyse true.</summary>
         public bool PushOut(ref float x, ref float z, float r)
         {
+            if (lo > 0) return false;
             if (round)
             {
                 float ddx = x - cx, ddz = z - cz, dd = Mathf.Sqrt(ddx * ddx + ddz * ddz), R = hw + r;

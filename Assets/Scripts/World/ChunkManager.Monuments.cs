@@ -20,14 +20,15 @@ namespace AsfaltSehir
                 x.det.Add(t => { for (float u = -174; u <= -148; u += 4.5f) foreach (float v in new[] { 355.5f, 372.5f }) { var F = new Fr(u, v, 1, 0, 0, 1); FB4(t.g, F, -.62f, .62f, -.62f, .62f, 16, 16.9f, c, .4f); foreach (float y in new[] { 17.9f, 19.1f, 20.05f }) FB4(t.g, F, -.64f, .64f, -.64f, .64f, y - .12f, y + .12f, Mx(c, 1.07f), .4f); Spire(t.g, u, v, .56f, 20.17f, 2.9f, Mx(c, .88f), .4f); } });   // çatı bacaları → fenerli fial
                 return;
             }
-            if (lm == "abbey") { var c = Mt(Ct.Hex(0xc4bca8), FacGeo.STONE); Around(x, -240, 345, -206, 359, 0, 16, 2, 4.2f, c, true, 15); Around(x, -227, 333, -217, 371, 0, 15, 2, 3.4f, c, true, 15); Around(x, -247, 340, -240, 347, 0, 33, 4, 3.5f, c, true, 15, .9f); Around(x, -247, 357, -240, 364, 0, 33, 4, 3.5f, c, true, 15, .9f); return; }
+            if (lm == "abbey") { var c = Mt(Ct.Hex(0xc4bca8), FacGeo.STONE); if (GothicOn) AbbeyGothic(x, c); else { Around(x, -240, 345, -206, 359, 0, 16, 2, 4.2f, c, true, 15); Around(x, -227, 333, -217, 371, 0, 15, 2, 3.4f, c, true, 15); } Around(x, -247, 340, -240, 347, 0, 33, 4, 3.5f, c, true, 15, .9f); Around(x, -247, 357, -240, 364, 0, 33, 4, 3.5f, c, true, 15, .9f); return; }
+            if (lm == "rcj" && GothicOn) { RoyalCourts(x); return; } if (lm == "stpancras" && GothicOn) { StPancras(x); return; }
             if (lm == "stpauls") { var c = Mt(Ct.Hex(0xcfc9ba), FacGeo.STONE); Around(x, 141, 203, 179, 244, 0, 18, 2, 4.2f, c, false, 15); Around(x, 136, 215, 184, 231, 0, 18, 2, 4, c, false, 15); Around(x, 143, 238, 149, 244, 18, 26, 1, 3, c, false, 15); Around(x, 171, 238, 177, 244, 18, 26, 1, 3, c, false, 15); }
         }
         /// <summary>Eksene hizalı kutunun dört yüzü. sides: 1 −z, 2 +z, 4 −x, 8 +x. cor: köşe kulesi yarı genişliği (0 yok).</summary>
         static void Around(Ctx x, float x0, float z0, float x1, float z1, float y0, float y1, int fl, float bay, Color c, bool gothic, int sides, float cor = 0)
         {
             var A = new[] { (new Fr(x0, z0, 1, 0, 0, 1), x1 - x0), (new Fr(x1, z1, -1, 0, 0, -1), x1 - x0), (new Fr(x0, z1, 0, -1, 1, 0), z1 - z0), (new Fr(x1, z0, 0, 1, -1, 0), z1 - z0) };
-            for (int k = 0; k < 4; k++) if ((sides >> k & 1) != 0) { var (F, L) = A[k]; x.det.Add(t => { if (gothic) Gothic(t, F, L, y0, y1, fl, bay, c, cor); else Classic(t, F, L, y0, y1, fl, bay, c); }); }
+            for (int k = 0; k < 4; k++) if ((sides >> k & 1) != 0) { var (F, L) = A[k]; int per = gothP; var c2 = gothC; x.det.Add(t => { if (gothic && per != GP_OLD) GothicP(t, per, F, L, y0, y1, fl, bay, c, cor, c2); else if (gothic) Gothic(t, F, L, y0, y1, fl, bay, c, cor); else Classic(t, F, L, y0, y1, fl, bay, c); }); }
             if (cor > 0) x.det.Add(t => { foreach (float cx in new[] { x0, x1 }) foreach (float cz in new[] { z0, z1 }) Turret(t, cx, cz, cor * .62f, y0, y1 + 2.4f, c); });
         }
         /// <summary>Dört yanı da görünen kutu (FB arka yüzü çizmez).</summary>

@@ -143,7 +143,11 @@ namespace AsfaltSehir
                 {   // çift kat yüksekliğinde lobi, kalın ayaklar
                     Grid(g, F, L, y0, yl, lead, 3, 5.6f, .03f, sd); for (int k = 0; k <= nb; k += 2) { float u = Mathf.Clamp(pit * k, .4f, L - .4f); FB(g, F, u - .4f, u + .4f, -.35f, 0, y0, yl, Mt(c, b.st == TGLASS ? FacGeo.METAL : FacGeo.STONE), sd, 7); } FB(g, F, -.3f, L + .3f, -.5f, 0, yl - .5f, yl + .1f, c, sd);
                 }
-                if (b.st == TGLASS)
+                if (b.st == TGLASS && b.cw > 0)
+                {
+                    CurtainSkin(g, F, L, yl, y1, fl, b, false); for (int k = 9; k < fl; k += 11) FB(g, F, 0, L, -.18f, 0, yl + k * fh, yl + k * fh + fh * .85f, Mx(c, .75f), sd, 25);
+                }
+                else if (b.st == TGLASS)
                 {
                     bool fins = sd < .6f; Grid(g, F, L, yl, y1, c, 1.5f, fh, sd < .3f ? .12f : .3f, sd); int st = fins ? 1 : 2; for (int k = 0; k <= nb; k += st) { float u = Mathf.Clamp(pit * k, .08f, L - .08f); FB(g, F, u - .06f, u + .06f, fins ? -.3f : -.14f, 0, yl, y1, c, sd, 7); }
                     for (int k = 9; k < fl; k += 11) FB(g, F, 0, L, -.1f, 0, yl + k * fh, yl + k * fh + fh * .85f, Mx(c, .75f), sd, 25);                       // tesisat katı panjuru
@@ -186,11 +190,11 @@ namespace AsfaltSehir
             void Lot(float cx, float cz, float w, float dp, float a, float h, int st, int side)
             {
                 var c = Col.OBB(cx, cz, w / 2, dp / 2, a, h); x.cols.Add(c); AddB(x, cx, cz, w, dp, a, h, c, false, st);
-                if (side >= 0 && open[side] && ShopSide(x, side, d)) ShopRow(x, SideFr(side, cx, cz, w, dp / 2), w);
+                if (side >= 0 && !CourtLot(x, side, (side < 2 ? cx - ax : cz - az) - w / 2, w) && open[side] && ShopSide(x, side, d)) ShopRow(x, SideFr(side, cx, cz, w, dp / 2), w);
             }
             if (!wharf && R(0) < .55f)
             {   // kesintisiz sokak cephesi: 9–20 m'lik parseller, 6–10 kat, ortada avlu
-                float dp = 13 + 2 * R(1), hb = 6 + 2.5f * R(2); int s = 0;
+                float dp = 13 + 2 * R(1), hb = 6 + 2.5f * R(2); int s = 0; CourtPlan(x, d, dp);
                 foreach (int side in new[] { 0, 1, 2, 3 })
                 {
                     float len = side < 2 ? A : A - 2 * dp, o = side < 2 ? 0 : dp, p = 0;

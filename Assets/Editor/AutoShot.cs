@@ -98,7 +98,7 @@ namespace AsfaltSehir.EditorTools
         {
             steps.Clear();
             if (scen.StartsWith("ch_")) { Chelsea(); return; }
-            if (scen == "tekne") { Boat_(); return; } if (scen == "cati_ozet") { HashAll(); return; } if (scen == "cati_sayim") { RoofScan(); return; }
+            if (scen == "tekne") { Boat_(); return; } if (scen == "cati_ozet") { HashAll(); return; } if (scen == "cati_sayim") { RoofScan(); return; } if (scen == "mim_sayim") { MimScan(); return; } if (scen == "mim_gecit") { MimGate(); return; }
             if (scen == "surus")
             {
                 Car taxi = null;

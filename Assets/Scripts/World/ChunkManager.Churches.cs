@@ -239,6 +239,7 @@ namespace AsfaltSehir
         static void SouthwarkCathedral(CB g)
         {
             Color st = Mt(Ct.Hex(0xb8ae98), FacGeo.STONE), wall = C("#a89e88"), hi = C("#cfc6b1");
+            Period(GP_EARLY);   // 13. yy gövdesi Erken Gotik; kule 14–15. yy: Dikey (Gotik dönemleri: ChunkManager.Gothic.cs)
             // orta nef (batı) ve koro (doğu): yan neflerin üstünde yüksek duvar + kurşun çatı
             foreach (var (a, b) in new[] { (0f, 34.5f), (45.5f, 69f) })
             {
@@ -259,6 +260,7 @@ namespace AsfaltSehir
             g.Mass(45.5f, 54, -18.5f, -10.3f, 7, wall); g.Gothic(45.5f, 54, -18.5f, -10.3f, 0, 7, 1, 4, st, false, true, true, false); g.Gable(45.5f, 54, -18.5f, -10.3f, 7.1f, 9.6f, chLead, wall, true);
             g.Mass(4, 9.5f, 10.3f, 13.2f, 6.5f, wall); g.Gable(4, 9.5f, 10.3f, 13.2f, 6.6f, 9.2f, chLead, hi, false);
             g.Arch(6.75f, 13.2f, 0, 3.6f, 2.6f, 0, 1, .06f, hi); g.Arch(6.75f, 13.2f, 0, 2.6f, 2.6f, 0, 1, .1f, chDoor);
+            Period(GP_OLD);
             // orta kule: 10,7 m kare; iki kat ikiz pencere, mazgal, köşelerde sivri fialler, saat
             const float cu = 40, r = 5.35f; g.Box(cu - r, cu + r, -r, r, 17, 39.5f, wall); g.Gothic(cu - r, cu + r, -r, r, 21, 38.3f, 2, 4.2f, st, true, true, true, true, 1.2f);
             foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 })

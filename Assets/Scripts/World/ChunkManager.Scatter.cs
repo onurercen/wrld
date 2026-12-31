@@ -208,7 +208,7 @@ namespace AsfaltSehir
         /// <summary>Duvar dibi ve kat arası bandı: bant pencere lentosu ile üst denizlik arasındadır, hiçbir ayrıntı cama binmez.</summary>
         static void WallScatter(Ctx x, Bld b, BFace f, int q)
         {
-            if (b.tower || b.plainFront || f.len < 2.6f) return; var F = f.F; float L = f.len; float H(int k) => Geo.TH(b.cx + q * 7.3f, b.cz + L, 980 + k); bool old = b.st <= VICT || b.st == WARE; float un = .5f + Unkempt(x.i, x.j);
+            if (b.tower || b.plainFront || b.cw > 0 || f.len < 2.6f) return; var F = f.F; float L = f.len; float H(int k) => Geo.TH(b.cx + q * 7.3f, b.cz + L, 980 + k); bool old = b.st <= VICT || b.st == WARE; float un = .5f + Unkempt(x.i, x.j);
             if (f.kind == 1)
             {
                 // duvar dibi otu ve biriken yaprak: dükkân önünde yok

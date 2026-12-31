@@ -92,7 +92,7 @@ namespace AsfaltSehir
             {
                 float t = dd * s / 24, x = tx + dx * t, y = ty + dy * t, z = tz + dz * t;
                 bool hit = false;
-                foreach (var c in cols) if (y - cy < c.h + (mus ? .2f : .5f) && c.Contains(x, z, mus ? .25f : .4f)) { hit = true; break; }
+                foreach (var c in cols) if (y - cy < c.h + (mus ? .2f : .5f) && (c.lo <= 0 || y > c.lo - .25f) && c.Contains(x, z, mus ? .25f : .4f)) { hit = true; break; }
                 // otobüs gövdesi de kamerayı durdursun (JS'de yoktu: otobüsten inince kamera otobüsün öbür yanına geçiyordu)
                 if (!hit && ms == "none" && y < 4.9f)
                     foreach (var b in Traffic.buses)

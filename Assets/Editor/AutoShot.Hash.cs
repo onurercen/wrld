@@ -21,6 +21,8 @@ namespace AsfaltSehir.EditorTools
             Part("carpisma", () => { foreach (var c in ch.cols) HA(new[] { c.cx, c.cz, c.hw, c.hd, c.c, c.s, c.h }); }); Part("lamba", () => { foreach (var l in ch.lamps) HA(new[] { l }); HA(new[] { ch.spots.Count, ch.solid.Count }); });
             Part("esyaAd", () => { foreach (var (n, m) in ch.ins.Mats().OrderBy(q => q.name, StringComparer.Ordinal)) HB(Encoding.UTF8.GetBytes(n)); });
             Part("esyaYer", () => { foreach (var t in ch.ins.Mats().Select(q => q.name + string.Join(",", Enumerable.Range(0, 16).Select(k => BitConverter.SingleToInt32Bits(q.m[k])))).OrderBy(q => q, StringComparer.Ordinal)) HB(Encoding.UTF8.GetBytes(t)); });
+            typeof(ChunkManager).GetMethod("BuildDetail", fl).Invoke(null, new object[] { ch }); var Y = ch.near.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh).ToArray();   // yakın cephe
+            Part("yakin", () => { foreach (var m in Y) { HB(Encoding.UTF8.GetBytes(m.name)); HA(m.sharedMesh.vertices); HA(m.sharedMesh.normals); HA(m.sharedMesh.colors32); HA(m.sharedMesh.triangles); m.sharedMesh.GetUVs(0, uvL); HA(uvL.ToArray()); m.sharedMesh.GetUVs(1, uvL); HA(uvL.ToArray()); } });
             return sb + head;
         }
         /// <summary>Taranan alan: merkez, bütün semtler, nehir ve banliyö örneği. part/parts: paralel koşular için dilim.</summary>

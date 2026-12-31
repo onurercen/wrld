@@ -142,7 +142,7 @@ namespace AsfaltSehir
             internal static bool own; static Geo P(int k) => own ? new Geo() : (pool[k] ??= new Geo()).Clear();   // own: ortak model üretimi (ChunkManager.Share.cs), blok kurulurken iç içe çalışır
             public bool cap, lo, hasLo, green; public int style; public Geo pt; public Instancing.Set ins; public List<Occlusion.Box> solid;   // cap: model üretiliyor; lo: uzak hali; pt: boyanabilir yüzeyler; green: blok çimenlik
             public Geo road = P(0), S = P(1), W = P(2), T = P(3), bulb = P(4), mk = P(5), pr = P(6), tx = P(7), pd = P(8);   // pr/pd: iri/ufak sokak eşyası, tx: yazılar (ChunkManager.StreetProps.cs)
-            public readonly List<Bld> blds = new List<Bld>(); public readonly List<System.Action<Dt>> det = new List<System.Action<Dt>>(); public readonly List<Vector2> shopAt = new List<Vector2>(); public System.Func<float, float, bool> nearRoad;   // mimari
+            public readonly List<Bld> blds = new List<Bld>(); public readonly List<System.Action<Dt>> det = new List<System.Action<Dt>>(); public readonly List<Vector2> shopAt = new List<Vector2>(); public System.Func<float, float, bool> nearRoad; public Court ct;   // mimari; ct: ChunkManager.Court.cs
             public float x0, z0, w, ax, az, A;
             public Transform go;
             public List<Vector3> lamps; public List<Spot> spots;
@@ -1089,7 +1089,7 @@ namespace AsfaltSehir
                     if (alongX) House(x0 + p, z0, wd, bd, true); else House(x0, z0 + p, bd, wd, false);
                     // Unity'ye özel: çarşı kenarında zemin kat dükkânı (ChunkManager.StreetProps.cs); Rng tüketmez
                     int side = alongX ? (z0 < az + 1 ? 0 : 1) : (x0 < ax + 1 ? 2 : 3);
-                    if (RoadSides(x.i, x.j)[side] && ShopSide(x, side, d))
+                    if (!CourtLot(x, side, side < 2 ? p : p + dep, wd) && RoadSides(x.i, x.j)[side] && ShopSide(x, side, d))
                         ShopRow(x, side == 0 ? new Fr(x0 + p, z0, 1, 0, 0, 1) : side == 1 ? new Fr(x0 + p, z0 + bd, 1, 0, 0, -1) : side == 2 ? new Fr(x0, z0 + p, 0, 1, 1, 0) : new Fr(x0 + bd, z0 + p, 0, 1, -1, 0), wd);
                     p += wd;
                 }
@@ -1136,13 +1136,13 @@ namespace AsfaltSehir
             else if (d > .62f) Downtown(x, d);   // Unity'ye özel: ChunkManager.Arch2.cs
             else
             {
-                Terrace(x, ax, az, A, d, pal);
+                CourtPlan(x, d, d > .42f ? 13 : 11); Terrace(x, ax, az, A, d, pal);
                 if (A - 26 > 6)
                 {
                     var tr = new List<Vector4>();
                     for (int k = 0; k < 4; k++) tr.Add(new Vector4(ax + 15 + x.R() * (A - 30), .25f, az + 15 + x.R() * (A - 30), .8f + x.R() * .4f));
-                    BoxC(x.S, ax + A / 2, .27f, az + A / 2, A - 26, .05f, A - 26, cGrass);
-                    Trees(x, tr);
+                    void Lawn() { BoxC(x.S, ax + A / 2, .27f, az + A / 2, A - 26, .05f, A - 26, cGrass); Trees(x, tr); }
+                    if (x.ct != null) x.ct.old = Lawn; else Lawn();   // avlu kurulamazsa eski bahçe
                 }
             }
         }

@@ -9,7 +9,7 @@ namespace AsfaltSehir
     /// uv1 = (1, genişlik, yükseklik, –); giydirme cephede uv0 = (metre, metre, tohum, –), uv1 = (2, aks, kat, parapet oranı).
     /// Köşe rengi = duvar/doğrama rengi, alfa = malzeme (aşağıdaki sabitler). Koordinatlar şehir düzeninde; ToObject z'yi çevirir.
     /// </summary>
-    public sealed class FacGeo
+    public sealed partial class FacGeo
     {
         public const float BRICK = 1, RENDER = .85f, STONE = .7f, CONC = .55f, METAL = .4f, RUST = .25f;   // RUST: derin derzli taş görünümlü sıva (zemin kat)
         readonly List<Vector3> p = new List<Vector3>(), n = new List<Vector3>();

@@ -122,10 +122,10 @@ namespace AsfaltSehir
 
         static Bld Upper(Bld b, Bld on, float[] s, float[] fy, int from, int n)
         {
-            var u = new Bld { cx = on.cx, cz = on.cz, w = on.w, d = on.d, a = b.a, h = b.h, seed = b.seed, st = b.st, n = n, free = b.free, noProj = true, upper = true, wall = b.wall, trim = b.trim, frame = b.frame, door = b.door, front = b.front };
+            var u = new Bld { cx = on.cx, cz = on.cz, w = on.w, d = on.d, a = b.a, h = b.h, seed = b.seed, st = b.st, n = n, free = b.free, noProj = true, upper = true, wall = b.wall, trim = b.trim, frame = b.frame, door = b.door, front = b.front, ct = b.ct, cw = b.cw, cwt = b.cwt };
             u.f = on.f; Frames(u, s); foreach (var f in u.f) { f.main = f.shop = false; f.set = 0; }
             u.fy = new float[n + 1]; System.Array.Copy(fy, from, u.fy, 0, n + 1); u.yb = u.fy[0];
-            if (b.st == CONT && Geo.TH(b.cx, b.cz, 1114) < .55f) u.wall = Mt(Ct.Hex(b.seed < .5f ? 0x5c6266 : 0x8a8f90), FacGeo.METAL);   // üst katlarda çinko/bakır levha kaplama yaygın
+            if (b.cw == 0 && b.st == CONT && Geo.TH(b.cx, b.cz, 1114) < .55f) u.wall = Mt(Ct.Hex(b.seed < .5f ? 0x5c6266 : 0x8a8f90), FacGeo.METAL);   // üst katlarda çinko/bakır levha kaplama yaygın
             return u;
         }
 
@@ -134,7 +134,7 @@ namespace AsfaltSehir
         {
             int r = b.front ^ 1, e0 = b.front < 2 ? 2 : 0; float dep = 2 + .8f * Geo.TH(b.cx, b.cz, 1111), dim = r < 2 ? b.d : b.w, wid = r < 2 ? b.w : b.d; int wall = b.f[e0].kind == 0 ? e0 : b.f[e0 + 1].kind == 0 ? e0 + 1 : -1;
             if (wall < 0 || b.f[r].kind != 2 || dim - dep < UPMIN || wid < 5) { b.step = 0; return; }
-            var w = new Bld { cx = b.cx, cz = b.cz, w = b.w, d = b.d, a = b.a, h = b.h, seed = b.seed, st = b.st, noProj = true, upper = true, wall = b.wall, trim = b.trim, frame = b.frame, door = b.door, front = r, yb = b.yb, f = b.f, hide = b.front };
+            var w = new Bld { cx = b.cx, cz = b.cz, w = b.w, d = b.d, a = b.a, h = b.h, seed = b.seed, st = b.st, noProj = true, upper = true, wall = b.wall, trim = b.trim, frame = b.frame, door = b.door, front = r, yb = b.yb, f = b.f, hide = b.front, ct = b.ct, cw = b.cw, cwt = b.cwt };
             var s = new float[4]; s[b.front] = dim - dep; s[wall ^ 1] = wid * (.35f + .1f * b.seed); Frames(w, s); foreach (var f in w.f) { f.main = f.shop = false; f.set = 0; } w.f[wall ^ 1].kind = 2;
             w.n = b.n - (b.n > 4 && Geo.TH(b.cx, b.cz, 1112) < .5f ? 2 : 1); w.fy = new float[w.n + 1]; System.Array.Copy(b.fy, w.fy, w.n + 1);
             var m = new float[4]; m[r] = dep; var keep = new float[4]; for (int e = 0; e < 4; e++) keep[e] = b.f[e].set; Frames(b, m); for (int e = 0; e < 4; e++) b.f[e].set = keep[e]; massP.Add(w);
@@ -163,7 +163,7 @@ namespace AsfaltSehir
                 for (int q = 0; q < 4; q++)
                 {
                     if (q == p.hide) continue; var f = p.f[q]; int qq = q; var pp = p;
-                    if (!wing && f.kind == 1 && f.len > 2.2f) x.det.Add(t => Facade(t, pp, pp.f[qq], qq)); else Rear(facS, p, f, q); if (wing) WallScatter(x, p, f, q);
+                    if (CourtSkin(x, p, f, q, false)) { } else if (!wing && f.kind == 1 && f.len > 2.2f) x.det.Add(t => Facade(t, pp, pp.f[qq], qq)); else Rear(facS, p, f, q); if (wing) WallScatter(x, p, f, q);
                 }
                 if (wing) { FlatRoof(x, p.cx, p.cz, p.w, p.d, p.a, p.Top, p.wall, Mul(p.wall, .5f), parapet: false, equip: false); for (int q = 0; q < 4; q++) if (q != p.hide) Par(p, q, 0, p.f[q].len, .42f, true); }
                 else if (p.cut != null) Deck(x, p); else Roof(x, p);

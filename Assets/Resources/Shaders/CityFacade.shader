@@ -153,7 +153,7 @@ Shader "AsfaltSehir/CityFacade"
             else
             {
                 // ---------------- pencere / giydirme ----------------
-                float2 size, l; float wid = seed, frame = 0, solid = 0, spand = 0; float3 fc = base; float type = IN.q0.w;
+                float2 size, l; float wid = seed, frame = 0, solid = 0, spand = 0, cwp = 0; float3 tint = 1; float cf0 = .055; float3 fc = base; float type = IN.q0.w;
                 if (IN.q1.x < 1.5)
                 {
                     size = IN.q1.yz; l = uv; float2 m = l * size, f = fw0 * size; float2 c = size * .5;
@@ -194,8 +194,26 @@ Shader "AsfaltSehir/CityFacade"
                 else
                 {
                     size = float2(IN.q1.y, IN.q1.z); float2 g = uv / size, f = fw0 / size; float2 id = floor(g); l = frac(g); wid = frac(seed + h12(id + seed * 9.1) * 7.31);
-                    float sr = IN.q1.w; spand = smoothstep(sr + f.y, sr - f.y, l.y);
+                    float sr = IN.q1.w, cw = floor(type + .5), ct = floor(cw / 8); cwp = cw - 8 * ct;
+                    if (cwp > .5)
+                    {   // giydirme cephe desenleri (ChunkManager.Curtain.cs): cwp 1 ızgara, 2 dikey, 3 yatay, 4 panel; ct cam tonu
+                        tint = ct < .5 ? float3(.93, .96, .94) : ct < 1.5 ? float3(.7, .81, .89) : ct < 2.5 ? float3(.52, .55, .58) : float3(.78, .86, .81); cf0 = ct < .5 ? .07 : ct < 1.5 ? .12 : ct < 2.5 ? .13 : .085;
+                        if (cwp > 3.5)
+                        {   // satır satır yarım kayan paneller: kapalı, yarım parapetli ya da boydan cam
+                            g.x += .5 * step(.5, frac(floor(g.y) * .5)); id = floor(g); l = frac(g); wid = frac(seed + h12(id + seed * 9.1) * 7.31); float r = h12(id + seed * 5.3), av = saturate(max(f.x, f.y) * 2.4 - .5);
+                            sr = r < .24 ? .995 : r < .5 ? .46 : .06; spand = lerp(smoothstep(sr + f.y, sr - f.y, l.y), .38, av); frame = max(ln(g.x, .045 / size.x, f.x), ln(g.y, .06 / size.y, f.y)); sr = min(sr, .9);
+                        }
+                        else
+                        {
+                            spand = smoothstep(sr + f.y, sr - f.y, l.y); float mx = cwp < 1.5 ? .075 : cwp < 2.5 ? .1 : .03, my = cwp < 1.5 ? .09 : cwp < 2.5 ? .02 : .05;
+                            frame = max(ln(g.x, mx / size.x, f.x) * (cwp > 2.5 ? saturate(1.4 - f.x * 4) : 1), max(ln(g.y, my / size.y, f.y), bar(l.y, sr, my * .8 / size.y, f.y)));
+                        }
+                    }
+                    else
+                    {
+                    spand = smoothstep(sr + f.y, sr - f.y, l.y);
                     frame = max(ln(g.x, .07 / size.x * 1.2, f.x), max(ln(g.y, .08 / size.y, f.y), bar(l.y, sr, .06 / size.y, f.y))) * .9;
+                    }
                     size.y *= 1 - sr; l.y = saturate((l.y - sr) / (1 - sr));
                 }
                 float hw = h12(float2(wid * 91.7, 3)), hl = h12(float2(wid * 57.3, 41)), pick = h12(float2(wid * 33.1, 9));
@@ -206,7 +224,8 @@ Shader "AsfaltSehir/CityFacade"
                 // perde, tül, stor
                 float fold = .82 + .18 * sin(l.x * size.x * 34 + wid * 40) * saturate(1.2 - fw0.x * size.x * 30); float3 cloth = lerp(float3(.72, .68, .6), lerp(float3(.45, .5, .55), float3(.62, .42, .34), pick), step(.55, hl));
                 float cur = 0;
-                if (hw < .34) { float open = .12 + .2 * h12(float2(wid, 19)); cur = max(step(l.x, open), step(1 - open * .9, l.x)); inside = lerp(inside, cloth * fold * .62, cur); }
+                if (cwp > .5) { inside *= tint; if (hw < .4) { float cut = .35 + .6 * h12(float2(wid, 3)); cur = step(cut, l.y); inside = lerp(inside, float3(.5, .505, .5) * lerp(1, tint, .5), cur * .85); } }   // ofis storu
+                else if (hw < .34) { float open = .12 + .2 * h12(float2(wid, 19)); cur = max(step(l.x, open), step(1 - open * .9, l.x)); inside = lerp(inside, cloth * fold * .62, cur); }
                 else if (hw < .5) { inside = lerp(inside, float3(.7, .7, .68) * fold, .55 * step(l.y, .97)); cur = .55; }
                 else if (hw < .68) { float cut = .3 + .55 * h12(float2(wid, 3)); cur = step(cut, l.y); inside = lerp(inside, cloth * (.75 + .1 * step(frac(l.y * size.y * 18), .5) * saturate(1.3 - fw0.y * size.y * 40)), cur); }
                 // yansıma: gerçek gök + karşı binalar (CityEnv); cam tam düz değil, pencereden pencereye hafif eğik
@@ -215,14 +234,16 @@ Shader "AsfaltSehir/CityFacade"
                 float dirt = .06 * vn(l * size * 6 + wid * 9) + .1 * smoothstep(.18, 0, min(l.y, min(l.x, 1 - l.x)));
                 float on = step(hl, .42) * smoothstep(hl / .42 * .7, hl / .42 * .7 + .12, _CityNight);
                 float3 lit = pick < .25 ? float3(1, .84, .54) : pick < .5 ? float3(1, .95, .79) : pick < .75 ? float3(1, .91, .66) : float3(.81, .89, 1);
+                if (cwp > .5) lit = pick < .7 ? float3(1, .96, .87) : float3(.88, .94, 1);
                 float gls = (1 - saturate(frame)) * (1 - solid) * (1 - spand);
                 float3 spc = fc * (.55 + .2 * h12(float2(wid, 31))); float ff = saturate(frame);
+                if (cwp > .5) { float pv = h12(float2(wid, 31)); spc = cwp < 1.5 ? lerp(tint * .3, fc, .22) * (.92 + .16 * pv) : cwp < 2.5 ? tint * (.2 + .04 * pv) : cwp < 3.5 ? fc : fc * (.7 + .38 * pv); }
                 fc *= .9 + .12 * vn(uv * 7 + wid * 11);                                                                       // boya eskimesi
                 float pane = gls * (1 - saturate(ff));
                 al = lerp(lerp(dirt * float3(.5, .48, .44), spc, spand), fc, saturate(ff + solid));
                 // oda: gündüz göğün camdan giren payı, gece kendi lambası
                 em = gls * (1 - refl) * (ToLin(inside * 1.5) * _AmbCube[2].rgb * .85 * (1 - on) + on * ToLin(saturate(inside * 2.1 + .1)) * ToLin(lit) * lampy * 1.1 * _CityUnl * (1 + _EmK.z));
-                bool gp = gls + spand > .5; rough = gp ? .045 : solid > .5 ? .5 : .55; f0 = gp ? .055 : .04; tr = gp;
+                bool gp = gls + spand > .5 && !(cwp > 2.5 && spand > .5); rough = gp ? .045 : cwp > .5 ? .38 : solid > .5 ? .5 : .55; f0 = gp ? cf0 : .04; tr = gp;
                 if (gp) sn = normalize(wn + T * wob.x + float3(0, wob.y, 0));
             }
             o.Emission = em;

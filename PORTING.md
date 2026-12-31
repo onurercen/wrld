@@ -509,3 +509,13 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
 - `Core/Thames.cs`: altı açık altı köprü (Westminster, Waterloo, Blackfriars, Tower, Rotherhithe, Greenwich), nehir boyunca konum, su çarpışmaları. Pişirilmiş tabliyenin altı yüklenirken yükseltilir (`Lift`, −1,3 → −0,55), blok dolgusu bu köprülerde konmaz (`RoadLayer`). Yol yüksekliği değişmedi; su ile tabliye arası 2,05 m. Öteki köprüler dolu.
 - `Vehicles/BoatSim.cs`: hareket, parkur (`Course`), rakip kaptan. `Game/BoatRace.cs`: akış (`ms = "boat"`). `World/RiverWorld.cs`: iskele, Tower Bridge temelleri, tekne modeli, köpük, şamandıralar. Kamera: `CameraRig.BoatCam` köprüden önce tabliyenin altına iner.
 - Test: `tekne`.
+
+### Giydirme cephe, avlu, Gotik (Unity'ye özel, 2026-12-31)
+- Her birinin geri dönüş anahtarı var: `-eskicam` (`CurtainOn`), `-eskiavlu` (`CourtsOn`), `-eskigotik` (`GothicOn`). Üçü kapalıyken bütün blokların mesh ve çarpışma özeti önceki sürümle bit düzeyinde aynı. Kararlar `Geo.TH` konum özetinden gelir; blok `Rng` akışına dokunulmaz.
+- **Giydirme cephe** (`ChunkManager.Curtain.cs`, `CityFacade.shader`): yalnız modern üsluplar (`st >= CONT`), 80 bina.
+- **Avlu** (`ChunkManager.Court.cs`): 42 kapalı avlu; dikdörtgen, bölünmüş, U, L. Kemerli geçit bina kütlesinden `Geo.Cut.cs` ile oyulur; oyuncu yürür, araba giremez. Geçidin üstündeki kütlenin kutusunda `Col.lo > 0`: `PushOut` onu yok sayar, ışık haritası saymaya devam eder. Geçit önündeki küçük sokak eşyası kaldırılır, sokak ağacı kalır.
+- **Chelsea avluları** (`ChunkManager.CourtChelsea.cs`): elle çizilmiş 7 düzensiz sınır (`ORG`). Sokak ağı değişirse yeniden çizilmeli.
+- **Gotik** (`ChunkManager.Gothic.cs`): dönem `Period()` ile seçilir. Erken: Southwark gövdesi. Süslü: Abbey nef ve transeptleri. Dikey: kuleler (eski `Gothic()`). Neo-Gotik: Kraliyet Mahkemeleri, St Pancras ve Westminster/City'de 19 köşe kurum binası (`GothLot`). Sıradan sıra evlere uygulanmaz.
+- Ölçüm (RTX 4060 Laptop, 1600×900, 16 kamera, kapalı → açık): kare 5,47 → 5,32 ms (oynama içinde), çizim 1533 → 1538, bellek 672 → 706 MB, kurulum 678 → 738 ms.
+- Bilinen: Gotik payandaların ayrı çarpışma testi yapılmadı; (−1,−2) geçidinin önünde bir sokak ağacı duruyor.
+- Test: `mim_sayim` (sayım ve hata listesi), `mim_gecit` (gerçek oyuncu geçitlerden yürür; çıktı klasöründe sayımın `yol` satırlarından `yol.txt` ister), `cati_ozet` (bit düzeyinde özet). `RoofTour` GPU süresi için `enableFrameTimingStats` ister; projede kapalı.

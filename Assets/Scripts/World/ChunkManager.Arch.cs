@@ -47,7 +47,7 @@ namespace AsfaltSehir
         class Bld
         {
             public float cx, cz, w, d, a, h, seed; public int st, n, front, face = -1; public bool free, tower, plainFront, noProj; public Color pf; public float yb = .25f;
-            public int step, hide = -1; public bool upper, level, noAttic; public float mansK = 1; public float[] cut; public RoofRow row; public float eave; public int cov; public Bld[] mate; public float ridge;   // semte göre kütle (ChunkManager.Massing.cs)
+            public int step, hide = -1; public bool upper, level, noAttic; public float mansK = 1; public float[] cut; public RoofRow row; public float eave; public int cov; public Bld[] mate; public float ridge; public int cw, cwt; public bool ct, noDoor; public int gq = -1, goth; public float gu;   // semte göre kütle (ChunkManager.Massing.cs)
             public Color wall, trim, frame, door; public float[] fy; public BFace[] f; public Col col;
             public float Top => fy[n];
             public Vector2 P(float u, float v) { float c = Mathf.Cos(a), s = Mathf.Sin(a); return new Vector2(cx + u * c + v * s, cz - u * s + v * c); }
@@ -116,7 +116,7 @@ namespace AsfaltSehir
         // =====================================================================
         static void Arch(Ctx x, Chunk ch)
         {
-            var L = x.blds; float ax = x.ax, az = x.az, A = x.A, dn = District(x.i, x.j); ch.det = x.det; int mq = Quarter(x.i, x.j), mid = mq == Q_NONE || RULE[mq].level <= 0 ? 0 : MidFloors(L); bool zn = StreetZone.Block(x.i, x.j);   // organik bölge: cephe yönü gerçek sokağa göre
+            var L = x.blds; float ax = x.ax, az = x.az, A = x.A, dn = District(x.i, x.j); ch.det = x.det; int mq = Quarter(x.i, x.j), mid = mq == Q_NONE || RULE[mq].level <= 0 ? 0 : MidFloors(L); bool zn = StreetZone.Block(x.i, x.j); int cwLast = 0;   // organik bölge: cephe yönü gerçek sokağa göre
             foreach (var b in L)
             {
                 b.n = Mathf.Max(1, JsRound((b.h - b.yb) / 3.2f)); if (!b.tower) b.n = Mathf.Min(b.n, Mathf.Max(2, JsRound(Mathf.Min(b.w, b.d) * 1.05f + .5f)));   // dar arsada kalem gibi bina olmasın
@@ -140,13 +140,14 @@ namespace AsfaltSehir
                 if (best >= 0) b.f[b.front].main = true;
                 bool shop = false; foreach (var f in b.f) shop |= f.shop;
                 bool own = b.st >= 0; if (!own) { b.st = PickStyle(x, b, dn, b.n, shop); if (zn) b.st = Chelsea(b); }
-                Mass(x, b, mq, mid, own);
+                Mass(x, b, mq, mid, own); if (CurtainOn) Curtain(x, b, mq, dn, ref cwLast);
             }
             if (RoofsOn) RoofRows(x, L, mq, dn);   // sıralar, çatı kararı, ortak saçak (ChunkManager.Roofs.cs)
+            if (zn && CourtsOn) OrgMark(x, L); else if (x.ct != null) CourtMark(x, L);   // avlu planı ve geçit (ChunkManager.Court.cs)
             foreach (var b in L)
             {
                 bool shop = false; foreach (var f in b.f) shop |= f.shop;
-                Palette(b); if (b.plainFront) { b.wall = b.pf; b.trim = Mt(Mul(b.pf, .82f), FacGeo.STONE); b.front = 0; foreach (var f in b.f) f.main = false; b.f[0].main = true; }
+                b.goth = GothLot(b, mq); if (b.goth > 0) { b.noProj = true; b.step = 0; } Palette(b); if (b.goth > 0) GothPal(b); if (b.plainFront) { b.wall = b.pf; b.trim = Mt(Mul(b.pf, .82f), FacGeo.STONE); b.front = 0; foreach (var f in b.f) f.main = false; b.f[0].main = true; } if (b.cw > 0) CurtainPal(b);
                 if (!b.tower) { Floors(b, shop); if (b.row != null) EaveFit(b); } else { b.n = 1; b.fy = new[] { b.yb, b.h }; }
                 // cephe geri çekmesi: dükkânsız sıra evlerde blok kenarı boyunca ortak (ön bahçe / avlu); sokak böylece yer yer genişler
                 if (!b.tower && !b.free && !b.noProj)
@@ -166,11 +167,12 @@ namespace AsfaltSehir
                 for (int q = 0; q < 4; q++)
                 {
                     var f = b.f[q]; int qq = q; var bb = b;
-                    if (f.kind == 1 && f.len > 2.2f) x.det.Add(t => Facade(t, bb, bb.f[qq], qq)); else Rear(facS, b, f, q); WallScatter(x, b, f, q);
+                    if (CourtSkin(x, b, f, q, f.kind == 1)) { } else if (f.kind == 1 && f.len > 2.2f) x.det.Add(t => Facade(t, bb, bb.f[qq], qq)); else Rear(facS, b, f, q); WallScatter(x, b, f, q);
                 }
-                if (massP.Count == 0) RoofOf(x, b); else Parts(x, b); Solid(x, b, b.Top);
+                if (massP.Count == 0) RoofOf(x, b); else Parts(x, b); if (b.gq < 0) Solid(x, b, b.Top);
             }
-            if (RoofsOn) RoofBuild(x); if (RoofTest != null) RoofCensus(x, L, mq);
+            if (x.ct != null && x.ct.gate != null) CourtBuild(x);
+            if (RoofsOn) RoofBuild(x); if (RoofTest != null) RoofCensus(x, L, mq); if (MimTest != null) MimCensus(x, L, mq);
             dFar.g.Clear(); dFar.r.Clear(); foreach (var a in x.det) a(dFar);
         }
 
@@ -270,7 +272,8 @@ namespace AsfaltSehir
         /// <summary>Avluya bakan ya da komşuya yaslanan cephe: düz duvar; avluda sade pencereler.</summary>
         static void Rear(FacGeo g, Bld b, BFace f, int q)
         {
-            var wc = b.st == STUC || b.st == STON || b.st == OFFI ? Mt(Ct.Hex(WALLC[GEOR][(int)(b.seed * 5)]), FacGeo.BRICK) : Mx(b.wall, .95f);
+            if (b.cw > 0 && f.kind == 2 && f.len >= 2.4f) { CurtainRear(g, b, f); return; }
+            var wc = b.cw > 0 ? Mt(Ct.Hex(0x9b9890), FacGeo.CONC) : b.st == STUC || b.st == STON || b.st == OFFI ? Mt(Ct.Hex(WALLC[GEOR][(int)(b.seed * 5)]), FacGeo.BRICK) : Mx(b.wall, .95f);
             FW(g, f.F, 0, f.len, 0, b.yb, b.Top, wc, b.seed); if (f.kind != 2 || f.len < 2.4f) return;
             int nb = Mathf.Max(1, JsRound(f.len / 3)); float st = f.len / nb;
             for (int fl = 0; fl < b.n; fl++) for (int k = 0; k < nb; k++)
@@ -289,10 +292,10 @@ namespace AsfaltSehir
             var S = STY[b.st]; var F = f.F; float L = f.len, seed = b.seed, yb = b.yb; int n = b.n; bool near = t.near; var g = t.g;
             float H(int k) => Geo.TH(b.cx + q * 5.1f, b.cz, 900 + k);
             float Hw(int fl, int k) => Geo.TH(F.ox + k * 2.3f, F.oz + fl * 3.1f, 940 + q);
-            if (b.plainFront && f.main) { PlainFront(t, b, f); return; }
+            if (b.goth > 0) { GothFacade(t, b, f); return; } if (b.plainFront && f.main) { PlainFront(t, b, f); return; } if (b.cw > 0) { CurtainFacade(t, b, f, q); if (near && f.main && !f.shop && !b.upper) F.Box(t.p, L * .5f + 1.3f, L * .5f + 1.48f, -.3f, -.22f, yb + 1.15f, yb + 1.5f, pSteel); return; }
             int nb = Mathf.Max(1, JsRound(L / (S.bay * (.94f + .14f * Geo.TH(b.cx, b.cz, 901))))); float pit = L / nb, ww = Mathf.Min(S.ww * (.94f + .13f * Geo.TH(b.cx, b.cz, 902)), pit - .62f); if (ww < .6f) ww = Mathf.Min(.6f, pit * .6f);
             bool res = b.st <= MANS || b.st == POST || b.st == CONT, porchRoom = f.set >= 1.3f;
-            int kd = f.main && !f.shop ? (nb < 3 ? (H(1) < .5f ? 0 : nb - 1) : b.st >= STON ? nb / 2 : H(1) < .4f ? 0 : H(1) < .8f ? nb - 1 : nb / 2) : -1;
+            int kd = f.main && !f.shop && !b.noDoor ? (nb < 3 ? (H(1) < .5f ? 0 : nb - 1) : b.st >= STON ? nb / 2 : H(1) < .4f ? 0 : H(1) < .8f ? nb - 1 : nb / 2) : -1;
             var gc = b.st == GEOR && H(2) < .7f || b.st == STUC ? Mt(b.trim, H(3) < .75f ? FacGeo.RUST : FacGeo.RENDER) : b.st == STON ? Mt(b.wall, FacGeo.STONE) : b.st == MANS && H(2) < .5f ? Mt(b.trim, FacGeo.STONE) : b.wall;
             var rc = b.st == GEOR || b.st == STUC ? Mt(b.trim, FacGeo.RENDER) : b.wall;
             if (!near) { FW(g, F, 0, L, 0, yb, b.fy[1], gc, seed); FW(g, F, 0, L, 0, b.fy[1], b.Top, b.wall, seed); }
@@ -331,6 +334,7 @@ namespace AsfaltSehir
                         if (b.st == STON && fl == 0) w2 = Mathf.Min(pit - .8f, 2.2f);
                         if (b.st == CONT) { bool big = (Geo.TH(b.cx + k, b.cz, 903) < .4f) ^ (stag && fl % 2 == 0); w2 = big ? Mathf.Min(pit - .6f, 2.3f) : ww; uc += (stag ? (fl % 2 == 0 ? .28f : -.28f) : 0) * (pit > 2.6f ? 1 : 0); }
                         if (Bal(k, fl)) { s = .05f; o.type = 6; w2 = Mathf.Min(1.9f, pit - .5f); }
+                        if (fl == 0 && b.gq == q && GateBay(b, q, uc, w2)) continue;   // avlu geçidinin yeri
                         o.u0 = uc - w2 / 2; o.u1 = uc + w2 / 2; o.y0 = ya + s; o.y1 = yc - gp;
                         if ((b.st == GEOR || b.st == VICT || b.st == WARE) && r > .965f) o.blind = true;                       // örülmüş (kör) pencere
                         ops.Add(o);
