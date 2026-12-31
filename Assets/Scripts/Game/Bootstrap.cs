@@ -18,7 +18,7 @@ namespace AsfaltSehir
             foreach (var c in Object.FindObjectsByType<Camera>()) Object.Destroy(c.gameObject);
             foreach (var l in Object.FindObjectsByType<Light>()) Object.Destroy(l.gameObject);
 
-            Save.Load(); Economy.Reset(); Mission.Reset(); Shift.Reset();   // oyuncu kaydı (PlayerController.Start sahip olunan arabayı buna göre koyar)
+            Save.Load(); Economy.Reset(); Mission.Reset(); Shift.Reset(); BoatRace.Reset();   // oyuncu kaydı (PlayerController.Start sahip olunan arabayı buna göre koyar)
             new GameObject("Kayit").AddComponent<SaveKeeper>();
 
             var sky = Ct.Hex(0x9cc4e4);
@@ -50,6 +50,7 @@ namespace AsfaltSehir
             world.AddComponent<ChunkManager>();
             world.AddComponent<Landmarks>();
             world.AddComponent<Metro>();
+            world.AddComponent<RiverWorld>();   // Unity'ye özel: Thames tekne yarışı
             world.AddComponent<CableCar>();   // Unity'ye özel teleferik
             world.AddComponent<Traffic>();
             world.AddComponent<Tramlink>();   // Unity'ye özel: Wimbledon ↔ Croydon tramvayı

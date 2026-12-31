@@ -131,7 +131,7 @@ namespace AsfaltSehir
             if (overlay.activeSelf != ovOn) overlay.SetActive(ovOn);
             if (ovOn) { ovTitle.text = Hud.OverlayTitle; ovSub.text = Hud.OverlaySub; }
 
-            var mt = pl && !ovOn ? (Shift.On ? Shift.Text() : Mission.Text(pl)) : null;
+            var mt = pl && !ovOn ? (BoatRace.On ? BoatRace.Text() : Shift.On ? Shift.Text() : Mission.Text(pl)) : null;
             mission.Show(mt != null);
             if (mt != null) { mission.Set(mt); arrow.localEulerAngles = new Vector3(0, 0, -Mission.ArrowAngle(pl, rig ? rig.yaw : 0) * Mathf.Rad2Deg); }
             if (!ovOn) hintT += Time.unscaledDeltaTime;   // tuş yardımı oyuna girince 10 sn durur; sonra Duraklat menüsünde

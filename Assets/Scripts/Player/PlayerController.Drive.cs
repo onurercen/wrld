@@ -7,8 +7,8 @@ namespace AsfaltSehir
     /// <summary>Hat otobüsü sürüşü (Unity'ye özel; Game/Shift.cs): ağır, uzun gövde. Dört daireyle çarpışır, dönüş yarıçapı ≈7,5 m.</summary>
     public partial class PlayerController
     {
-        /// <summary>Direksiyonda mı (araba, otobüs ya da tramvay).</summary>
-        public bool Driving => inCar || Shift.On;
+        /// <summary>Direksiyonda mı (araba, otobüs, tramvay ya da tekne).</summary>
+        public bool Driving => inCar || Shift.On || BoatRace.On;
         public void Look(float yaw, float pitch) { if (rig) { rig.yaw = yaw; rig.pitch = pitch; } }
 
         static readonly float[] BUSC = { 4.2f, 1.4f, -1.4f, -4.2f };

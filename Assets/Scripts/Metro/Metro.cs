@@ -348,7 +348,7 @@ namespace AsfaltSehir
         void Prefetch()
         {
             if (ugAsked || !Landmarks.I) return;
-            bool want = pl.ms != "none" && pl.ms != "bus" && pl.ms != "cable" && pl.ms != "mus";
+            bool want = pl.ms != "none" && pl.ms != "bus" && pl.ms != "cable" && pl.ms != "boat" && pl.ms != "mus";
             if (!want) foreach (var A in ACC) if (!A.over && Mathf.Abs(A.kx - pl.x) < 40 && Mathf.Abs(A.kz - pl.z) < 40) { want = true; break; }
             if (!want && Interiors.Home != null && (CityMath.Hypot(pl.x - Interiors.Home.door.x, pl.z - Interiors.Home.door.z) < 40 || CityMath.Hypot(pl.x - Interiors.Cine.door.x, pl.z - Interiors.Cine.door.z) < 40)) want = true;
             if (want) { ugAsked = true; Landmarks.I.LoadUnderground(); }

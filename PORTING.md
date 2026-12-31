@@ -494,3 +494,9 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
 - Build'de: `-asfaltBuildShot <klasör> -asfaltTur` (on semt + sürüş; dosya eski commit'e konup önce/sonra ölçülebilir; `-surus` yalnız sürüş), `-asfaltDokum` (parçaları aynı koşuda dönüşümlü kapatan maliyet dökümü). Laptop ısındıkça süre kayar: sürümler dönüşümlü koşulmalı.
 - `Instancing.Reuse`: örnek seçimi 3° geniş görüş alanıyla yapılır; kamera 0,35 m / ~1,1° kıpırdayana, blok değişene ya da 8 kare geçene kadar yeniden kullanılır (kare başına ~0,4 ms kazanç). Örnek verisini çalışırken değiştiren kod `Instancing.Dirty = true` yapmalı.
 - Sonuç (RTX 4060 Laptop, 1600×900, kalite 2; `fed28d1` → bu sürüm): ortalama 5,64 → 5,76 ms; fark ölçüm oynamasının içinde.
+
+### Thames tekne yarışı (Unity'ye özel, 2026-12-31)
+- Westminster iskelesindeki kulübede E (£25). Üç rakip, dokuz şamandıra kapısı, bitiş Greenwich; 1,6 km, ~65–75 sn. W/S, A/D, Shift nitro (araba yükseltmesinden bağımsız). Kaçan kapı +3 sn. Ödül £300/140/60, kendi rekorunu kırınca +£100 (`Save.tb`, `Save.tw`). Dururken E: bırak.
+- `Core/Thames.cs`: altı açık altı köprü (Westminster, Waterloo, Blackfriars, Tower, Rotherhithe, Greenwich), nehir boyunca konum, su çarpışmaları. Pişirilmiş tabliyenin altı yüklenirken yükseltilir (`Lift`, −1,3 → −0,55), blok dolgusu bu köprülerde konmaz (`RoadLayer`). Yol yüksekliği değişmedi; su ile tabliye arası 2,05 m. Öteki köprüler dolu.
+- `Vehicles/BoatSim.cs`: hareket, parkur (`Course`), rakip kaptan. `Game/BoatRace.cs`: akış (`ms = "boat"`). `World/RiverWorld.cs`: iskele, Tower Bridge temelleri, tekne modeli, köpük, şamandıralar. Kamera: `CameraRig.BoatCam` köprüden önce tabliyenin altına iner.
+- Test: `tekne`.

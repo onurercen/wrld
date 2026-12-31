@@ -42,7 +42,8 @@ namespace AsfaltSehir
             if (Input.GetKeyDown(KeyCode.E)) { var it = Interaction(); it.fn?.Invoke(); }
             if (Input.GetKeyDown(KeyCode.F)) Shift.TryStart(this);   // otobüs/tramvay şoförlüğü
             if (Input.GetKeyDown(KeyCode.C) && ms == "none" && !Shift.On) CallCar();
-            if (ms == "hall") UpdateHall(dt);
+            if (ms == "boat") BoatRace.Drive(this, dt);
+            else if (ms == "hall") UpdateHall(dt);
             else if (ms == "ride") UpdateRide(dt);
             else if (ms == "bus") UpdateBusRide(dt);
             else if (ms == "cable") { }   // kabin taşır (CableCar.Ride)
@@ -62,6 +63,8 @@ namespace AsfaltSehir
         public Act Interaction()
         {
             if (Shift.On) return Shift.Interaction(this);
+            if (BoatRace.On) return BoatRace.Interaction(this);
+            var br = BoatRace.AtKiosk(this); if (br.HasValue) return br.Value;
             if (ms == "none" && !inCar && sit == null && Shift.Parked(this) is Car pb) return new Act { text = "E  direksiyona geç · hat şoförü", fn = () => Shift.StartBus(this, pb) };
             var ca = CableInteraction(); if (ca.HasValue) return ca.Value;
             var ta = TramInteraction(); if (ta.HasValue) return ta.Value;

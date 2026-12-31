@@ -229,7 +229,8 @@ namespace AsfaltSehir
         /// <summary>Hedef okunun ekrandaki açısı (radyan, saat yönünde; 0 = ileri). JS: #arrow rotate.</summary>
         public static float ArrowAngle(PlayerController pl, float yaw)
         {
-            float rx = Mathf.Cos(yaw), rz = -Mathf.Sin(yaw), fx = -Mathf.Sin(yaw), fz = -Mathf.Cos(yaw), ex = (Shift.On ? Shift.Goal.x : x) - pl.x, ez = (Shift.On ? Shift.Goal.y : z) - pl.z;
+            var to = BoatRace.On ? BoatRace.Goal : Shift.On ? Shift.Goal : new Vector2(x, z);
+            float rx = Mathf.Cos(yaw), rz = -Mathf.Sin(yaw), fx = -Mathf.Sin(yaw), fz = -Mathf.Cos(yaw), ex = to.x - pl.x, ez = to.y - pl.z;
             return Mathf.Atan2(ex * rx + ez * rz, ex * fx + ez * fz);
         }
 

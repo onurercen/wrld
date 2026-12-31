@@ -133,7 +133,7 @@ namespace AsfaltSehir
                     for (int c = 0; c < nc; c++)
                     {
                         string cell = Str(br);
-                        var mesh = ReadMesh(br, tex >= 0, dbl, out int tris);
+                        var mesh = ReadMesh(br, tex >= 0, dbl, root == transform, out int tris);
                         nTri += tris; if (root == transform && cell != "eye" && cell != "cwlight" && !unlit && alpha >= 1) KeepLow();
                         Transform parent = cell == "eye" ? eyeT : cell == "cwlight" ? cwT : root;
                         var go = new GameObject(cell + " " + (unlit ? "isiksiz" : alpha < 1 ? "saydam" : "duz") + (tex >= 0 ? " doku" + tex : ""));
@@ -381,11 +381,11 @@ namespace AsfaltSehir
             }
         }
 
-        static Mesh ReadMesh(BinaryReader br, bool uv, bool dbl, out int tris)
+        static Mesh ReadMesh(BinaryReader br, bool uv, bool dbl, bool lift, out int tris)
         {
             int n = (int)br.ReadUInt32(), vm = dbl ? n * 2 : n;
             var p = new Vector3[vm]; var nr = new Vector3[vm]; var cl = new Color32[vm]; var u = uv ? new Vector2[vm] : null;
-            for (int k = 0; k < n; k++) { float x = br.ReadSingle(), y = br.ReadSingle(), z = br.ReadSingle(); p[k] = new Vector3(x, y, -z); }
+            for (int k = 0; k < n; k++) { float x = br.ReadSingle(), y = br.ReadSingle(), z = br.ReadSingle(); p[k] = new Vector3(x, lift ? Thames.Lift(x, y, z) : y, -z); }   // Lift: altı açık köprüler
             for (int k = 0; k < n; k++) { float x = br.ReadSByte() / 127f, y = br.ReadSByte() / 127f, z = br.ReadSByte() / 127f; nr[k] = new Vector3(x, y, -z); }
             for (int k = 0; k < n; k++) cl[k] = new Color32(br.ReadByte(), br.ReadByte(), br.ReadByte(), 255);
             if (uv) for (int k = 0; k < n; k++) u[k] = new Vector2(br.ReadSingle(), br.ReadSingle());

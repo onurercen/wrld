@@ -48,7 +48,7 @@ namespace AsfaltSehir
             if (!pl || !ChunkManager.I) return;
             using var _perf = Perf.Peds.Auto();
             float dt = Mathf.Min(.05f, Time.deltaTime), h = Clock.Minutes / 60, T = Time.time; fr++;
-            bool under = pl.ms != "none" && pl.ms != "bus", jump = Hypot(pl.x - lx, pl.z - lz) > 40; lx = pl.x; lz = pl.z; jumpT = jump ? .3f : jumpT - dt;
+            bool under = pl.ms != "none" && pl.ms != "bus" && pl.ms != "boat", jump = Hypot(pl.x - lx, pl.z - lz) > 40; lx = pl.x; lz = pl.z; jumpT = jump ? .3f : jumpT - dt;
             if ((scan -= dt) <= 0 || jump) { scan = .4f; Scan(h, jump, under); }
             foreach (var w in who.Values)
             {

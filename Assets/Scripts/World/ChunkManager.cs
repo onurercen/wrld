@@ -117,7 +117,7 @@ namespace AsfaltSehir
             var res = nearBuf; res.Clear();
             for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
                     if (chunks.TryGetValue((ci + a, cj + b), out var ch)) res.AddRange(ch.cols);
-            if (Landmarks.I) Landmarks.I.AddNear(x, z, res);
+            if (Landmarks.I) Landmarks.I.AddNear(x, z, res); if (RiverWorld.I) RiverWorld.I.AddNear(x, z, res);
             return res.Count > 0 ? res : empty;
         }
 
@@ -231,7 +231,7 @@ namespace AsfaltSehir
             float bx = x.i * B, bz = x.j * B, cx = bx + B / 2, cz = bz + B / 2;
             bool dry = RiverD(cx, cz) > HWR + B * .75f && DockD(cx, cz) > B * .75f;
             if (dry) x.road.QuadUV(new Vector3(bx, 0, bz + B), new Vector3(bx + B, 0, bz + B), new Vector3(bx + B, 0, bz), new Vector3(bx, 0, bz), Vector3.up, white, 1 / B);
-            else x.road.SlabPred(bx, bz, bx + B, bz + B, WY - .4f, 0, white, (px, pz) => !Water(px, pz), 1 / B, x.S, 2, 1);
+            else x.road.SlabPred(bx, bz, bx + B, bz + B, WY - .4f, 0, white, (px, pz) => !Water(px, pz) && !(Thames.OpenAt(px, pz) && Wet(px, pz)), 1 / B, x.S, 2, 1);   // altı açık köprüler: tabliye Landmarks'ta
         }
 
         void BuildBlock(Ctx x, BlockInfo info, Chunk ch)

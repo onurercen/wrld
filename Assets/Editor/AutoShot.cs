@@ -98,6 +98,7 @@ namespace AsfaltSehir.EditorTools
         {
             steps.Clear();
             if (scen.StartsWith("ch_")) { Chelsea(); return; }
+            if (scen == "tekne") { Boat_(); return; }
             if (scen == "surus")
             {
                 Car taxi = null;

@@ -80,6 +80,7 @@ namespace AsfaltSehir
                 if (Mathf.Abs(c.v) > 1) auto = c.h + Mathf.PI;
             }
             else { tx = pl.x; ty = pl.y + 1.6f; tz = pl.z; dd = ms == "none" ? dist : ms == "cable" ? dist + 8 : ms == "tram" ? dist + 10 : Mathf.Min(dist, ms == "home" ? 5 : ms == "cine" ? 6 : 7); }
+            bool boat = ms == "boat" && BoatRace.On; if (boat) { var b = BoatRace.Me; ty = WY_ + 1.35f; dd = dist + 1; if (b.Speed > 1.5f) auto = b.h + Mathf.PI; }
             if (Shift.TramOn) { var c = pl.tram.Lead; tx = c.x; tz = c.z; ty += .8f; if (pl.tram.sp > 1) auto = c.h + Mathf.PI; }
             if (auto.HasValue && Time.time - lastLook > 1.6f) yaw += Mathf.Atan2(Mathf.Sin(auto.Value - yaw), Mathf.Cos(auto.Value - yaw)) * Mathf.Min(1, dt * 2.5f);
             float cp = Mathf.Cos(pitch), dx = Mathf.Sin(yaw) * cp, dy = Mathf.Sin(pitch), dz = Mathf.Cos(yaw) * cp;
@@ -108,8 +109,10 @@ namespace AsfaltSehir
                         }
                 if (hit) { L = Mathf.Max(inSB || mus || ms == "cine" ? .5f : 1.5f, t - dd / 24); break; }
             }
+            if (boat) BoatCam(tx, ty, tz, dx, dy, dz, dt, ref L);
             float sh = pl.shake > 0 ? (pl.shake -= dt) : 0; if (sh < 0) sh = 0;
             float px = tx + dx * L + (Random.value - .5f) * sh, py = ty + dy * L, pz = tz + dz * L + (Random.value - .5f) * sh;
+            if (boat) py = Mathf.Clamp(py, WY_ + .5f, boatTop);
             if (ms == "none") { py = Mathf.Max(.6f, py); if (inSB) py = Mathf.Min(py, 4.9f); }
             else if (mus)
             {   // duvara dayanınca yükseklik de kısalsın: kamera ışın üzerinde kalsın, tepeden bakmasın
@@ -152,6 +155,28 @@ namespace AsfaltSehir
             }
             transform.position = Ct.W(px, py, pz);
             transform.LookAt(Ct.W(tx, ty, tz));
+        }
+
+        // ---------- tekne ----------
+        const float WY_ = City.WY; float boatTop = 40;
+        /// <summary>Köprüye yaklaşırken kamera tabliyenin altına iner, geçince yükselir; rıhtım duvarına, ayaklara ve kule temellerine girmez.</summary>
+        void BoatCam(float tx, float ty, float tz, float dx, float dy, float dz, float dt, ref float L)
+        {
+            var b = BoatRace.Me; float v = Mathf.Max(1, b.Speed), ux = b.vx / v, uz = b.vz / v, lead = 3 + v * .4f, want = 40;
+            for (float t = -lead; t <= L + 2; t += 1.5f)
+            {   // teknenin önünden kameranın arkasına
+                float x = t < 0 ? tx - ux * t : tx + dx * t, z = t < 0 ? tz - uz * t : tz + dz * t;
+                if (Thames.OpenAt(x, z, 1)) { want = Thames.UNDER - .4f; break; }
+                if (x > 566 && x < 586 && z > 515 && z < 612) want = 3.4f;   // demiryolu viyadüğünün kemeri
+            }
+            float cur = Mathf.Min(boatTop, ty + dy * L + .05f);   // inişe kameranın bulunduğu yükseklikten başla
+            boatTop = want < cur ? Mathf.MoveTowards(cur, want, dt * 13) : want < 39 ? want : Mathf.MoveTowards(boatTop, want, dt * 6);
+            for (int s = 1; s <= 24; s++)
+            {
+                float t = L * s / 24, x = tx + dx * t, z = tz + dz * t, y = Mathf.Min(ty + dy * t, boatTop); bool hit = y < 1.5f && City.RiverD(x, z) > City.HWR - .9f;
+                if (!hit) foreach (var c in Thames.Cols) if (y < c.h + .3f && c.Contains(x, z, .35f)) { hit = true; break; }
+                if (hit) { L = Mathf.Max(2.5f, t - L / 24); break; }
+            }
         }
 
         /// <summary>Salonda kamera duvardan geçmesin: bölge dışına ya da 3 m'den farklı kata düşmeden önce dur. JS: hallCam.</summary>

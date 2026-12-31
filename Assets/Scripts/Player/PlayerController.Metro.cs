@@ -21,7 +21,7 @@ namespace AsfaltSehir
 
         static string Fmt(float v) => Mission.Fmt(v);
         /// <summary>Yer üstü (Overground/DLR) peron ya da tren: sokak kamerası. JS: overNow.</summary>
-        public bool OverNow => ms == "platform" ? Metro.ACC[acc].over : ms == "ride" ? Metro.LINES[train.li].over : ms == "bus" || ms == "cable" || ms == "tram";
+        public bool OverNow => ms == "platform" ? Metro.ACC[acc].over : ms == "ride" ? Metro.LINES[train.li].over : ms == "bus" || ms == "cable" || ms == "tram" || ms == "boat";
 
         void InitMetro()
         {

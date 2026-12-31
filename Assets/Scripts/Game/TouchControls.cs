@@ -42,7 +42,7 @@ namespace AsfaltSehir
             switch (b) { case Btn.Jump: r = 26; bt = 110; break; case Btn.Act: r = 100; bt = 40; break; case Btn.Map: r = 26; bt = 190; break; case Btn.Nos: r = 100; bt = 120; break; case Btn.Radio: r = 100; bt = 194; break; }
             return new Vector2(Screen.width - (r + BtnR) * S, Screen.height - (bt + BtnR) * S);
         }
-        public static bool NosShown => !OnFoot && !Shift.On && Save.Up.nitro > 0;
+        public static bool NosShown => !OnFoot && !Shift.On && (Save.Up.nitro > 0 || BoatRace.On);
         static Btn HitBtn(Vector2 p)
         {
             foreach (var b in new[] { Btn.Jump, Btn.Act, Btn.Map, Btn.Nos, Btn.Radio })

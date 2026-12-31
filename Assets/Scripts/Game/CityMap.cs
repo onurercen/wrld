@@ -273,6 +273,15 @@ namespace AsfaltSehir
                 g.Stroke = H(Gps.ForMission ? "#3ee07a" : "#ff4fb0"); g.LineWidth = lw; StrokePoly(Gps.Path, RW);
             }
 
+            // tekne yarışı: kalan parkur, kapılar, rakipler
+            if (BoatRace.On)
+            {
+                var G = Course.Gates; raceLine.Clear(); float a = BoatRace.Me.s, b = Course.FinishS; for (float q = a; q < b; q += 12) raceLine.Add(Thames.At(q)); if (a < b) raceLine.Add(Thames.At(b));
+                g.Round = true; g.Stroke = H("#0d3a5a"); g.LineWidth = 5 * dpr; StrokePoly(raceLine, 4); g.Stroke = H("#bfeaff"); g.LineWidth = 2.6f * dpr; StrokePoly(raceLine, 4);
+                for (int k = BoatRace.next; k < G.Length; k++) { var q = Q(G[k].p.x, G[k].p.y); g.Fill = k == BoatRace.next ? H("#ffd02e") : k == G.Length - 1 ? Color.white : H("#e4541c"); g.BeginPath(); g.Arc(q.x, q.y, (k == BoatRace.next ? 5 : 3.5f) * dpr, 0, 7); g.FillPath(); }
+                for (int k = 0; k < RiverWorld.ME; k++) { var m = RiverWorld.I.boats[k].sim; var q = Q(m.x, m.z); g.Fill = H("#ff5a4d"); g.Stroke = Color.black; g.LineWidth = dpr; g.BeginPath(); g.Arc(q.x, q.y, 3.6f * dpr, 0, 7); g.FillPath(); g.StrokePath(); }
+            }
+
             // simge yapı ve semt etiketleri
             if (big) foreach (var L in Landmarks.Labels)
             {
@@ -325,6 +334,7 @@ namespace AsfaltSehir
                 Blip(k, q.x, q.y, (big ? (eat ? 7.5f : 9) : (eat ? 5 : 6.5f)) * dpr);
                 if (big && (!eat || s > 1.6f)) Lab(eat ? EatName(i, j, k) : Net.SHOPS[k].name, q.x + 11, q.y, eat ? H("#f3dcc4") : Color.white);
             }
+            { var k = Thames.Kiosk; var q = Q(k.x, k.y); if (Vis(q)) { Blip("tekne", q.x, q.y, (big ? 9 : 6.5f) * dpr); if (big) Lab("Thames tekne yarışı", q.x + 11, q.y, H("#bfeaff")); } }
             { var q = Q(158, 1952); if (Vis(q)) { Blip("sinema", q.x, q.y, (big ? 10 : 7) * dpr); if (big) Lab("West Norwood Picturehouse", q.x + 12, q.y, H("#e2c6ff")); } }
             { var q = Q(24, 32); if (Vis(q)) { Blip("home", q.x, q.y, (big ? 10 : 7) * dpr); if (big) Lab("Unterschlupf (evin)", q.x + 12, q.y, H("#bfe0ff")); } }
             if (!big)
@@ -431,11 +441,12 @@ namespace AsfaltSehir
         internal static readonly (string k, string n)[] LEG = {
             ("me","Sen"), ("home","Unterschlupf (evin)"), ("car","Araban"), ("galeri","Araba galerisi"), ("atolye","Tuning atölyesi"),
             ("butik","Butik · kıyafet"), ("emlak","Emlakçı · mülk al"), ("kafe","Kafe"), ("restoran","Restoran"), ("bar","Bar / pub · otur"),
-            ("sinema","Sinema"), ("bus","Otobüs durağı (yakınlaşınca)"), ("tram","Tramvay durağı · Tramlink"), ("mis","Görev · yolcu / varış"), ("wp","Waypoint") };
+            ("sinema","Sinema"), ("tekne","Tekne yarışı"), ("bus","Otobüs durağı (yakınlaşınca)"), ("tram","Tramvay durağı · Tramlink"), ("mis","Görev · yolcu / varış"), ("wp","Waypoint") };
         // ---------- harita ikonları (JS: drawBlip) ----------
         static readonly Dictionary<string, string> BCOL = new Dictionary<string, string> {
             {"home","#2e7fd8"},{"galeri","#d64541"},{"atolye","#3b7dd8"},{"butik","#e86a9a"},{"emlak","#2fa36b"},{"kafe","#c0793a"},
-            {"restoran","#9b3b4a"},{"bar","#d98a1c"},{"sinema","#8e3fd1"},{"bus","#d6262f"},{"tram","#5f8f00"} };
+            {"restoran","#9b3b4a"},{"bar","#d98a1c"},{"sinema","#8e3fd1"},{"bus","#d6262f"},{"tram","#5f8f00"},{"tekne","#1583a8"} };
+        readonly List<Vector2> raceLine = new List<Vector2>();
 
         void Blip(string k, float x, float y, float r)
         {
@@ -499,6 +510,7 @@ namespace AsfaltSehir
                     foreach (float a in new[] { -3.4f, .4f, 4.2f }) { float o = -a * .3f + .3f; Poly(a, -4.9f + o, a + 1.6f, -5.4f + o, a + 2.2f, -3.6f + o, a + .6f, -3.1f + o); g.FillPath(); }
                     Poly(-1.4f, 1.2f, 2.6f, 3.2f, -1.4f, 5.2f); g.FillPath();
                     break;
+                case "tekne": Poly(-7, 1.4f, 7, 1.4f, 4.4f, 5.4f, -4.6f, 5.4f); g.FillPath(); Poly(-.9f, -6.6f, -.9f, .2f, -5.4f, .2f); g.FillPath(); Poly(.6f, -5, 5, .2f, .6f, .2f); g.FillPath(); break;
                 case "tram": Rc(-5.6f, -6, 11.2f, 2.6f); Rc(-1.3f, -6, 2.6f, 12); break;
                 case "bus":
                     Rc(-6, -6.6f, 12, 10.6f); g.Fill = bg; Rc(-4.6f, -5.2f, 9.2f, 4); Rc(-6, 1.6f, 12, .8f);

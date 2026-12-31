@@ -17,7 +17,7 @@ namespace AsfaltSehir
         const int SR = 44100;
         const float TAU = Mathf.PI * 2;
 
-        public static AudioClip cChime, cCash, cCrash, cDoor, cSiren;
+        public static AudioClip cChime, cCash, cCrash, cDoor, cSiren, cTick;
         public static AudioClip[] cStep, cPave, cBird;
         public static AudioClip lEngine, lWind, lSkid, lNitro, lHorn, lCity, lHum, lTrain;
 
@@ -31,6 +31,8 @@ namespace AsfaltSehir
         public static void Chime() { if (I) I.ui.PlayOneShot(cChime, .9f); }
         public static void Cash() { if (I) I.ui.PlayOneShot(cCash, .55f); }
         public static void Door() { if (I) I.fx.PlayOneShot(cDoor, .8f); }
+        /// <summary>Kısa bip (yarış geri sayımı, geçilen kapı).</summary>
+        public static void Tick() { if (I) I.ui.PlayOneShot(cTick, .5f); }
         /// <summary>Çarpma: v m/s cinsinden çarpma hızı.</summary>
         public static void Crash(float v) { if (I) { I.fx.pitch = Random.Range(.85f, 1.1f); I.fx.PlayOneShot(cCrash, Mathf.Min(.75f, .3f + v / 40)); } }
 
@@ -118,6 +120,11 @@ namespace AsfaltSehir
             }
             else if (!busy && ms == "bus" && pl.bus != null)
             { float sp = Mathf.Abs(pl.bus.sp); eP = KindPitch(pl.bus.st) * (.75f + Mathf.Clamp01(sp / 14) * 1.3f); eV = .2f; wV = Mathf.Clamp01(sp / 20) * .12f; wP = .6f; }
+            else if (!busy && BoatRace.On && RiverWorld.I)
+            {   // tekne: kalın motor; gazda ve hızda yükselir, su gürültüsü rüzgârın yerinde
+                float sp = BoatRace.Me.Speed, thr = BoatRace.phase == BoatRace.Phase.Race ? Mathf.Abs(GameInput.Move(out _).y) : 0;
+                eP = .62f + Mathf.Clamp01(sp / 34) * 1.05f + thr * .22f; eV = .3f + thr * .2f; wV = Mathf.Pow(Mathf.Clamp01(sp / 30), 1.2f) * .6f; wP = .85f + sp / 55; if (BoatRace.boosting) nV = .5f; if (GameInput.Horn) hV = .5f;
+            }
             else if (!busy && ms == "cable") { wV = .14f; wP = .55f; }
             else if (!busy && ms == "tram" && pl.tram != null) { float sp = pl.tram.sp; eP = .55f + Mathf.Clamp01(sp / 11) * .5f; eV = .08f + Mathf.Clamp01(sp / 11) * .1f; wV = Mathf.Clamp01(sp / 11) * .16f; wP = .5f; if (Shift.On && GameInput.Horn) hV = .5f; }   // elektrik motoru uğultusu
             Fade(engine, eV, eP, dt, 10); Fade(wind, wV, wP, dt); Fade(skid, sV, 1, dt, 12); Fade(nitroS, nV, 1, dt, 10); Fade(horn, hV, 1, dt, 30);
@@ -135,7 +142,7 @@ namespace AsfaltSehir
             }
 
             // adımlar (Person.Animate: bacak salınımı sin(ph) → her π'de bir adım)
-            bool walk = !pl.inCar && ms != "ride" && ms != "bus" && ms != "cable" && ms != "tram" && pl.hero != null && pl.hero.g.activeSelf;
+            bool walk = !pl.inCar && ms != "ride" && ms != "bus" && ms != "cable" && ms != "tram" && ms != "boat" && pl.hero != null && pl.hero.g.activeSelf;
             if (walk && !busy)
             {
                 float k = Mathf.Floor(pl.ph / Mathf.PI);
@@ -267,6 +274,8 @@ namespace AsfaltSehir
                 { float t = i / (float)SR, e = t < .02f ? t / .02f : Mathf.Exp(Mathf.Log(.001f / .12f) * (t - .02f) / .68f); ch[s0 + i] += Mathf.Sin(TAU * f * t) * e * .12f; }
             }
             Norm(ch, .5f); cChime = Clip("zil", ch);
+
+            { var tk = Buf(.16f); for (int i = 0; i < tk.Length; i++) { float t = i / (float)SR; tk[i] = Mathf.Sin(TAU * 880 * t) * Mathf.Min(1, t / .004f) * Mathf.Exp(-t * 26); } Norm(tk, .5f); cTick = Clip("bip", tk); }
 
             // kasa: çekmece tıkı + çan
             var ca = Noise(.8f, 11); LP(ca, 3000);
