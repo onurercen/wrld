@@ -15,7 +15,7 @@ namespace AsfaltSehir
         readonly List<Vector3> p = new List<Vector3>(), n = new List<Vector3>();
         readonly List<Vector4> a = new List<Vector4>(), b = new List<Vector4>();
         readonly List<Color32> c = new List<Color32>(); readonly List<int> t = new List<int>();
-        public int Count => p.Count;
+        public int Count => p.Count; internal List<Vector3> TestP => p; internal List<int> TestT => t;
         public FacGeo Clear() { p.Clear(); n.Clear(); a.Clear(); b.Clear(); c.Clear(); t.Clear(); return this; }
 
         /// <summary>Dörtgen; köşe sırası ne olursa olsun yüzü nn yönüne bakar.</summary>

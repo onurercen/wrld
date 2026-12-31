@@ -47,7 +47,7 @@ namespace AsfaltSehir
         class Bld
         {
             public float cx, cz, w, d, a, h, seed; public int st, n, front, face = -1; public bool free, tower, plainFront, noProj; public Color pf; public float yb = .25f;
-            public int step, hide = -1; public bool upper, level, noAttic; public float mansK = 1; public float[] cut;   // semte göre kütle (ChunkManager.Massing.cs)
+            public int step, hide = -1; public bool upper, level, noAttic; public float mansK = 1; public float[] cut; public RoofRow row; public float eave; public int cov; public Bld[] mate; public float ridge;   // semte göre kütle (ChunkManager.Massing.cs)
             public Color wall, trim, frame, door; public float[] fy; public BFace[] f; public Col col;
             public float Top => fy[n];
             public Vector2 P(float u, float v) { float c = Mathf.Cos(a), s = Mathf.Sin(a); return new Vector2(cx + u * c + v * s, cz - u * s + v * c); }
@@ -141,8 +141,13 @@ namespace AsfaltSehir
                 bool shop = false; foreach (var f in b.f) shop |= f.shop;
                 bool own = b.st >= 0; if (!own) { b.st = PickStyle(x, b, dn, b.n, shop); if (zn) b.st = Chelsea(b); }
                 Mass(x, b, mq, mid, own);
+            }
+            if (RoofsOn) RoofRows(x, L, mq, dn);   // sıralar, çatı kararı, ortak saçak (ChunkManager.Roofs.cs)
+            foreach (var b in L)
+            {
+                bool shop = false; foreach (var f in b.f) shop |= f.shop;
                 Palette(b); if (b.plainFront) { b.wall = b.pf; b.trim = Mt(Mul(b.pf, .82f), FacGeo.STONE); b.front = 0; foreach (var f in b.f) f.main = false; b.f[0].main = true; }
-                if (!b.tower) Floors(b, shop); else { b.n = 1; b.fy = new[] { b.yb, b.h }; }
+                if (!b.tower) { Floors(b, shop); if (b.row != null) EaveFit(b); } else { b.n = 1; b.fy = new[] { b.yb, b.h }; }
                 // cephe geri çekmesi: dükkânsız sıra evlerde blok kenarı boyunca ortak (ön bahçe / avlu); sokak böylece yer yer genişler
                 if (!b.tower && !b.free && !b.noProj)
                 {
@@ -163,8 +168,9 @@ namespace AsfaltSehir
                     var f = b.f[q]; int qq = q; var bb = b;
                     if (f.kind == 1 && f.len > 2.2f) x.det.Add(t => Facade(t, bb, bb.f[qq], qq)); else Rear(facS, b, f, q); WallScatter(x, b, f, q);
                 }
-                if (massP.Count == 0) Roof(x, b); else Parts(x, b); Solid(x, b, b.Top);
+                if (massP.Count == 0) RoofOf(x, b); else Parts(x, b); Solid(x, b, b.Top);
             }
+            if (RoofsOn) RoofBuild(x); if (RoofTest != null) RoofCensus(x, L, mq);
             dFar.g.Clear(); dFar.r.Clear(); foreach (var a in x.det) a(dFar);
         }
 

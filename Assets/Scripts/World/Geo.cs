@@ -28,6 +28,7 @@ namespace AsfaltSehir
         }
         static readonly System.Random wr = new System.Random(7);
 
+        internal List<Vector3> TestP => p; internal List<int> TestT => t;   // çatı geometri denetimi (ChunkManager.RoofTest.cs)
         public int VertexCount => p.Count;
         /// <summary>Yeniden kullanım için boşalt (kapasite kalır; blok kurulumunda çöp azalsın diye). Lod da boşalır.</summary>
         public Geo Clear() { p.Clear(); n.Clear(); u.Clear(); u1.Clear(); c.Clear(); t.Clear(); Lod?.Clear(); Lod2?.Clear(); return this; }

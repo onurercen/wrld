@@ -157,7 +157,7 @@ namespace AsfaltSehir
         /// <summary>Bölünmüş binanın üst hacimleri, terasları ve çatıları.</summary>
         static void Parts(Ctx x, Bld b)
         {
-            bool wing = b.step < 0; if (wing) Roof(x, b); else Deck(x, b);
+            bool wing = b.step < 0; if (wing) RoofOf(x, b); else Deck(x, b);
             foreach (var p in massP)
             {
                 for (int q = 0; q < 4; q++)

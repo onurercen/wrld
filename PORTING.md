@@ -411,6 +411,15 @@ Test aracı editörün "Error Pause" ile duraklatmasını kaldırıp oyun döng�
 - Ölçüm (RTX 4060 Laptop, 1600×900, kalite 2, 22 kamera, dönüşümlü üçer koşu): ortalama 8,94 → 9,05 ms, çizim 1664 → 1687, üçgen 1,53 → 1,56 M. `west_orta` görünümü her koşuda ~0,75 ms yavaş, nedeni bulunmadı.
 - Test: `AsfaltSehir.exe -asfaltBuildShot <klasör> -asfaltKutle` (`-gorselsiz`: yalnız ölçüm; `Test/MassTour.cs`).
 
+### Semte göre çatılar (Unity'ye özel, 2026-12-31)
+- `ChunkManager.Roofs.cs`: ortak duvarla bitişen uyumlu evler bir `RoofRow` olur; çatı tipi, eğim, mahya sayısı ve kaplama sıra başına bir kez seçilir. `EaveFit` aynı kattaki komşuların saçağını eşitler, mahya sıranın ortak derinliğinden (`dn`) gelir. Seçimler `Geo.TH` ile yapılır, blok `Rng` sırası değişmez.
+- Hedef dağılım (mansart/beşik/diğer; kota değil, uygunlukla dengelenir): Westminster 55/25/20, Soho 35/50/15, Chelsea 30/60/10, City 25/20/55. Modern bina, depo ve kuleler tarihî çatı almaz.
+- Mansart altı ~69°, üstü 16–19,5°; beşik 30–37,5°, derin evde çift mahya. Bacalar bütün mahyalar bilindikten sonra konur (`PartyStacks`): alçak komşunun tarafına geçer ya da en çok 3,2 m uzar.
+- Geri dönüş: `ChunkManager.RoofsOn = false` ya da `-eskicati`; 1229 blokta eski kodla bit bit aynı.
+- Bilinen kalanlar: aynı sıradaki 961 çiftin 16'sında 30–63 cm mahya basamağı, 3800 bacanın 40'ı yüksek komşunun mahyasına göre alçak.
+- Ölçüm (RTX 4060 Laptop, 1600×900, kalite 2, 20 kamera, dönüşümlü üçer koşu): 8,78 → 8,84 ms, çizim 1857 → 1843, üçgen 1,553 → 1,569 M.
+- Test: `cati_sayim` (sayım ve geometri denetimi), `cati_ozet` (mesh özeti), `AsfaltSehir.exe -asfaltBuildShot <klasör> -asfaltCati <kamera dosyası>` (`-gorselsiz`: yalnız ölçüm).
+
 ### Işık ve atmosfer (Unity'ye özel, 2026-12-26)
 - Proje **Gamma** uzayında ve Built-in RP'de kalır (arayüz ve köşe renkleri değişmesin diye); dünya ise doğrusal ve HDR hesaplanır. Şehir gölgelendiricileri renkleri gamma'da karıştırır, en sonda `CityShade` (`CityLight.cginc`) doğrusala çevirip ortamı ve yansımayı ekler, güneşi/lambaları `LightingCity` (GGX) hesaplar. Ekrana `CityPost` çevirir (pozlama → AgX → hafif renk düzeni). Yeni gölgelendirici `CityLight.cginc`'i kullanmalı; doğrusal HDR yerine gamma renk yazarsa soluk görünür. Işıksız yüzeyler `ToLin(renk) * _CityUnl`.
 - `Atmosphere.cs` (kamerada; sokakta `Street`, içeride `Indoor`, ikisini de `DayNight` çağırır): güneş rengi, altı yönlü ortam ve pozlama tek saçılma formülünden. Formül C# (`SkyRad`) ve `CityAtmo.shader`'da (`Sky`) iki kez yazılıdır, birlikte değişmeli.

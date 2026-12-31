@@ -103,7 +103,7 @@ namespace AsfaltSehir
         /// <summary>Çatı penceresi: ön yüz v0'da, geriye doğru dep; üstü kurşun ya da küçük beşik.</summary>
         static void Dormer(FacGeo g, Fr F, float u, float v0, float y, float h, float dep, Bld b, bool gab)
         {
-            const float W = .66f; var ck = Mt(fLead, FacGeo.METAL); FB(g, F, u - W, u + W, v0, v0 + dep, y, y + h, ck, b.seed, 6); FW(g, F, u - W, u + W, v0, y, y + h, b.trim, b.seed); Win(g, F, u - W + .14f, u + W - .14f, v0 - .025f, y + .12f, y + h - .1f, b.frame, b.st == STON ? 3 : b.st == VICT ? 0 : 1, Geo.TH(F.ox + u, F.oz, 878));
+            if (RoofTest != null) tDorm.Add((F, u, v0, y, h, dep, gab)); const float W = .66f; var ck = Mt(fLead, FacGeo.METAL); FB(g, F, u - W, u + W, v0, v0 + dep, y, y + h, ck, b.seed, 6); FW(g, F, u - W, u + W, v0, y, y + h, b.trim, b.seed); Win(g, F, u - W + .14f, u + W - .14f, v0 - .025f, y + .12f, y + h - .1f, b.frame, b.st == STON ? 3 : b.st == VICT ? 0 : 1, Geo.TH(F.ox + u, F.oz, 878));
             if (!gab) { FB(g, F, u - W - .12f, u + W + .12f, v0 - .16f, v0 + dep, y + h, y + h + .12f, ck, b.seed, 15); return; }
             float yt = y + h + .5f; g.Tri(F.P3(u - W, v0, y + h), F.P3(u + W, v0, y + h), F.P3(u, v0, yt), new Vector3(-F.vx, 0, -F.vz), b.trim, b.seed); var sc = Mt(fSlate, FacGeo.CONC);
             foreach (float s in new[] { -1f, 1f }) { Vector3 a = F.P3(u + s * (W + .13f), v0 - .15f, y + h - .06f), e = F.P3(u + s * (W + .13f), v0 + dep, y + h - .06f), c = F.P3(u, v0 + dep, yt), d = F.P3(u, v0 - .15f, yt); var n = Vector3.Cross(e - a, c - a).normalized; if (n.y < 0) n = -n; g.Q(a, e, c, d, n, sc, default, default, default, default, default); }
